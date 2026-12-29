@@ -139,7 +139,7 @@ async function gravar(tx: any, cfg: any, plano: any) {
     if (!categoria) throw new ErroCarga("categoria_inexistente");
     await tx`update public.transactions set type = ${r.tipo}, category_id = ${categoria}, description = ${r.descricao}
              where id = ${r.transactionId} and user_id = ${cfg.user_id} and source = 'open_banking'
-               and type = 'transfer' and description = ${r.antes.descricao}`;
+               and type = ${r.antes.tipo} and description = ${r.antes.descricao}`;
   }
 }
 

@@ -324,6 +324,27 @@ def test_saida_devolvida_nao_gasta_o_credito_da_corretora():
     assert [x["descricao"] for x in p["inserir"]] == ["Transferência para Alfa"]
 
 
+def test_credito_repetido_entre_paginas_vale_uma_vez():
+    saidas = [_saida("a", "2026-12-09", 300), _saida("b", "2026-12-09", 300)]
+    assert len(_destinos(saidas, _corretora("Alfa", [_entrada("2026-12-09", 300)] * 2))) == 1
+
+
+@pytest.mark.parametrize("texto,cat", [("TED para ALFA CORRETORA", "Transfer - TED"),
+                                       ("APLICACAO ALFA CORRETORA", "Investments"),
+                                       ("Pix enviado para FULANO DE TAL", PROPRIA)])
+def test_saida_gravada_sem_prova_e_corrigida_na_carga_seguinte(texto, cat):
+    saida = _saida("a", "2026-12-07", 300, texto, cat)
+    (x,) = _plano(corrente=[saida])["inserir"]
+    def segunda(**mais):
+        linha = {**_linha("1", "corrente", -300, "2026-12-07", x["descricao"], cat=x["categoria"], tipo=x["tipo"]), **mais}
+        return _plano(corrente=[saida], linhas=[linha], vinculos=[_vinc("a", "1", "2026-12-07", -300, nome=x["nome"])],
+                      corretoras=[_corretora("Alfa", [_entrada("2026-12-09", 300)])])["reclassificar"]
+    (r,) = segunda()
+    assert (r["tipo"], r["categoria"], r["descricao"]) == ("investment", "Aporte em Investimento", "Transferência para Alfa")
+    assert r["antes"]["tipo"] == x["tipo"]
+    assert segunda(categoria="Lazer", tipo="expense") == []
+
+
 def test_credito_que_provou_um_aporte_nao_serve_para_outra_saida():
     beta = _corretora("Beta", [])
     alfa = _corretora("Alfa", [_entrada("2026-12-09", 300)])

@@ -1,6 +1,6 @@
 // Regras puras da carga de investimentos: posição e proventos de uma corretora.
 // Sem rede e sem banco, para rodar no Node dos testes.
-import { dia } from "./nucleo.mjs";
+import { dia, semRepetir } from "./nucleo.mjs";
 
 // Number(null) e Number("") dão zero; aqui ausente é NaN.
 const numero = (v) => v == null || v === "" ? NaN : Number(v);
@@ -173,12 +173,6 @@ export function tickerDaPosicao(inv) {
   const prefixo = TESOURO.find(([re]) => re.test(limpo(inv.name)))?.[1];
   const ano = inv.dueDate && dia(inv.dueDate).slice(0, 4);
   return prefixo && ano ? prefixo + ano : "";
-}
-
-/** A Pluggy pode repetir o mesmo registro entre páginas. Sem id, não dá para saber. */
-function semRepetir(lista) {
-  const ids = new Set();
-  return lista.filter((x) => x.id == null || (!ids.has(x.id) && ids.add(x.id)));
 }
 
 /**

@@ -269,6 +269,12 @@ const APLICACAO = /\bCDB\b|\bRDB\b|\bLCI\b|\bLCA\b|APLICACAO|RESGATE/;
 const APORTE = "Aporte em Investimento", ENTRE_CONTAS = "Transferência entre Contas";
 const DIAS_ATE_CORRETORA = 5; // TED de sexta à noite só entra na segunda; feriado soma
 
+/** A Pluggy pode repetir o mesmo registro entre páginas. Sem id, não dá para saber. */
+export function semRepetir(lista) {
+  const ids = new Set();
+  return lista.filter((x) => x.id == null || (!ids.has(x.id) && ids.add(x.id)));
+}
+
 /** Dias entre a saída e a entrada na corretora; null quando uma não prova a outra. */
 function atraso(s, c) {
   const d = c.data >= s.data && cent(c.valor) === -cent(s.valor) ? distDias(c.data, s.data) : Infinity;
@@ -323,7 +329,7 @@ export function paraCorretoras(saidas, corretoras) {
   const destino = new Map();
   const lista = corretoras.map(({ nome, contas }) => ({
     nome: String(nome).trim(), marca: normUp(nome).split(" ")[0],
-    contas: contas.map((txs) => txs.map((tx) => normalizar(tx, "corrente", {}))
+    contas: contas.map((txs) => semRepetir(txs).map((tx) => normalizar(tx, "corrente", {}))
       .filter((c) => c && !c.saida && !c.pendente && /transfer/i.test(c.categoriaPluggy))),
   })).filter((c) => c.marca);
   const citadas = new Map(saidas.map((s) => {
@@ -527,22 +533,28 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
     categoriaPluggy: "Same person transfer", aporte: aporteDe(v.external_id) }));
   const destino = paraCorretoras([...antigas, ...lancadas.filter((t) => t.saida && !voltou.has(t))
     .map((t) => ({ ...t, aporte: aporteDe(t.id) }))], corretoras);
-  // A corretora pode mostrar a entrada só depois da carga que gravou a saída.
-  // Muda só a linha que segue como a carga a gravou; a que o usuário editou, não.
-  // O banco troca maiúscula e minúscula depois: isso não é edição.
-  for (const t of lancadas) {
-    const v = conhecidos.get(t.id), l = porId.get(v?.transaction_id);
-    if (!destino.has(t.id) || l?.source !== "open_banking" || l.tipo !== "transfer"
-      || l.categoria !== ENTRE_CONTAS || normUp(l.descricao) !== normUp(t.texto.slice(0, MAX_DESCRICAO))
-      || cent(l.valor) !== cent(v.valor) || l.due_date !== v.data || (l.payment_date && l.payment_date !== v.data)) continue;
-    plano.reclassificar.push({ transactionId: l.id, tipo: "investment", categoria: APORTE,
-      descricao: descricaoCorretora(destino.get(t.id)), antes: { categoria: l.categoria, descricao: l.descricao } });
-  }
-
   const ctx = {
     regrasUsuario, destino, parceladas: [...vivos],
     historico: { cartao: vivos.filter((l) => l.conta === "cartao"), corrente: vivos.filter((l) => l.conta === "corrente") },
   };
+  // A corretora pode mostrar a entrada só depois da carga que gravou a saída.
+  // Muda só a linha que segue como a carga a gravou; a que o usuário editou, não.
+  // O banco troca maiúscula e minúscula depois: isso não é edição.
+  const comoGravada = (t, l) => {
+    const semProva = linhaCorrente(t, { destino: new Map(), historico: { corrente: ctx.historico.corrente.filter((h) => h !== l) } });
+    // A Pluggy pode mudar a categoria depois; estas duas são as de quem esperava a prova.
+    return [["transfer", ENTRE_CONTAS], ["expense", REVISAR], [semProva.tipo, semProva.categoria]]
+      .some(([tipo, categoria]) => l.tipo === tipo && l.categoria === categoria);
+  };
+  for (const t of lancadas) {
+    const v = conhecidos.get(t.id), l = porId.get(v?.transaction_id);
+    if (!destino.has(t.id) || l?.source !== "open_banking" || !comoGravada(t, l)
+      || normUp(l.descricao) !== normUp(t.texto.slice(0, MAX_DESCRICAO))
+      || cent(l.valor) !== cent(v.valor) || l.due_date !== v.data || (l.payment_date && l.payment_date !== v.data)) continue;
+    plano.reclassificar.push({ transactionId: l.id, tipo: "investment", categoria: APORTE,
+      descricao: descricaoCorretora(destino.get(t.id)), antes: { tipo: l.tipo, categoria: l.categoria, descricao: l.descricao } });
+  }
+
   for (const t of novas) {
     if (t.conta === "corrente" && config.conferido_ate && t.data <= config.conferido_ate) {
       plano.ignorar.push({ ...resumo(t), motivo: "conferido_antes" });
