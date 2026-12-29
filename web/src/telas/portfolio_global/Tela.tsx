@@ -8,16 +8,18 @@ import { Chat } from "@/kit/Chat"
 import { Secao } from "@/kit/Secao"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna } from "@/kit/Tabela"
+import { GraficoPizza } from "@/kit/GraficoPizza"
 import { GloboEmpresas } from "@/kit/GloboEmpresas"
 import { LogoAtivo } from "@/kit/LogoAtivo"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
-import { Analise, Cartoes } from "./Analise"
+import { percentual } from "@/lib/format"
+import { Analise } from "./Analise"
 import { buscarChatPortfolioGlobal, buscarPortfolioGlobal, enviarChatPortfolioGlobal, limparChatPortfolioGlobal } from "./api"
 import { Aporte } from "./Aporte"
 import { BlackLitterman } from "./BlackLitterman"
 import { EditorAlocacao } from "./EditorAlocacao"
 import { Recomendacoes } from "./Recomendacoes"
-import type { AlocacaoPg, AlvoMotor, AtivoPg, CartaoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
+import type { AlocacaoPg, AlvoMotor, AtivoPg, CartaoPg, DivisaoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
@@ -25,26 +27,27 @@ const borda = { borderColor: "var(--borda)" }
 const TITULO = "🌐 Portfólio Global"
 const SUBTITULO = "As três carteiras lidas como um único patrimônio."
 
+/** O alvo salvo em uma linha: a divisão em si está nas pizzas logo abaixo. */
 function Alocacao({ a }: { a: AlocacaoPg }) {
   if (a.alvos.length === 0) return null
+  const itens = [
+    ...a.alvos.map((x) => ({ id: x.id, titulo: x.titulo, valor: x.valor })),
+    ...(a.renda_fixa ? [{ id: "renda_fixa", titulo: "Renda fixa", valor: a.renda_fixa }] : []),
+    ...(a.total ? [{ id: "total", titulo: "Total de referência", valor: a.total }] : []),
+  ]
   return (
-    <Secao titulo="Alocação-alvo salva">
-      <div data-testid="alocacao" className="flex flex-wrap gap-2 text-sm">
-        {a.alvos.map((x) => (
-          <span key={x.id} className="rounded-full border px-3 py-1" style={borda}>
-            {x.titulo}: <strong>{x.valor}</strong>
-          </span>
-        ))}
-        {a.renda_fixa && <span className="rounded-full border px-3 py-1" style={borda}>Renda fixa: <strong>{a.renda_fixa}</strong></span>}
-        {a.total && <span className="rounded-full border px-3 py-1" style={borda}>Total de referência: <strong>{a.total}</strong></span>}
-      </div>
-    </Secao>
+    <p data-testid="alocacao" className="flex flex-wrap gap-x-4 gap-y-1 text-sm" style={suave}>
+      <span>Alocação-alvo salva</span>
+      {itens.map((x) => (
+        <span key={x.id}>{x.titulo}: <strong style={{ color: "var(--texto)" }}>{x.valor}</strong></span>
+      ))}
+    </p>
   )
 }
 
 function Ativo({ a }: { a: AtivoPg }) {
   return (
-    <div data-testid={`ativo-${a.symbol}`} className="flex items-center gap-3 rounded-md border p-3"
+    <div data-testid={`ativo-${a.symbol}`} className="flex min-w-0 items-center gap-3 rounded-md border p-3"
          style={{ background: "var(--cartao)", ...borda, borderLeft: "4px solid #5B8DEF" }}>
       <LogoAtivo symbol={a.symbol} logo={a.logo} />
       <div className="min-w-0">
@@ -99,39 +102,76 @@ function Composicao({ c }: { c: LeituraPg["composicao"] }) {
   )
 }
 
-/** Os Top N são apenas percentuais-resumo; não precisam da altura dos KPIs analíticos. */
-function CartoesTop({ cartoes }: { cartoes: CartaoPg[] }) {
+/** Cartões baixos, para número-resumo: título, valor e, se houver, uma linha de apoio. */
+function CartoesCompactos({ id, cartoes, colunas }: { id: string; cartoes: CartaoPg[]; colunas: string }) {
   return (
-    <div data-testid="top" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+    <div data-testid={id} className={`grid grid-cols-2 gap-2 ${colunas}`}>
       {cartoes.map((c) => (
-        <div key={c.id} data-testid={`kpi-top-${c.id}`} title={c.ajuda}
-             className="rounded-lg border px-3 py-2"
+        <div key={c.id} data-testid={`kpi-${id}-${c.id}`} title={c.ajuda}
+             className="min-w-0 rounded-lg border px-3 py-2"
              style={{ background: "var(--cartao)", ...borda, borderLeft: `4px solid ${c.cor}` }}>
           <div className="text-[0.68rem] uppercase tracking-wide" style={suave}>{c.titulo}</div>
           <div className="mt-0.5 text-xl font-bold">{c.valor}</div>
+          {c.detalhe && <div className="break-words text-xs" style={suave}>{c.detalhe}</div>}
         </div>
       ))}
     </div>
   )
 }
 
+/** Uma pizza por dimensão; o número efetivo dela vai escrito embaixo, com a ajuda no `title`. */
+function Divisao({ divisao, efetivos }: { divisao: DivisaoPg[]; efetivos: Map<string, CartaoPg> }) {
+  return (
+    <div data-testid="divisao" className="mt-3 grid gap-3 lg:grid-cols-3">
+      {divisao.map((d) => {
+        const efetivo = efetivos.get(d.id)
+        return (
+          <section key={d.id} aria-label={d.titulo} className="flex min-w-0 flex-col rounded-lg border p-3"
+                   style={{ background: "var(--cartao)", ...borda }}>
+            <h3 className="mb-2 text-sm font-semibold">{d.titulo}</h3>
+            <div className="flex-1">
+              <GraficoPizza rotulo={`Patrimônio ${d.titulo.toLowerCase()}`} dados={d.fatias} altura={190}
+                            formatar={percentual} />
+            </div>
+            {efetivo && (
+              <p data-testid={`efetivo-${d.id}`} title={efetivo.ajuda} className="mt-2 text-xs" style={suave}>
+                {efetivo.titulo}: <strong style={{ color: "var(--texto)" }}>{efetivo.valor}</strong>
+              </p>
+            )}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
 function Leitura({ l }: { l: LeituraPg }) {
+  const comPizza = new Set(l.divisao.map((d) => d.id))
+  const efetivos = new Map(l.concentracao.map((c) => [c.id, c]))
+  const semPizza = l.concentracao.filter((c) => !comPizza.has(c.id))
   return (
     <>
+      <Secao titulo="Como o patrimônio está dividido">
+        <Divisao divisao={l.divisao} efetivos={efetivos} />
+      </Secao>
       <Secao titulo="Concentração">
-        <Cartoes id="concentracao" cartoes={l.concentracao} colunas="sm:grid-cols-3 lg:grid-cols-5" />
-        {l.top_n.length > 0 && (
-          <div className="mt-3"><CartoesTop cartoes={l.top_n} /></div>
-        )}
+        <div className="mt-3 grid gap-2 lg:grid-cols-3">
+          <CartoesCompactos id="concentracao" cartoes={semPizza} colunas="" />
+          <div className="lg:col-span-2">
+            <CartoesCompactos id="top" cartoes={l.top_n} colunas="sm:grid-cols-4" />
+          </div>
+        </div>
       </Secao>
-      <Secao titulo="Métricas do patrimônio">
-        <Cartoes id="metricas" cartoes={l.metricas.cartoes} colunas="sm:grid-cols-3" />
-      </Secao>
-      <Secao titulo="Qualidade por classe">
-        {l.qualidade.vazio
-          ? <p style={suave}>{l.qualidade.vazio}</p>
-          : <Cartoes id="qualidade" cartoes={l.qualidade.itens} colunas="sm:grid-cols-3" />}
-      </Secao>
+      <div className="grid gap-x-6 lg:grid-cols-2">
+        <Secao titulo="Métricas do patrimônio">
+          <div className="mt-3"><CartoesCompactos id="metricas" cartoes={l.metricas.cartoes} colunas="sm:grid-cols-3" /></div>
+        </Secao>
+        <Secao titulo="Qualidade por classe">
+          {l.qualidade.vazio
+            ? <p className="mt-3" style={suave}>{l.qualidade.vazio}</p>
+            : <div className="mt-3"><CartoesCompactos id="qualidade" cartoes={l.qualidade.itens} colunas="sm:grid-cols-3" /></div>}
+        </Secao>
+      </div>
       <Composicao c={l.composicao} />
     </>
   )

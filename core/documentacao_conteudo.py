@@ -1756,7 +1756,8 @@ FLOW_PORTFOLIO_GLOBAL = FlowSpec(
             (
                 "Concentração por classe, país, moeda, setor e ativo",
                 "Número efetivo de posições",
-                "Maiores posições por dimensão, em cards",
+                "Três pizzas na visão geral da web: por classe, setor e país",
+                "Peso somado das 1, 3, 5 e 10 maiores posições",
             ),
             "Ter 30 ativos não significa ter 30 apostas. O número efetivo mostra quantas "
             "posições realmente independentes existem.",

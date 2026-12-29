@@ -47,9 +47,9 @@ const analise: AnalisePg = {
     por_papel: [{ id: "renda", titulo: "Geração de renda", valor: "1", cor: "#5B8DEF" }],
     aviso_sem_papel: "1 ativo sem papel: BBBB4.",
     classes: [{
-      id: "b3", titulo: "Empresas B3 · 50.0% do patrimônio · 2 ativos",
+      id: "b3", titulo: "Empresas B3 · 50,0% do patrimônio · 2 ativos",
       cards: [
-        { symbol: "AAAA3", rotulo: "1 papel", cumpre: true, procedencia: "Empresas B3 · 30.00% do patrimônio",
+        { symbol: "AAAA3", rotulo: "1 papel", cumpre: true, procedencia: "Empresas B3 · 30,00% do patrimônio",
           linhas: [{ icone: "✅", titulo: "Geração de renda", detalhe: "payout estável", tom: "positivo" },
                    { icone: "❔", titulo: "Crescimento", detalhe: "sem LPA", tom: "alerta" }],
           justificativa: "Paga proventos regulares." },
@@ -72,7 +72,8 @@ const cheio: PortfolioGlobal = {
   },
   leitura: {
     concentracao: [
-      { id: "posicoes", titulo: "Posições efetivas", cor: "#5B8DEF", valor: "3,9", detalhe: "maior: AAAA3 · 30.0%", ajuda: "1/HHI" },
+      { id: "posicoes", titulo: "Posições efetivas", cor: "#5B8DEF", valor: "3,9", detalhe: "maior: AAAA3 · 30,0%", ajuda: "1/HHI" },
+      { id: "setores", titulo: "Setores efetivos", cor: "#38BDF8", valor: "1,9", detalhe: "maior: Financeiro · 60,0%", ajuda: "1/HHI" },
       { id: "gini", titulo: "Desigualdade (Gini)", cor: "#F472B6", valor: "0,07", detalhe: null, ajuda: "0 = iguais" },
     ],
     top_n: [{ id: "top1", titulo: "Top 1", cor: "#F97316", valor: "30,0%", ajuda: "a maior" }],
@@ -83,7 +84,7 @@ const cheio: PortfolioGlobal = {
     qualidade: { nota: "Escalas diferentes.", itens: [{ id: "b3", titulo: "Empresas B3", valor: "62,0", cor: "#A78BFA" }], vazio: null },
     composicao: {
       classes: [{
-        id: "b3", titulo: "Empresas B3 · 50.0% do patrimônio · 2 ativos",
+        id: "b3", titulo: "Empresas B3 · 50,0% do patrimônio · 2 ativos",
         ativos: [
           { symbol: "AAAA3", peso: "30,00%", peso_num: 0.3, apoio: "Alfa SA · Empresas B3 · Financeiro · R$ 30.000", logo: "https://exemplo.invalid/AAAA3.png" },
           { symbol: "BBBB4", peso: "20,00%", peso_num: 0.2, apoio: "Beta SA · Empresas B3 · Outros · R$ 20.000", logo: null },
@@ -92,6 +93,11 @@ const cheio: PortfolioGlobal = {
       setores: [{ rotulo: "Financeiro", peso: 30, n_ativos: 1 }, { rotulo: "Outros", peso: 20, n_ativos: 1 }],
       paises: [{ rotulo: "BR", peso: 75, n_ativos: 3 }],
     },
+    divisao: [
+      { id: "classes", titulo: "Por classe", fatias: [{ nome: "Empresas B3", valor: 75 }, { nome: "FIIs", valor: 25 }] },
+      { id: "setores", titulo: "Por setor", fatias: [{ nome: "Financeiro", valor: 60 }, { nome: "Demais (3)", valor: 40 }] },
+      { id: "paises", titulo: "Por país", fatias: [{ nome: "BR", valor: 100 }] },
+    ],
   },
   analise,
   black_litterman: null,
@@ -116,10 +122,8 @@ describe("TelaPortfolioGlobal", () => {
 
     const conc = screen.getByTestId("kpi-concentracao-posicoes")
     expect(conc).toHaveTextContent("3,9")
-    expect(conc).toHaveTextContent("maior: AAAA3 · 30.0%")
-    expect(conc.parentElement).toHaveAttribute("title", "1/HHI")
-    const top = screen.getByTestId("top")
-    expect(top).toHaveClass("lg:grid-cols-4")
+    expect(conc).toHaveTextContent("maior: AAAA3 · 30,0%")
+    expect(conc).toHaveAttribute("title", "1/HHI")
     expect(screen.getByTestId("kpi-top-top1")).toHaveTextContent("30,0%")
     expect(screen.getByTestId("kpi-metricas-pl")).toHaveTextContent("—")
     expect(screen.queryByText(/earnings yield ponderado/)).toBeNull()
@@ -127,10 +131,25 @@ describe("TelaPortfolioGlobal", () => {
     expect(screen.getByTestId("kpi-qualidade-b3")).toHaveTextContent("62,0")
   })
 
+  it("divisão: uma pizza por dimensão, com o número efetivo embaixo em vez de cartão", async () => {
+    mockarApi({ "portfolio-global": cheio })
+    render(<TelaPortfolioGlobal />)
+    const classe = await screen.findByRole("region", { name: "Por classe" })
+    expect(within(classe).getByRole("img", { name: "Patrimônio por classe" })).toBeInTheDocument()
+    expect(within(classe).getByTestId("fatia-Empresas B3")).toHaveTextContent("75,0%")
+    const setor = screen.getByRole("region", { name: "Por setor" })
+    expect(within(setor).getByTestId("fatia-Demais (3)")).toHaveTextContent("40,0%")
+    expect(within(setor).getByTestId("efetivo-setores")).toHaveTextContent("Setores efetivos: 1,9")
+    expect(within(setor).getByTestId("efetivo-setores")).toHaveAttribute("title", "1/HHI")
+    expect(screen.getByRole("region", { name: "Por país" })).toBeInTheDocument()
+    expect(screen.queryByTestId("kpi-concentracao-setores")).toBeNull()
+    expect(screen.getByTestId("kpi-concentracao-gini")).toHaveTextContent("0,07")
+  })
+
   it("composição por ativo agrupa por classe, com logo quando há", async () => {
     mockarApi({ "portfolio-global": cheio })
     render(<TelaPortfolioGlobal />)
-    const secao = await screen.findByRole("region", { name: "Empresas B3 · 50.0% do patrimônio · 2 ativos" })
+    const secao = await screen.findByRole("region", { name: "Empresas B3 · 50,0% do patrimônio · 2 ativos" })
     const a = within(secao).getByTestId("ativo-AAAA3")
     expect(a).toHaveTextContent("30,00%")
     expect(a).toHaveTextContent("Alfa SA · Empresas B3 · Financeiro · R$ 30.000")
@@ -222,10 +241,10 @@ describe("TelaPortfolioGlobal", () => {
     expect(screen.getByTestId("kpi-papeis-sem_papel")).toHaveTextContent("1")
     expect(screen.getByTestId("kpi-papeis-renda")).toHaveTextContent("Geração de renda")
     expect(screen.queryByText("1 ativo sem papel: BBBB4.")).not.toBeInTheDocument()
-    const classe = screen.getByRole("region", { name: "Papéis — Empresas B3 · 50.0% do patrimônio · 2 ativos" })
+    const classe = screen.getByRole("region", { name: "Papéis — Empresas B3 · 50,0% do patrimônio · 2 ativos" })
     const a = within(classe).getByRole("article", { name: "Papel de AAAA3" })
     expect(a).toHaveTextContent("1 papel")
-    expect(a).toHaveTextContent("Empresas B3 · 30.00% do patrimônio")
+    expect(a).toHaveTextContent("Empresas B3 · 30,00% do patrimônio")
     expect(within(a).getByText("Ver detalhes")).toBeInTheDocument()
     expect(within(a).getByText("✅ Geração de renda")).not.toBeVisible()
     expect(within(a).getByText("Paga proventos regulares.")).not.toBeVisible()
