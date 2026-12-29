@@ -139,6 +139,7 @@
   --cor-neutro: var(--texto-suave);
   --cor-invest: #7d3c98;
   --cor-gasto-cartao: #b45309;
+  --cor-despesa-dia: #a21caf;
   --fundo: #f6f7f9;
   --cartao: #ffffff;
   --borda: #e3e6ea;
@@ -157,6 +158,7 @@
   --cor-neutro: var(--texto-suave);
   --cor-invest: #9b59b6;
   --cor-gasto-cartao: #ff9f43;
+  --cor-despesa-dia: #e879f9;
   --fundo: #0e1117;
   --cartao: #161b24;
   --borda: #262d3a;
