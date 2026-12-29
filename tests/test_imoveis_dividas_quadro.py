@@ -182,6 +182,24 @@ def test_mesma_descricao_separa_parcela_de_condominio_pelo_valor():
     assert contados(antes, soltos) == [("a", "condominio"), ("b", "parcela")]
 
 
+def test_condominio_lancado_com_atraso_preenche_so_o_mes_pulado():
+    def no_mes(id, mes, valor=-310, descricao="Lote Exemplo"):
+        return linha_solta(id, valor, date(2030, mes, 5), descricao)
+
+    antes = registro(**{**MARCO, "vinculos": [
+        linha_vinculo("c1", "condominio", -300, date(2030, 1, 10), "Lote Exemplo"),
+        linha_vinculo("c4", "condominio", -320, MES, "Lote Exemplo")]})
+    assert contados(antes, [no_mes("mar", 3), no_mes("fev", 2), no_mes("maio", 5)]) == [
+        ("fev", "condominio"), ("mar", "condominio"), ("maio", "condominio")]
+    assert montar(antes, [no_mes("fev", 2), no_mes("mar", 3)]).sem_registro == {}
+    # Mês já pago, mês anterior ao primeiro, só o valor igual ou valor longe: fica de fora.
+    fora = [no_mes("jan", 1), {**no_mes("dez", 1), "due_date": date(2029, 12, 5)},
+            no_mes("igual", 2, -320, "Oficina"), no_mes("longe", 3, -500)]
+    assert contados(antes, fora) == []
+    # Dois valores para o mesmo mês pulado: na dúvida, nenhum.
+    assert contados(antes, [no_mes("a", 2), no_mes("b", 2, -330)]) == []
+
+
 def test_na_duvida_entre_dois_imoveis_a_ordem_do_cadastro_nao_decide():
     def com(id, descricao):
         r = registro(**{**MARCO, "vinculos": [
