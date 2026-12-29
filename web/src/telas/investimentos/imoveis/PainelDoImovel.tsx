@@ -5,7 +5,7 @@ import { Anel, CustoDoMes, DinheiroDaDivida, PagoPorMes, ParcelasPorAno, plural,
 import { BlocoNumero } from "./Numeros"
 import type { Imovel, Quitacao } from "./tipos"
 
-function tempo(meses: number): string {
+export function tempo(meses: number): string {
   const anos = Math.floor(meses / 12)
   const resto = meses % 12
   return [anos > 0 && plural(anos, "ano", "anos"), (resto > 0 || anos === 0) && plural(resto, "mês", "meses")]

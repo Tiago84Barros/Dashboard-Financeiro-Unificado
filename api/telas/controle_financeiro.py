@@ -1,5 +1,7 @@
 """Roteador do Controle Financeiro (`views/controle_financeiro.py`), abas Dashboard, Análises, Tabelas, Cartão de Crédito e IPCA Pessoal v2. Só leitura.
 
+A aba Casa financiada tem rota própria: ``api/telas/casa_financiada.py``.
+
 Falha da fonte base sobe como ``TelaIndisponivel`` -> 503 (``api.comum``).
 Parâmetro de tipo errado ou fora da faixa dá 422 antes de chegar ao montador.
 """

@@ -14,6 +14,7 @@ from typing import Any, TypeVar
 
 from api.comum import TelaIndisponivel
 from api.identidade import como_dono
+from core import casa_financiada as cf
 from core import imoveis_dividas_banco as banco
 from core import imoveis_dividas_quadro as qd
 from core.config import settings
@@ -191,7 +192,7 @@ def _imovel(q: qd.Quadro) -> dict[str, Any]:
                          for p, v in q.custo_por_papel.items()]}
 
 
-def _sem_detalhe(acao: Callable[[], T]) -> T:
+def _sem_detalhe(acao: Callable[[], T], mensagem: str = MSG_LEITURA) -> T:
     """A falha vira frase fixa; o log leva só a classe do erro."""
     try:
         return acao()
@@ -201,7 +202,7 @@ def _sem_detalhe(acao: Callable[[], T]) -> T:
         raise
     except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário é fixa
         _log.warning("imóveis: leitura falhou (%s)", type(exc).__name__)
-        raise TelaIndisponivel(MSG_LEITURA) from None
+        raise TelaIndisponivel(mensagem) from None
 
 
 @dataclass(frozen=True)
@@ -223,7 +224,8 @@ def ler(hoje: date) -> Leitura:
         user_id, engine = require_user(), get_engine()
         if engine is None:
             raise TelaIndisponivel(MSG_LEITURA)
-        registros, soltos = banco.ler_registros(engine, user_id, hoje)
+        # A casa onde a pessoa mora fica no Controle Financeiro, não em Investimentos.
+        registros, soltos = cf.separar(*banco.ler_registros(engine, user_id, hoje), moradia=False)
         ipca, avisos = {}, []
         if any(r.dividas for r in registros):
             try:

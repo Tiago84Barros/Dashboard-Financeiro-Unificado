@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { analisesSintetica, baseFixture, cartaoSintetica, corposTabelas, dashboardFixture, ipcaOkSintetica, mockarApi } from "@/test/controle_financeiro"
+import { analisesSintetica, baseFixture, cartaoSintetica, corposTabelas, dashboardFixture, ipcaOkSintetica, mockarApi, opcoesLancamentoSintetica } from "@/test/controle_financeiro"
+import { mockarGravacao } from "@/test/lancamento"
 import { TelaControleFinanceiro } from "./Tela"
 
 const corpos = { base: baseFixture, dashboard: dashboardFixture, analises: analisesSintetica, cartao: cartaoSintetica, "ipca-pessoal-v2": ipcaOkSintetica, ...corposTabelas }
@@ -9,12 +10,12 @@ beforeEach(() => { window.location.hash = "#/controle_financeiro" })
 afterEach(() => vi.unstubAllGlobals())
 
 describe("Tela Controle Financeiro", () => {
-  it("mostra as 5 abas, na ordem e com os rótulos da API", async () => {
+  it("mostra as 6 abas, na ordem e com os rótulos da API", async () => {
     mockarApi(corpos)
     render(<TelaControleFinanceiro />)
     await screen.findByRole("tablist")
     expect(screen.getAllByRole("tab").map((t) => t.getAttribute("aria-label"))).toEqual(baseFixture.secoes.map((s) => s.rotulo))
-    expect(screen.getAllByRole("tab")).toHaveLength(5)
+    expect(screen.getAllByRole("tab")).toHaveLength(6)
   })
 
   it("abre no Dashboard, com o mês padrão da API", async () => {
@@ -23,6 +24,29 @@ describe("Tela Controle Financeiro", () => {
     await screen.findByTestId("kpi-renda")
     expect(api.ultima("dashboard")?.searchParams.get("ano")).toBe("2026")
     expect(api.ultima("dashboard")?.searchParams.get("mes")).toBe("12")
+  })
+
+  it("a aba Casa financiada abre a tela dela", async () => {
+    mockarApi(corpos)
+    render(<TelaControleFinanceiro />)
+    await screen.findByTestId("kpi-renda")
+    fireEvent.click(screen.getByRole("tab", { name: "🏠 Casa financiada" }))
+    expect(await screen.findByRole("heading", { name: "Casa financiada" })).toBeInTheDocument()
+    expect(window.location.hash).toContain("aba=casa_financiada")
+  })
+
+  it("salvar um lançamento relê a Casa financiada sem sair da aba", async () => {
+    window.location.hash = "#/controle_financeiro?aba=casa_financiada"
+    const { lidos } = mockarGravacao({ base: baseFixture, opcoes: opcoesLancamentoSintetica,
+      "casa-financiada": { aviso: "", avisos: [], casas: [] } })
+    const leituras = () => lidos.filter((c) => c === "/api/casa-financiada").length
+    render(<TelaControleFinanceiro />)
+    fireEvent.click(await screen.findByRole("button", { name: "➕ Novo lançamento" }))
+    fireEvent.change(await screen.findByLabelText("Valor (R$)"), { target: { value: "45.9" } })
+    await waitFor(() => expect(leituras()).toBe(1))
+    fireEvent.click(screen.getByRole("button", { name: "Salvar lançamento" }))
+    await waitFor(() => expect(leituras()).toBe(2))
+    expect(window.location.hash).toContain("aba=casa_financiada")
   })
 
   it("a aba Inflação pessoal mostra a tela, busca só ao abrir e não diz 'ainda está no Streamlit'", async () => {

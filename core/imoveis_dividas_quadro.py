@@ -213,7 +213,7 @@ def _mes(d: date) -> date:
     return d.replace(day=1)
 
 
-def _faixa_da_avaliacao(linha: Linha | None) -> Faixa:
+def faixa_da_avaliacao(linha: Linha | None) -> Faixa:
     if linha is None:
         falta = Dado.ausente("valor de mercado")
         return Faixa(falta, falta)
@@ -371,7 +371,7 @@ def _custo_do_mes(vinculos: Sequence[Linha], historico: Sequence[Saldo]
                         else im.virou_patrimonio(anterior, do_mes))
 
 
-def _descricao(linha: Linha) -> str:
+def descricao(linha: Linha) -> str:
     """A descrição sem acento, data nem número da parcela; vazia se for só genérica.
 
     Os outros números ficam: "Lote 1" e "Lote 2" são imóveis diferentes. A marca entre
@@ -392,11 +392,11 @@ def _generica(texto: str) -> bool:
     return set(re.findall(r"[a-z]+", texto)) <= _GENERICAS
 
 
-def _conhecido(lancamento: Linha, vinculos: Sequence[Linha], papel: str) -> bool:
+def conhecido(lancamento: Linha, vinculos: Sequence[Linha], papel: str) -> bool:
     """Tem a descrição de um pagamento já ligado e valor próximo do último desse tipo."""
     meus = [v for v in vinculos if v["role"] == papel and Decimal(v["amount"]) < 0]
-    descricao = _descricao(lancamento)
-    if not descricao or descricao not in {_descricao(v) for v in meus}:
+    esta = descricao(lancamento)
+    if not esta or esta not in {descricao(v) for v in meus}:
         return False
     ultimo = Decimal(max(meus, key=lambda v: v["due_date"])["amount"])
     return abs(Decimal(lancamento["amount"]) - ultimo) <= abs(ultimo) * VARIACAO_CONHECIDA
@@ -437,7 +437,7 @@ def _com_pagamento(registro: RegistroImovel, lancamento: Linha,
         novo = r.proposta
         # O pago manda: valor fora do esperado, mas do pagamento de sempre, também baixa.
         if novo is not None and novo.saldo_cheio.valor is not None and (
-                r.saldo_liberado is not None or _conhecido(lancamento, registro.vinculos, "parcela")):
+                r.saldo_liberado is not None or conhecido(lancamento, registro.vinculos, "parcela")):
             possiveis["parcela"] = replace(registro, vinculos=ligado("parcela"), saldos=[*registro.saldos, {
                 "debt_id": divida["id"], "reference_date": novo.referencia,
                 "installment_full": novo.parcela_cheia.valor,
@@ -448,12 +448,12 @@ def _com_pagamento(registro: RegistroImovel, lancamento: Linha,
                      key=lambda v: v["due_date"], default=None)
     if condominio is not None:
         mes = _mes(lancamento["due_date"])
-        conhecido = _conhecido(lancamento, registro.vinculos, "condominio")
+        ja_visto = conhecido(lancamento, registro.vinculos, "condominio")
         repete = (abs(Decimal(lancamento["amount"]) - Decimal(condominio["amount"]))
                   <= im.TOLERANCIA_PARCELA)
         # Lançado com atraso, num mês pulado: só o valor igual não basta, a descrição decide.
-        if (mes > _mes(condominio["due_date"]) and (repete or conhecido)
-                or conhecido and mes in meses_sem_condominio(registro.vinculos)):
+        if (mes > _mes(condominio["due_date"]) and (repete or ja_visto)
+                or ja_visto and mes in meses_sem_condominio(registro.vinculos)):
             possiveis["condominio"] = replace(registro, vinculos=ligado("condominio"))
     return possiveis
 
@@ -469,9 +469,9 @@ def _vagas(lancamento: Linha, registros: Sequence[RegistroImovel],
     A descrição de um pagamento confirmado diz de quem ele é e se é parcela ou
     condomínio, mesmo que o valor também sirva a outra vaga.
     """
-    descricao = _descricao(lancamento)
+    esta = descricao(lancamento)
     donos = {(i, v["role"]) for i, r in enumerate(registros) for v in r.vinculos
-             if descricao and not v.get("automatico") and _descricao(v) == descricao}
+             if esta and not v.get("automatico") and descricao(v) == esta}
     return [(i, papel) for i, r in enumerate(registros) for papel in _com_pagamento(r, lancamento, ipca)
             if not donos or (i, papel) in donos], bool(donos)
 
@@ -491,7 +491,7 @@ def _ganhadores(do_mes: Sequence[Linha], registros: Sequence[RegistroImovel],
             disputa.setdefault(vaga, []).append((t, len(vagas)))
     return [(vaga, quem[0][0]) for vaga, quem in disputa.items()
             if quem[0][1] == 1
-            and len({(_descricao(t) or t["id"], Decimal(t["amount"])) for t, _ in quem}) == 1]
+            and len({(descricao(t) or t["id"], Decimal(t["amount"])) for t, _ in quem}) == 1]
 
 
 def com_pagamentos_novos(registros: Sequence[RegistroImovel], soltos: Sequence[Linha],
@@ -581,7 +581,7 @@ def _valor_de_mercado(imovel: Linha, avaliacao: Linha | None, lista: Sequence[An
             and a.atualidade == "atual" and a.preco_m2 is not None
             and (not vigente or (avaliacao["source_type"] == "anuncio" and a.visto_em >= gravada))]
     if not meus:
-        return (_faixa_da_avaliacao(avaliacao), gravada,
+        return (faixa_da_avaliacao(avaliacao), gravada,
                 None if avaliacao is None else avaliacao["source_note"])
     visto_em = max(a.visto_em for a in meus)
     precos = [(a.preco_m2 * area).quantize(Decimal("0.01")) for a in meus]
@@ -589,7 +589,7 @@ def _valor_de_mercado(imovel: Linha, avaliacao: Linha | None, lista: Sequence[An
     baixo, alto = (Dado(p, visto_em, FONTE_AVALIACAO["anuncio"], "estimativa")
                    for p in (min(precos), max(precos)))
     quantos = f"{len(meus)} anúncio{'s' if len(meus) > 1 else ''} do mesmo condomínio."
-    base = _faixa_da_avaliacao(avaliacao)
+    base = faixa_da_avaliacao(avaliacao)
     # Avaliação gravada como "faltando" não tem pontas para alargar.
     if not vigente or base.baixo.valor is None or base.alto.valor is None:
         return Faixa(baixo, alto), visto_em, f"Menor e maior preço pedido em {quantos}"

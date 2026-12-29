@@ -722,12 +722,14 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         "fatura futura do cartão (fluxo a vencer) — naturezas que nunca se misturam."
     ),
     tela="Controle Financeiro",
-    abas=("Dashboard", "Análises", "Tabelas", "Cartão de Crédito", "Inflação pessoal"),
+    abas=("Dashboard", "Análises", "Tabelas", "Cartão de Crédito", "Inflação pessoal",
+          "Casa financiada"),
     rows=(
         ("Entrada", ("lanc_manual", "extrato", "fatura_cc")),
         ("Classificação", ("conta", "categoria")),
         ("Natureza do fluxo", ("fluxo_caixa", "previstos", "fluxo_futuro")),
-        ("Visualização", ("abas", "graficos", "ipca_pessoal", "ipca_pessoal_v2")),
+        ("Visualização", ("abas", "graficos", "ipca_pessoal", "ipca_pessoal_v2",
+                          "casa_financiada")),
     ),
     default="lanc_manual",
     nodes={
@@ -856,8 +858,8 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         ),
         "abas": _node(
             "abas", "Abas e filtros", "Visualização",
-            "Navegação: Dashboard, Análises, Tabelas, Cartão de Crédito e Inflação pessoal, "
-            "com filtros e edição. As abas A pagar e receber e IPCA Pessoal (a primeira "
+            "Navegação: Dashboard, Análises, Tabelas, Cartão de Crédito, Inflação pessoal "
+            "e Casa financiada, com filtros e edição. As abas A pagar e receber e IPCA Pessoal (a primeira "
             "versão) ficam no modo legado (Streamlit).",
             (
                 "KPIs do mês (renda, despesa, saldo)",
@@ -925,6 +927,28 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
             ),
             "Medir a inflação da sua cesta com a precisão dos subitens do IBGE, "
             "sem inventar preço onde o IBGE não publica.",
+        ),
+        "casa_financiada": _node(
+            "casa_financiada", "Casa financiada", "Visualização",
+            "Mostra como anda o financiamento da casa onde você mora. No alto, o anel de "
+            "parcelas pagas e quatro números: saldo devedor, tempo para quitar, custo do mês e "
+            "dívida já abatida. Embaixo, cada gráfico responde a uma pergunta: o saldo até a "
+            "quitação, para onde vai cada parcela, o que as parcelas já fizeram, juros e "
+            "abatimento por ano, custo do mês e quanto foi pago por mês. Com avaliação gravada, "
+            "mostra também quanto da casa é dívida e quanto é seu. A aba só mostra: não há "
+            "formulário. No fim fica uma conversa com IA sobre o financiamento.",
+            (
+                "Só na versão web; só imóvel cadastrado como moradia. Os outros ficam em "
+                "Investimentos, na aba Imóveis e dívidas",
+                "Contrato na tabela SAC (a parte que abate a dívida é igual todo mês), corrigido "
+                "pela TR ou sem índice; TR lida do Banco Central, série 226",
+                "Saldo de extrato do banco vence o calculado; sem extrato, o saldo é estimativa",
+                "Conta em core/casa_financiada.py; GET /api/casa-financiada",
+                "Pagamento novo com cara de parcela ou condomínio entra sozinho, sem gravar nada",
+                "Mês sem pagamento lançado vira lembrete; a conta considera a parcela paga",
+                "O previsto não inclui correção futura nem pagamento antecipado",
+            ),
+            "Acompanhar o financiamento sem misturar a casa com os investimentos.",
         ),
     },
     notes=(
@@ -2809,7 +2833,8 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
     nodes={
         "iv_imoveis": _node(
             "iv_imoveis", "Imóveis e dívidas", "Imóveis",
-            "Um cartão abre a aba com o anel de parcelas pagas e quatro números: saldo devedor, "
+            "Só imóvel que não é moradia; a casa onde você mora fica em Controle Financeiro, na "
+            "aba Casa financiada. Um cartão abre a aba com o anel de parcelas pagas e quatro números: saldo devedor, "
             "tempo para quitar, custo do mês e quanto sobra na venda. Embaixo, cada gráfico responde "
             "a uma pergunta: para onde vai o dinheiro, custo do mês por tipo, saldo devedor no tempo, "
             "parcelas por ano, se vender hoje e quanto foi pago por mês. Um quadro compara o preço "

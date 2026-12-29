@@ -16,6 +16,7 @@ from decimal import Decimal
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
+from core import casa_financiada as cf
 from core import imoveis_dividas as im
 from core import imoveis_dividas_quadro as qd
 from core.ipca_grupos import INDICE_GERAL, ler_ipca_grupos_publicado
@@ -46,7 +47,8 @@ _SOLTOS = """
 _SALDOS = "SELECT * FROM debt_balance_snapshots WHERE user_id = :u {} ORDER BY created_at, id"
 _DIVIDAS = """
     SELECT id, asset_id, active, interest_rate, index_code, index_lag_months, early_discount_pct,
-           terms_confidence, terms_source, original_amount, total_installments
+           terms_confidence, terms_source, original_amount, total_installments, type,
+           start_date, end_date
     FROM debts WHERE user_id = :u {} ORDER BY id {}"""
 
 
@@ -90,6 +92,10 @@ def _desde(imoveis: set[object], dividas: list[qd.Linha], saldos: list[qd.Linha]
         ultimo = qd.ultimo_saldo(qd.historico_da_divida(saldos, d["id"]))
         if d["asset_id"] in imoveis and ultimo is not None and ultimo.saldo_cheio.valor != 0:
             datas.append(ultimo.referencia)
+    # A dívida calculada pelo contrato não tem saldo por parcela: conta da última ligada.
+    for i in {d["asset_id"] for d in dividas if cf.e_sac(d)} & imoveis:
+        parcelas = [v["due_date"] for v in vinculos if v["asset_id"] == i and v["role"] == "parcela"]
+        datas += [max(parcelas)] if parcelas else []
     for i in imoveis:
         meus = [v for v in vinculos if v["asset_id"] == i and v["role"] == "condominio"]
         datas += [max(v["due_date"] for v in meus)] if meus else []
@@ -101,7 +107,7 @@ def ler_registros(engine: Engine, user_id: str, hoje: date
                   ) -> tuple[list[qd.RegistroImovel], list[qd.Linha]]:
     """Os imóveis ativos da pessoa e os pagamentos dela ainda sem vínculo."""
     with engine.connect() as conn:
-        imoveis = _linhas(conn, "SELECT id, name, kind, area_m2, purchase_price, "
+        imoveis = _linhas(conn, "SELECT id, name, kind, purpose, area_m2, purchase_price, "
                                 "acquired_on, sale_fee_pct "
                                 "FROM real_assets WHERE user_id = :u AND active "
                                 "ORDER BY created_at, id", u=user_id)

@@ -291,7 +291,7 @@
     {
       "nome": "Controle Financeiro",
       "resumo": "Lançar, conferir e analisar receitas, despesas e cartão",
-      "explicacao": "Tela do dia a dia do dinheiro: você escolhe o mês, lança entradas e saídas pelo botão Novo lançamento e navega por cinco abas (Dashboard, Análises, Tabelas, Cartão de Crédito e Inflação pessoal). As abas A pagar e receber e IPCA Pessoal (a primeira versão) ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat. Dá para corrigir lançamentos, conferir extratos importados, categorizar compras do cartão e conversar com um assistente de IA. A importação do extrato do banco e da fatura do cartão não fica aqui: é feita em Configurações → Atualização de dados → Controle Financeiro.",
+      "explicacao": "Tela do dia a dia do dinheiro: você escolhe o mês, lança entradas e saídas pelo botão Novo lançamento e navega por seis abas (Dashboard, Análises, Tabelas, Cartão de Crédito, Inflação pessoal e Casa financiada). As abas A pagar e receber e IPCA Pessoal (a primeira versão) ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat. Dá para corrigir lançamentos, conferir extratos importados, categorizar compras do cartão e conversar com um assistente de IA. A importação do extrato do banco e da fatura do cartão não fica aqui: é feita em Configurações → Atualização de dados → Controle Financeiro.",
       "so_admin": false,
       "filhos": [
         {
@@ -731,6 +731,62 @@
           "resumo": "Sua inflação pela cesta de subitens do IBGE",
           "explicacao": "Versão em teste (β) do IPCA Pessoal, aberta para todos. Na web, você marca os grupos do IPCA que consome (os 9 grandes grupos) e o peso de cada um vem do seu gasto real dos últimos 12 meses fechados, sem contar nada em dobro; o que não cabe (pagamento de fatura, investimento, transferência, categoria sem grupo) fica fora e aparece listado. No modo legado, você escolhe subitens oficiais do IBGE (SIDRA 7060) e o peso de cada um. A aba calcula a inflação da cesta pelo método Laspeyres, com as variações oficiais de cada subitem, e mostra o resultado em três degraus (cesta, grupo e IPCA geral). Acima da cesta, o bloco \"Seus últimos 12 meses, pelos gastos reais\" mostra, em %, a sua inflação dos últimos 12 meses publicados contra o IPCA oficial, com o peso de cada grupo e a alta de cada um. É uma simulação para trás, pelos grupos do IPCA, e não depende de a cesta já estar salva. O catálogo do IBGE é lido de um arquivo publicado, e a cesta pode ser salva. A aba IPCA Pessoal anterior continua ao lado.",
           "so_admin": false
+        },
+        {
+          "nome": "Casa financiada",
+          "resumo": "Como anda o financiamento da casa onde você mora",
+          "explicacao": "No alto, um cartão mostra um anel com as parcelas pagas e quatro números: saldo devedor, tempo para quitar, custo do mês e dívida já abatida. Embaixo, cada gráfico responde a uma pergunta. A aba só mostra: não há formulário, e os números se atualizam a cada abertura, com o que está no banco de dados. Só aparece aqui o imóvel cadastrado como moradia; os outros ficam em Investimentos, na aba Imóveis e dívidas. Só existe na versão web.",
+          "so_admin": false,
+          "filhos": [
+            {
+              "nome": "Saldo devedor até a quitação",
+              "resumo": "A dívida desde o começo do contrato até o fim",
+              "explicacao": "Uma linha mostra o saldo até hoje e outra o previsto pelo contrato. O saldo sai da tabela SAC, em que a parte que abate a dívida é igual todo mês, corrigido pela TR do Banco Central. Se houver saldo de extrato gravado, ele vence o cálculo. O previsto não inclui correção futura nem pagamento antecipado.",
+              "so_admin": false
+            },
+            {
+              "nome": "Para onde vai cada parcela",
+              "resumo": "Abatimento, juros, seguro e tarifa das últimas doze parcelas",
+              "explicacao": "O valor pago sai dos lançamentos. O que sobra depois de abatimento e juros é seguro e tarifa. Se o valor lançado é menor que a parcela calculada, a tabela diz 'faltando'.",
+              "so_admin": false
+            },
+            {
+              "nome": "O que as parcelas já fizeram",
+              "resumo": "Juros pagos, dívida abatida e correção somada",
+              "explicacao": "Três barras na mesma régua, do começo do contrato até hoje. É cálculo do contrato, e considera pagas as parcelas já vencidas.",
+              "so_admin": false
+            },
+            {
+              "nome": "Juros e abatimento por ano",
+              "resumo": "Como os juros caem ao longo do contrato",
+              "explicacao": "Barras por ano, com a parte que abate a dívida e a parte de juros. O ano com parcela prevista vai marcado na tabela.",
+              "so_admin": false
+            },
+            {
+              "nome": "Custo do mês e pago por mês",
+              "resumo": "Parcela, condomínio, IPTU e manutenção",
+              "explicacao": "São os mesmos gráficos da aba Imóveis e dívidas. Somam só os pagamentos ligados à casa. Mês sem pagamento ligado aparece como 'sem registro', nunca como zero.",
+              "so_admin": false
+            },
+            {
+              "nome": "Quanto da casa já é seu",
+              "resumo": "O valor da casa dividido em dívida e parte sua",
+              "explicacao": "Só aparece com avaliação gravada e saldo calculado. Avaliação antiga vai marcada como desatualizada. O app não prevê o preço da casa.",
+              "so_admin": false
+            },
+            {
+              "nome": "Para conferir",
+              "resumo": "Parcelas a lançar, meses sem pagamento e valores estranhos",
+              "explicacao": "Lista o que falta lançar e o lançamento menor que a parcela calculada. Parcela e condomínio novos entram na conta sozinhos, sem gravar nada.",
+              "so_admin": false
+            },
+            {
+              "nome": "Conversa com IA sobre a casa",
+              "resumo": "Pergunte sobre saldo, juros, parcelas e TR",
+              "explicacao": "A IA lê os números desta aba, os pagamentos da casa, a economia e as notícias. Seus outros gastos não vão para a IA. Não recomenda vender, manter, quitar nem antecipar, não prevê preço e não grava nada. A conversa fica guardada até você limpar.",
+              "so_admin": false
+            }
+          ]
         }
       ],
       "grupo": "Finanças do dia a dia",
@@ -1657,7 +1713,7 @@
         {
           "nome": "Imóveis e dívidas",
           "resumo": "O que o imóvel vale, o que falta pagar e quanto custa por mês",
-          "explicacao": "No alto, um cartão mostra um anel com as parcelas pagas e quatro números: saldo devedor, tempo para quitar, custo do mês e quanto sobra na venda. Embaixo, cada gráfico responde a uma pergunta: para onde vai o dinheiro, do que é feito o custo do mês, como a dívida cai, quantas parcelas há em cada ano, o que sobra se vender hoje e quanto foi pago por mês. Se houver anúncios gravados, um quadro compara o preço pedido por lotes parecidos. A aba só mostra: não há formulário, e os números se atualizam a cada abertura, com o que está no banco de dados. Embaixo do nome do imóvel ficam o preço e a data da compra, se estiverem gravados. O grau de certeza, a fonte e a data de cada número abrem em 'De onde vem'; o que falta e o que está velho aparecem sem abrir. Sem imóvel cadastrado, a aba diz que não há nenhum. Se a leitura falhar, só esta aba mostra o erro. Um aviso fixo lembra que a aba mostra só os imóveis cadastrados aqui: estes valores não entram no total da carteira nem em outra conta do app, e não devem ser somados ao patrimônio. Esta aba só existe na versão web.",
+          "explicacao": "No alto, um cartão mostra um anel com as parcelas pagas e quatro números: saldo devedor, tempo para quitar, custo do mês e quanto sobra na venda. Embaixo, cada gráfico responde a uma pergunta: para onde vai o dinheiro, do que é feito o custo do mês, como a dívida cai, quantas parcelas há em cada ano, o que sobra se vender hoje e quanto foi pago por mês. Se houver anúncios gravados, um quadro compara o preço pedido por lotes parecidos. A aba só mostra: não há formulário, e os números se atualizam a cada abertura, com o que está no banco de dados. Embaixo do nome do imóvel ficam o preço e a data da compra, se estiverem gravados. O grau de certeza, a fonte e a data de cada número abrem em 'De onde vem'; o que falta e o que está velho aparecem sem abrir. Sem imóvel cadastrado, a aba diz que não há nenhum. Se a leitura falhar, só esta aba mostra o erro. Um aviso fixo lembra que a aba mostra só os imóveis cadastrados aqui: estes valores não entram no total da carteira nem em outra conta do app, e não devem ser somados ao patrimônio. Esta aba só existe na versão web. A casa onde você mora não aparece aqui: ela fica em Controle Financeiro, na aba Casa financiada.",
           "so_admin": false,
           "filhos": [
             {
@@ -3214,7 +3270,7 @@
             {
               "nome": "Confiança por seção",
               "resumo": "Um cartão para cada tela do menu",
-              "explicacao": "Sete cartões: Dashboard Geral, Controle Financeiro, Investimentos, Empresas B3, Empresas Americanas, Seleção de FIIs e Portfólio Global. Cada cartão abre os itens que formam a nota e a prova por trás de cada um. Em Empresas B3 e Seleção de FIIs, o item 'Pregão diário (chat)' mede a idade dos pregões que o chat do ativo cita. Em Empresas B3, Seleção de FIIs e Investimentos, o item 'Proventos publicados (chat)' mede a idade dos proventos que os chats citam. Em Investimentos e Portfólio Global, um aviso diz que o chat também usa a sua estratégia salva, que fica fora da nota.",
+              "explicacao": "Sete cartões: Dashboard Geral, Controle Financeiro, Investimentos, Empresas B3, Empresas Americanas, Seleção de FIIs e Portfólio Global. Cada cartão abre os itens que formam a nota e a prova por trás de cada um. Em Empresas B3 e Seleção de FIIs, o item 'Pregão diário (chat)' mede a idade dos pregões que o chat do ativo cita. Em Empresas B3, Seleção de FIIs e Investimentos, o item 'Proventos publicados (chat)' mede a idade dos proventos que os chats citam. Em Investimentos e Portfólio Global, um aviso diz que o chat também usa a sua estratégia salva, que fica fora da nota. Em Controle Financeiro e Investimentos, outro aviso diz que as abas do imóvel financiado (Casa financiada e Imóveis e dívidas) ficam fora da nota.",
               "so_admin": false
             },
             {
@@ -3482,7 +3538,7 @@
             {
               "nome": "Controle financeiro",
               "resumo": "Como entram e se somam receitas e gastos",
-              "explicacao": "Fluxograma da tela Controle Financeiro: de onde vêm os lançamentos, o cartão e o extrato, e como o app chega aos totais.",
+              "explicacao": "Fluxograma da tela Controle Financeiro: de onde vêm os lançamentos, o cartão e o extrato, como o app chega aos totais e de onde sai o andamento do financiamento da casa.",
               "so_admin": false
             },
             {

@@ -9,11 +9,11 @@ import { BlocoNumero } from "./Numeros"
 import type { Imovel, Pagos, Papel, PontoDaDivida, Quitacao } from "./tipos"
 
 /** A cor segue o assunto em toda a aba: verde é pago ou seu, terracota é dívida, azul é mercado. */
-const COR = {
+export const COR = {
   pago: "var(--cor-positivo)", porVir: "color-mix(in srgb, var(--cor-positivo) 38%, var(--cartao))",
   divida: "var(--cat-10)", mercado: "var(--cat-1)", previsto: "var(--texto-suave)", negativo: "var(--cor-negativo)",
 }
-const COR_PAPEL: Record<Papel, string> = {
+export const COR_PAPEL: Record<Papel, string> = {
   parcela: COR.pago, condominio: "var(--cat-1)", iptu: "var(--cat-2)", manutencao: "var(--cat-5)",
 }
 
@@ -33,7 +33,7 @@ export function Nota({ children }: { children: ReactNode }) {
   return <p className="mt-2 text-xs" style={estiloSuave}>{children}</p>
 }
 
-function Tabela({ colunas, linhas }: { colunas: string[]; linhas: string[][] }) {
+export function Tabela({ colunas, linhas }: { colunas: string[]; linhas: string[][] }) {
   return (
     <details className="mt-3 text-xs">
       <summary className="cursor-pointer" style={estiloSuave}>Ver em números</summary>
@@ -57,7 +57,7 @@ function Tabela({ colunas, linhas }: { colunas: string[]; linhas: string[][] }) 
 
 interface Item { nome: string; valor: number; cor: string }
 
-function Legenda({ itens, total }: { itens: Item[]; total?: { nome: string; valor: number } }) {
+export function Legenda({ itens, total }: { itens: Item[]; total?: { nome: string; valor: number } }) {
   return (
     <dl className="grid gap-2 text-sm">
       {itens.map((i) => (
@@ -128,7 +128,7 @@ export function DinheiroDaDivida({ imovel }: { imovel: Imovel }) {
 
 /** O custo do mês aberto por tipo. Sem parcela ou condomínio não há rosca; sem IPTU ou
  *  manutenção ela mostra só o registrado e diz o que ficou de fora. */
-export function CustoDoMes({ imovel }: { imovel: Imovel }) {
+export function CustoDoMes({ imovel }: { imovel: Pick<Imovel, "custo" | "custo_partes" | "destino"> }) {
   const { custo, custo_partes, destino } = imovel
   if (custo.baixo === null || custo_partes.length === 0) return null
   const itens = custo_partes.map((p) => ({ nome: p.nome, valor: p.valor, cor: COR_PAPEL[p.chave] }))

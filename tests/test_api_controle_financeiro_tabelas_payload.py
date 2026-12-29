@@ -419,7 +419,7 @@ def test_base_marca_tabelas_como_disponivel(monkeypatch):
     secoes = {s["id"]: s["disponivel"] for s in cf.montar_base(HOJE)["secoes"]}
     assert secoes["tabelas"] is True
     assert [k for k, v in secoes.items() if v] == [
-        "dashboard", "analises", "tabelas", "cartao_credito", "ipca_pessoal_v2"]
+        "dashboard", "analises", "tabelas", "cartao_credito", "ipca_pessoal_v2", "casa_financiada"]
 
 
 # ── Leitura sem DDL e selo de procedência (achados do Codex no PR da aba Tabelas) ──

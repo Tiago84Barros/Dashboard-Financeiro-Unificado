@@ -13,7 +13,7 @@ import type { Imovel } from "./tipos"
 const TITULO = "Imóveis e dívidas"
 
 /** Só o que está no cadastro: preço ou data que falta não é inventado. */
-function textoDaCompra({ preco, data }: NonNullable<Imovel["compra"]>): string {
+export function textoDaCompra({ preco, data }: NonNullable<Imovel["compra"]>): string {
   return ["Comprado", preco !== null && `por ${moeda(preco)}`, data && `em ${dataCompleta(data)}`].filter(Boolean).join(" ")
 }
 

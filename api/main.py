@@ -21,6 +21,7 @@ from api.comum import registrar_captura_de_erros, registrar_erros
 from api.empresas_b3_criacao import adiantar_gate
 from api.seguranca_escrita import HOST, PORT, hosts_permitidos
 from api.telas import (
+    casa_financiada,
     chat,
     configuracoes,
     configuracoes_acoes,
@@ -66,6 +67,7 @@ ROTEADORES: list[APIRouter] = [
     configuracoes_restricoes.router,
     seguranca_escrita.router, chat.router, globo.router,
     imoveis_dividas.router,
+    casa_financiada.router,
 ]
 
 @asynccontextmanager

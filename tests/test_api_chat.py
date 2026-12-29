@@ -177,6 +177,8 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/chat/carteira/{classe}/dossie",
                                 "/api/chat/carteira/{classe}/limpar",
                                 "/api/chat/carteira/{classe}/mensagem",
+                                "/api/chat/casa-financiada/limpar",
+                                "/api/chat/casa-financiada/mensagem",
                                 "/api/chat/controle-financeiro/limpar",
                                 "/api/chat/controle-financeiro/mensagem",
                                 "/api/chat/empresas-b3/criacao/rodar-com-portao",
