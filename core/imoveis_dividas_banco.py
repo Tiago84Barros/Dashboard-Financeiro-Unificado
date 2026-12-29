@@ -79,10 +79,11 @@ def _linhas(conn: Connection, sql: str, **params: object) -> list[qd.Linha]:
 
 def _desde(imoveis: set[object], dividas: list[qd.Linha], saldos: list[qd.Linha],
            vinculos: list[qd.Linha], hoje: date) -> date:
-    """Recua até o último saldo e o último condomínio de cada imóvel.
+    """Recua até o último saldo, o último condomínio e o primeiro mês pulado de cada imóvel.
 
     Os pagamentos novos se contam em cadeia: um que ficasse fora da janela pararia
-    todos os seguintes. Dívida quitada não espera pagamento.
+    todos os seguintes. Dívida quitada não espera pagamento. Mês sem condomínio só
+    interessa nos doze meses que a tela mostra.
     """
     datas = [hoje - timedelta(days=JANELA_LANCAMENTOS_DIAS)]
     for d in dividas:
@@ -90,9 +91,9 @@ def _desde(imoveis: set[object], dividas: list[qd.Linha], saldos: list[qd.Linha]
         if d["asset_id"] in imoveis and ultimo is not None and ultimo.saldo_cheio.valor != 0:
             datas.append(ultimo.referencia)
     for i in imoveis:
-        condominios = [v["due_date"] for v in vinculos
-                       if v["asset_id"] == i and v["role"] == "condominio"]
-        datas += [max(condominios)] if condominios else []
+        meus = [v for v in vinculos if v["asset_id"] == i and v["role"] == "condominio"]
+        datas += [max(v["due_date"] for v in meus)] if meus else []
+        datas += [m for m in qd.meses_sem_condominio(meus) if m >= im.somar_meses(hoje, -12)]
     return min(datas)
 
 

@@ -2843,7 +2843,8 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "Pagamento novo conta sozinho (com_pagamentos_novos), em memória e a cada leitura: "
                 "parcela que bate com o contrato e condomínio que repete o último, com até R$ 1,00 "
                 "de diferença, ou a descrição de um pagamento já ligado com valor até 30% "
-                "diferente (data e número da parcela não contam; número do lote conta). IPTU e manutenção não entram sozinhos. O custo do mês com pagamento "
+                "diferente (data e número da parcela não contam; número do lote conta). Condomínio "
+                "lançado com atraso preenche o mês pulado, só pela descrição. IPTU e manutenção não entram sozinhos. O custo do mês com pagamento "
                 "assim sai como estimativa, e a tela diz quantos são. Se serve a dois imóveis, "
                 "ou a parcela e condomínio, ou se dois disputam o mesmo mês, "
                 "a descrição de um pagamento confirmado decide; sem ela, fica sem ligação",

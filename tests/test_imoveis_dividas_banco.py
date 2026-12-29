@@ -289,6 +289,18 @@ def test_a_janela_segue_o_saldo_corrigido_no_mesmo_dia():
     assert bd._desde({"im"}, [DIVIDA], [aberto, zero], [], HOJE) == limite
 
 
+def test_a_janela_alcanca_o_mes_pulado_do_condominio_por_um_ano():
+    """O pagamento atrasado não pode sumir da tela quando passa dos 120 dias."""
+    def desde(*meses, imovel="im"):
+        return bd._desde({"im"}, [], [], [
+            {"asset_id": imovel, "role": "condominio", "due_date": m} for m in meses], HOJE)
+
+    limite = HOJE - timedelta(days=bd.JANELA_LANCAMENTOS_DIAS)
+    assert desde(date(2029, 6, 10), date(2029, 8, 10), MES) == date(2029, 7, 1)
+    assert desde(date(2028, 1, 10), date(2028, 3, 10), MES) == date(2029, 4, 1)
+    assert desde(date(2029, 6, 10), date(2029, 8, 10), MES, imovel="outro") == limite
+
+
 def test_le_a_data_da_compra_e_a_descricao_do_pagamento(engine, ids):
     with engine.begin() as conn:
         conn.execute(text("UPDATE real_assets SET acquired_on = '2023-05-20' WHERE id = :a"), ids)

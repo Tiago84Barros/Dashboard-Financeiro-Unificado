@@ -402,6 +402,17 @@ def _conhecido(lancamento: Linha, vinculos: Sequence[Linha], papel: str) -> bool
     return abs(Decimal(lancamento["amount"]) - ultimo) <= abs(ultimo) * VARIACAO_CONHECIDA
 
 
+def meses_sem_condominio(vinculos: Sequence[Linha]) -> list[date]:
+    """Os meses pulados entre o primeiro e o último condomínio ligados."""
+    pagos = {_mes(v["due_date"]) for v in vinculos if v["role"] == "condominio"}
+    faltam, mes = [], min(pagos, default=None)
+    while mes is not None and mes < max(pagos):
+        if mes not in pagos:
+            faltam.append(mes)
+        mes = im.somar_meses(mes, 1)
+    return faltam
+
+
 def _com_pagamento(registro: RegistroImovel, lancamento: Linha,
                    ipca: Mapping[date, Decimal]) -> dict[str, RegistroImovel]:
     """O registro com o pagamento dentro, para cada papel que ele pode ter aqui.
@@ -435,11 +446,15 @@ def _com_pagamento(registro: RegistroImovel, lancamento: Linha,
                 "transaction_id": lancamento["id"]}])
     condominio = max((v for v in registro.vinculos if v["role"] == "condominio"),
                      key=lambda v: v["due_date"], default=None)
-    if (condominio is not None and _mes(lancamento["due_date"]) > _mes(condominio["due_date"])
-            and (abs(Decimal(lancamento["amount"]) - Decimal(condominio["amount"]))
-                 <= im.TOLERANCIA_PARCELA
-                 or _conhecido(lancamento, registro.vinculos, "condominio"))):
-        possiveis["condominio"] = replace(registro, vinculos=ligado("condominio"))
+    if condominio is not None:
+        mes = _mes(lancamento["due_date"])
+        conhecido = _conhecido(lancamento, registro.vinculos, "condominio")
+        repete = (abs(Decimal(lancamento["amount"]) - Decimal(condominio["amount"]))
+                  <= im.TOLERANCIA_PARCELA)
+        # Lançado com atraso, num mês pulado: só o valor igual não basta, a descrição decide.
+        if (mes > _mes(condominio["due_date"]) and (repete or conhecido)
+                or conhecido and mes in meses_sem_condominio(registro.vinculos)):
+            possiveis["condominio"] = replace(registro, vinculos=ligado("condominio"))
     return possiveis
 
 
