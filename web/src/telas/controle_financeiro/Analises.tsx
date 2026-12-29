@@ -116,7 +116,7 @@ function CartaoMensal({ cartao }: { cartao: Dados["cartao"] }) {
   return (
     <div className="grid gap-4">
       <GraficoBarras rotulo="Gastos com pagamento de cartão (mensal)" dados={cartao.meses.map((m) => ({ ...m }))} categoria="rotulo"
-                     series={[{ chave: "total", nome: "Total relacionado a cartão", cor: "var(--cor-info)" }]}
+                     series={[{ chave: "total", nome: "Total relacionado a cartão", cor: "var(--cor-gasto-cartao)" }]}
                      referencia={linhaMedia(cartao.media)} />
       <Recolhivel>
         <Tabela rotulo="Pagamento de cartão por mês" colunas={colunas} linhas={cartao.meses} idLinha={(m) => String(m.mes)} />
