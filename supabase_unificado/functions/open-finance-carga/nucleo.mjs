@@ -283,38 +283,54 @@ export function semRepetir(lista) {
   return lista.filter((x) => x.id == null || (!ids.has(x.id) && ids.add(x.id)));
 }
 
+const porData = (a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.id < b.id ? -1 : 1);
+
 /** Dias entre a saída e a entrada na corretora; null quando uma não prova a outra. */
 function atraso(s, c) {
   const d = c.data >= s.data && cent(c.valor) === -cent(s.valor) ? distDias(c.data, s.data) : Infinity;
   return d <= DIAS_ATE_CORRETORA ? d : null;
 }
 
-const melhorCasamento = (a, b) => b.gravadas - a.gravadas || b.n - a.n || b.citadas - a.citadas || a.dias - b.dias;
+// Custo de cada dia de atraso. Cresce cada vez menos: um par no mesmo dia e outro
+// distante valem mais que dois pares a meio caminho.
+const CUSTO_ATRASO = [0, 10, 19, 27, 34, 40];
 
 /**
- * Casa o maior número de saídas com créditos de mesmo valor. As já gravadas como
- * aporte vêm antes, sem diminuir esse número; no empate, fica com as que citam a
- * corretora e depois com o menor atraso. Escolher sempre o par mais
- * próximo deixaria saída com prova de fora. Em ordem de data os pares nunca
- * precisam se cruzar, então basta decidir, a cada passo, pular ou casar.
+ * Casamento de maior peso entre saídas e créditos: {total, par: Map(saída -> crédito)}.
+ * `pesos` é Map(saída -> Map(crédito -> peso)). A cada volta entra o caminho que mais
+ * ganha, trocando de crédito quem já tinha par, até nenhum caminho ganhar mais.
  */
-function casarCreditos(saidas, creditos, cita) {
-  const porData = (a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.id < b.id ? -1 : 1);
-  const ss = [...saidas].sort(porData), cs = [...creditos].sort(porData);
-  const nada = { gravadas: 0, n: 0, citadas: 0, dias: 0, feitas: [] };
-  const melhor = (a, b) => melhorCasamento(a, b) > 0 ? b : a;
-  let anterior = cs.map(() => nada).concat(nada);
-  for (const s of ss) {
-    const atual = [nada];
-    cs.forEach((c, j) => {
-      let r = melhor(anterior[j + 1], atual[j]);
-      const d = atraso(s, c), base = anterior[j];
-      if (d !== null) r = melhor(r, { gravadas: base.gravadas + (s.aporte ? 1 : 0), n: base.n + 1, citadas: base.citadas + (cita(s) ? 1 : 0), dias: base.dias + d, feitas: [...base.feitas, s] });
-      atual.push(r);
-    });
-    anterior = atual;
+function casar1a1(pesos) {
+  const par = new Map(), dono = new Map();
+  let total = 0;
+  for (;;) {
+    const ganho = new Map([...pesos.keys()].filter((s) => !par.has(s)).map((s) => [s, 0]));
+    const veio = new Map();
+    let fim = null;
+    for (let mudou = true; mudou;) {
+      mudou = false;
+      for (const [s, creditos] of pesos) {
+        if (!ganho.has(s)) continue;
+        for (const [c, peso] of creditos) {
+          if (par.get(s) === c) continue;
+          const g = ganho.get(s) + peso, outra = dono.get(c);
+          if (!outra) {
+            if (g > (fim?.g ?? 0)) fim = { g, s, c };
+          } else if (g - pesos.get(outra).get(c) > (ganho.get(outra) ?? -Infinity)) {
+            ganho.set(outra, g - pesos.get(outra).get(c));
+            veio.set(outra, { s, c });
+            mudou = true;
+          }
+        }
+      }
+    }
+    if (!fim) return { total, par };
+    total += fim.g;
+    for (let passo = fim; passo; passo = veio.get(passo.s)) {
+      par.set(passo.s, passo.c);
+      dono.set(passo.c, passo.s);
+    }
   }
-  return anterior[cs.length];
 }
 
 /**
@@ -326,9 +342,10 @@ function casarCreditos(saidas, creditos, cita) {
  * investimentos), então cada valor usa só a conta que explica mais saídas:
  * somar as contas daria à corretora uma saída que foi para outro lugar.
  *
- * Saída que cita uma corretora ligada só pode ser dela. As outras vão para a de
- * crédito mais próximo; empate entre corretoras fica sem destino, nunca com a
- * primeira da lista.
+ * Saída que cita uma corretora ligada só pode ser dela. A escolha olha todas as
+ * corretoras de uma vez: primeiro o maior número de saídas com prova, sem soltar as
+ * já gravadas como aporte; depois as que citam a corretora; depois o menor atraso.
+ * Empate entre corretoras fica sem destino, nunca com a primeira da lista.
  *
  * `aporte` é a descrição da saída que o app já tem como investimento. O crédito
  * que a provou continua dela: uma saída que chega depois não pode reusá-lo.
@@ -348,32 +365,31 @@ export function paraCorretoras(saidas, corretoras) {
   const possiveis = saidas.filter((s) => !ehGasto(s)
     && (citadas.get(s).length || s.categoriaPluggy === "Same person transfer"));
   for (const valor of new Set(possiveis.map((s) => cent(s.valor)))) {
-    // Para cada saída, o atraso em cada corretora que ainda pode ser o destino.
-    const opcoes = new Map(possiveis.filter((s) => cent(s.valor) === valor).map((s) => {
-      const donas = citadas.get(s).length ? citadas.get(s) : lista;
-      const atrasos = donas.map((c) => [c, Math.min(...c.contas.flat().map((e) => atraso(s, e) ?? Infinity))]);
-      return [s, new Map(atrasos.filter(([, d]) => d < Infinity))];
-    }));
-    // Quem perde o crédito numa corretora tenta a próxima, até ninguém mais perder.
-    for (let mudou = true, feitas; mudou;) {
-      mudou = false;
-      feitas = [];
-      const pedidos = new Map(lista.map((c) => [c, []]));
-      for (const [s, atrasos] of opcoes) {
-        const menor = Math.min(...atrasos.values());
-        const perto = [...atrasos.keys()].filter((c) => atrasos.get(c) === menor);
-        if (perto.length === 1) pedidos.get(perto[0]).push(s);
-      }
-      for (const [c, ss] of pedidos) {
-        if (!ss.length) continue;
-        const [r] = c.contas.map((creditos) => casarCreditos(ss, creditos, (s) => citadas.get(s).length > 0))
-          .sort(melhorCasamento);
-        for (const s of ss) {
-          if (r.feitas.includes(s)) feitas.push([s, c]);
-          else { opcoes.get(s).delete(c); mudou = true; }
-        }
-      }
-      if (!mudou) for (const [s, c] of feitas) destino.set(s.id, c.nome);
+    const ss = possiveis.filter((s) => cent(s.valor) === valor).sort(porData);
+    // Cada critério vale mais que a soma de todos os seguintes.
+    const m = CUSTO_ATRASO.at(-1) * (ss.length + 1), k = ss.length + 1;
+    const peso = (s, d) => m * (k * (1 + (s.aporte ? k : 0)) + (citadas.get(s).length ? 1 : 0)) - CUSTO_ATRASO[d];
+    // Uma conta por corretora: todas as combinações das que têm crédito deste valor.
+    let combinacoes = [[]];
+    for (const c of lista) {
+      const contas = c.contas.map((es) => es.filter((e) => ss.some((s) => atraso(s, e) !== null)).sort(porData)).filter((es) => es.length);
+      if (contas.length) combinacoes = combinacoes.flatMap((x) => contas.map((es) => [...x, [c, es]]));
+    }
+    /** `so` obriga uma saída a uma corretora: o meio ponto a mais só aparece se ela couber lá. */
+    const resolver = (so) => combinacoes.map((combinacao) => {
+      const dona = new Map(combinacao.flatMap(([c, es]) => es.map((e) => [e, c])));
+      const pesos = new Map(ss.map((s) => [s, new Map([...dona].flatMap(([e, c]) => {
+        const d = atraso(s, e), preso = so?.[0] === s;
+        const pode = d !== null && (!citadas.get(s).length || citadas.get(s).includes(c)) && (!preso || so[1] === c);
+        return pode ? [[e, peso(s, d) + (preso ? 0.5 : 0)]] : [];
+      }))]));
+      const { total, par } = casar1a1(pesos);
+      return { total, par: new Map([...par].map(([s, e]) => [s, dona.get(e)])) };
+    }).reduce((a, b) => (b.total > a.total ? b : a));
+    const melhor = resolver();
+    for (const [s, c] of melhor.par) {
+      const empata = lista.some((o) => o !== c && resolver([s, o]).total > melhor.total);
+      if (!empata) destino.set(s.id, c.nome);
     }
   }
   return destino;
@@ -549,7 +565,8 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   // Muda só a linha que segue como a carga a gravou; a que o usuário editou, não.
   // O banco troca maiúscula e minúscula depois: isso não é edição.
   const comoGravada = (t, l) => {
-    const semProva = linhaCorrente(t, { destino: new Map(), historico: { corrente: ctx.historico.corrente.filter((h) => h !== l) } });
+    // Sem o histórico: ele muda depois, e uma categoria escolhida pelo usuário passaria por nossa.
+    const semProva = linhaCorrente(t, { destino: new Map(), historico: { corrente: [] } });
     // A Pluggy pode mudar a categoria depois; estas duas são as de quem esperava a prova.
     return [["transfer", ENTRE_CONTAS], ["expense", REVISAR], [semProva.tipo, semProva.categoria]]
       .some(([tipo, categoria]) => l.tipo === tipo && l.categoria === categoria);

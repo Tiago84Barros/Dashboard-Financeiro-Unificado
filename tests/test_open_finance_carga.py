@@ -284,6 +284,13 @@ def test_mesmo_valor_repetido_casa_o_maior_numero_de_saidas():
     assert sorted(_destinos(saidas, alfa)) == ["a", "b"]
 
 
+def test_duas_corretoras_casam_o_maior_numero_de_saidas():
+    saidas = [_saida("a", "2026-12-01", 300), _saida("b", "2026-12-05", 300)]
+    alfa, beta = _corretora("Alfa", [_entrada("2026-12-05", 300)]), _corretora("Beta", [_entrada("2026-12-07", 300)])
+    for ordem in ((alfa, beta), (beta, alfa)):
+        assert _destinos(saidas, *ordem) == {"a": "Transferência para Alfa", "b": "Transferência para Beta"}
+
+
 def test_destino_citado_vale_e_empate_entre_corretoras_fica_sem_destino():
     alfa, beta = (_corretora(n, [_entrada("2026-12-07", 300)]) for n in ("Alfa", "Beta"))
     citada = _saida("a", "2026-12-07", 300, "TED para BETA CORRETORA")
@@ -355,6 +362,15 @@ def test_saida_gravada_sem_prova_e_corrigida_na_carga_seguinte(texto, cat):
     assert r["antes"]["tipo"] == x["tipo"]
     for mudou in ({"categoria": "Lazer", "tipo": "expense"}, {"conta": "cartao"}, {"status": "cancelled"}):
         assert segunda(**mudou) == []
+
+
+def test_categoria_do_usuario_igual_a_do_historico_nao_e_desfeita():
+    saida = _saida("a", "2026-12-07", 300, "Pix enviado para ALFA", "Transfer - PIX")
+    linhas = [_linha("1", "corrente", -300, "2026-12-07", saida["description"]),
+              _linha("2", "corrente", -50, "2026-11-20", saida["description"], source="manual")]
+    p = _plano(corrente=[saida], linhas=linhas, vinculos=[_vinc("a", "1", "2026-12-07", -300, nome="PIX ENVIADO PARA ALFA")],
+               corretoras=[_corretora("Alfa", [_entrada("2026-12-09", 300)])])
+    assert p["reclassificar"] == []
 
 
 def test_aporte_gravado_e_depois_devolvido_segura_o_credito():

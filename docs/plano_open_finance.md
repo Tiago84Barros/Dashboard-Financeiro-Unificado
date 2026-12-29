@@ -141,7 +141,8 @@ do dono.
      ligada, com um crédito de transferência de mesmo valor no mesmo dia ou até 5 dias
      depois. Com mais de uma corretora possível, vale a que o texto do banco cita (pelo nome
      próprio: "banco" ou "investimentos" sozinho não cita ninguém); sem
-     citação, a de crédito mais próximo, e o empate fica sem destino. Tarifa, fatura e
+     citação, a escolha olha todas juntas: o maior número de saídas com prova e, depois, o
+     menor atraso; o empate fica sem destino. Tarifa, fatura e
      saída devolvida nunca contam; a devolvida depois de gravada como aporte segura o
      crédito dela, para o dinheiro não contar duas vezes. O crédito que já provou um aporte gravado não serve
      para outra saída, e o registro que a Pluggy repete entre páginas conta uma vez.
