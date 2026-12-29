@@ -84,6 +84,7 @@ from core.investimentos import (
     get_cashflow_mensal,
     get_evolucao_patrimonial,
 )
+from core.lacunas.registro import registrar_lacuna
 from core.open_finance.saude import get_alertas_open_finance
 from core.secoes_app import TODAS as _TODAS_AS_SECOES
 from core.secoes_app import secao as _secao_do_menu
@@ -1828,7 +1829,7 @@ def _load_decision_models(
 
 
 def _alertas_open_finance() -> None:
-    """Conexão vencida ou carga da noite com falha, só para o dono das conexões."""
+    """Conexão vencida ou carga com falha: vai para Restrições, não para a tela."""
     try:
         alertas = get_alertas_open_finance()
     except Exception as exc:  # noqa: BLE001 - o alerta não derruba o painel
@@ -1836,7 +1837,7 @@ def _alertas_open_finance() -> None:
         detalhe_tecnico(f"get_alertas_open_finance levantou {type(exc).__name__}.",
                         codigo="dashboard.open_finance_erro")
     for texto in alertas:
-        st.warning(texto)
+        registrar_lacuna("tela", None, texto, modulo="views.dashboard_geral")
 
 
 def _carteira_modelo_us() -> dict:

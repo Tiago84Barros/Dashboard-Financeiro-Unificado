@@ -50,9 +50,11 @@ function Corpo({ d }: { d: Dados }) {
   return (
     <>
       <p className="mb-3 flex flex-wrap items-center gap-2 text-sm"><SeloFonte rotulo={d.meta.fonte_rotulo} tom={d.meta.fonte_tom} /></p>
-      <div role="note" className="rounded-md border px-3 py-2" style={{ borderColor: "var(--cor-alerta)", background: "var(--cartao)" }}>
-        <TextoSimples texto={d.aviso_beta} />
-      </div>
+      {d.aviso_beta && (
+        <div role="note" className="rounded-md border px-3 py-2" style={{ borderColor: "var(--borda)", background: "var(--cartao)" }}>
+          <TextoSimples texto={d.aviso_beta} />
+        </div>
+      )}
       {d.mensagem && <Mensagem m={d.mensagem} />}
       {d.kpis && <Resultado d={d} k={d.kpis} />}
       <details className="mt-6 text-sm">

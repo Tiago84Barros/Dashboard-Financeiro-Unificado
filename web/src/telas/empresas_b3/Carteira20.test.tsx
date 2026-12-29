@@ -145,12 +145,12 @@ describe("AbaCarteira20B3", () => {
     expect(within(hist).getByRole("table", { name: "Histórico" }).textContent).toContain("Revisão")
   })
 
-  it("cadeia quebrada aparece em vermelho com os erros", async () => {
+  it("cadeia quebrada aparece em vermelho, sem a lista de erros", async () => {
     mockar({ ...ok, cadeia: { integra: false, erros: ["Hash sintético não confere."], texto: "Cadeia quebrada" } })
     render(<AbaCarteira20B3 />)
     await screen.findByRole("heading", { name: "📒 Carteira 20" })
     expect(screen.getByTestId("cadeia").dataset.tom).toBe("negativo")
-    expect(within(screen.getByRole("list", { name: "Erros da cadeia" })).getByText("⚠️ Hash sintético não confere.")).toBeTruthy()
+    expect(screen.queryByText(/Hash sintético não confere/)).toBeNull()
   })
 
   it("sem revisão vigente e desempenho/medição vazios mostram o aviso de espera", async () => {

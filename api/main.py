@@ -19,6 +19,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from api import estaticos, seguranca_escrita, sessao
 from api.comum import registrar_captura_de_erros, registrar_erros
 from api.empresas_b3_criacao import adiantar_gate
+from api.resposta_tela import GuardaRota, RespostaDaTela
 from api.seguranca_escrita import HOST, PORT, hosts_permitidos
 from api.telas import (
     casa_financiada,
@@ -77,9 +78,11 @@ async def _ao_subir(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="App4 web", lifespan=_ao_subir, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="App4 web", lifespan=_ao_subir, docs_url=None, redoc_url=None, openapi_url=None,
+              default_response_class=RespostaDaTela)
 # Ordem importa: o último registrado é o mais externo.
 registrar_captura_de_erros(app)
+app.add_middleware(GuardaRota)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts_permitidos())
 estaticos.registrar_cabecalhos(app)
 registrar_erros(app)

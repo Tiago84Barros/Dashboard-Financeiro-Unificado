@@ -35,7 +35,7 @@ const leitura = {
              { titulo: "Valuation", texto: "Dado não disponível.", mudo: true }],
     listas: [{ titulo: "Riscos", tom: "atencao", itens: ["Risco sintético"] },
              { titulo: "Oportunidades", tom: "bom", itens: [] }],
-    lacunas: ["Sem dado sintético de dívida."], vazio: "Dado não disponível.",
+    vazio: "Dado não disponível.",
   },
   validacao: {
     titulo: "Validação da resposta", rotulo: "Aprovada com ressalvas", tom: "atencao", destaque: true,
@@ -134,8 +134,7 @@ describe("Análise detalhada por ativo (4g3)", () => {
     expect(screen.getByText("CCCC3 é melhor na qualidade.")).toBeInTheDocument()
     expect(screen.getByText("Portfolio Fit")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: d.fit_ia.botao })).toBeInTheDocument()
-    tocar("⚠️ Dados que faltaram (1)")
-    expect(screen.getByRole("list", { name: "Dados que faltaram neste ativo" })).toHaveTextContent("Preço: sem cotação recente")
+    expect(screen.queryByText(/Dados que faltaram/)).not.toBeInTheDocument()
   })
 
   it("Portfolio Fit pelas regras (4g4): nível na cor do tom, bloqueios, listas e vazio", () => {
@@ -280,7 +279,7 @@ describe("Leitura de Portfolio Fit por IA (4g6)", () => {
     expect(within(lc).getByText("Dado não disponível.", { selector: "p.leading-relaxed" }))
       .toHaveAttribute("style", expect.stringContaining("color: var(--texto-suave)"))
     expect(within(lc).getByText("Riscos")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-alerta)"))
-    expect(within(lc).getByRole("list", { name: "Lacunas de dado apontadas pela leitura" })).toHaveTextContent("Sem dado sintético de dívida.")
+    expect(within(lc).queryByText(/lacuna de dado/)).not.toBeInTheDocument()
     const val = screen.getByRole("region", { name: "Validação da resposta" })
     expect(val).toHaveAttribute("style", expect.stringContaining("border-color: var(--cor-alerta)"))
     expect(within(val).getByText("Aprovada com ressalvas")).toBeInTheDocument()

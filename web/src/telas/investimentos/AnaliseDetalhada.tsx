@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react"
+import { Avisos } from "@/kit/Avisos"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { Recolhivel } from "@/kit/Recolhivel"
 import { COR_TOM_IA as COR } from "./coresIA"
@@ -209,13 +210,7 @@ function Ativo({ a, d, resumo, aoResumir, leitura, aoLer }: PropsAtivo) {
       {a.fit_regras && <FitRegras f={a.fit_regras} />}
       <LeituraFitIA ticker={a.ticker} versao={a.fit_versao} b={d.fit_ia} aviso={d.aviso_cenario}
                     leitura={leitura} aoLer={aoLer} />
-      {a.avisos.length > 0 && (
-        <Recolhivel mostrar={`⚠️ Dados que faltaram (${a.avisos.length})`} esconder="Esconder">
-          <ul className="space-y-1 text-sm" aria-label="Dados que faltaram neste ativo" style={{ color: "var(--cor-alerta)" }}>
-            {a.avisos.map((x, i) => <li key={i}>⚠️ {x}</li>)}
-          </ul>
-        </Recolhivel>
-      )}
+      <Avisos avisos={a.avisos} />
       <DetalhesTecnicos detalhes={a.detalhes} />
     </div>
   )

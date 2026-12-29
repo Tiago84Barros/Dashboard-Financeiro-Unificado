@@ -204,7 +204,7 @@ describe("Histórico: proventos por ativo", () => {
     expect(urlsProventos().length).toBe(antes)
   })
 
-  it("carteira indisponível desabilita as duas opções; a API recebe a situação da URL e devolve o aviso", async () => {
+  it("carteira indisponível desabilita as duas opções; a API recebe a situação da URL e devolve só a frase neutra", async () => {
     window.location.hash = "#/investimentos?situacao_prov=Na%20carteira"
     const base = { ...histInvFixture.por_ativo_base, carteira_indisponivel: true, opcoes: { ...histInvFixture.por_ativo_base.opcoes, "Na carteira": [], "Saíram da carteira": [] } }
     mockarApi({ historico: { ...histInvFixture, por_ativo_base: base } })
@@ -212,15 +212,14 @@ describe("Histórico: proventos por ativo", () => {
       const u = new URL(entrada)
       if (u.pathname.endsWith("proventos-ativo")) {
         const aviso = u.searchParams.get("situacao") !== "Todos"
-          ? { codigo: "c", texto: "Carteira atual indisponível: não dá para separar quem está e quem saiu.", legenda: "Mostrando todos os ativos." } : null
+          ? { codigo: "c", texto: null, legenda: "Mostrando todos os ativos." } : null
         return new Response(JSON.stringify({ ...provAtivoFixture, aviso }), { status: 200 })
       }
       if (u.pathname.endsWith("/posicao-anterior")) return new Response(JSON.stringify(editorPosicaoAnteriorFixture), { status: 200 })
       return new Response(JSON.stringify({ ...histInvFixture, por_ativo_base: base }), { status: 200 })
     }))
     render(<Historico />)
-    expect(await screen.findByText(/Carteira atual indisponível/)).toBeInTheDocument()
-    expect(screen.getByText("Mostrando todos os ativos.")).toBeInTheDocument()
+    expect(await screen.findByText("Mostrando todos os ativos.")).toBeInTheDocument()
     expect(urlsProventos()[0].searchParams.get("situacao")).toBe("Na carteira")
     expect(screen.getByRole("button", { name: "Na carteira" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "Saíram da carteira" })).toBeDisabled()

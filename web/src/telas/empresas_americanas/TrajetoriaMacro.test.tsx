@@ -70,9 +70,10 @@ describe("TrajetoriaMacro", () => {
     expect(within(outra).getAllByRole("row")[1]).toHaveTextContent("USBB40,00%50,00%+10,00%+2,050,00%")
   })
 
-  it("falha da trajetória vira alerta e detalhe, sem tabela", async () => {
+  it("falha da trajetória vira texto neutro e detalhe, sem tabela", async () => {
     await calcular(trajetoria({ erro: "Trajetória indisponível.", anos: [], por_ano: {}, detalhes: ["Banco ausente."] }))
-    expect(screen.getByRole("alert")).toHaveTextContent("Trajetória indisponível.")
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(screen.getByText("Trajetória indisponível.")).toBeInTheDocument()
     expect(screen.queryByRole("table")).not.toBeInTheDocument()
     expect(screen.getByText("Banco ausente.")).toBeInTheDocument()
   })

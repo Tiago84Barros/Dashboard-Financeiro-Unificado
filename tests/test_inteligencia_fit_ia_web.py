@@ -111,7 +111,7 @@ def test_cartoes_da_web_trazem_os_textos_detalhes_e_lacunas_da_tela(
         modelo = ([f"Modelo da leitura de Portfolio Fit: {leitura.modelo}"]
                   if leitura.modelo else [])
         assert c["detalhes"] == detalhes + modelo, leitura.status
-        web_lacunas = c["leitura"]["lacunas"] if c["leitura"] else []
+        web_lacunas = c["leitura"]["lacunas_dados"] if c["leitura"] else []
         assert [f"Portfolio Fit (leitura por LLM) — lacuna de dado: {x}"
                 for x in web_lacunas] == lacunas
         for t in filter(None, _textos(c)[1:]):
@@ -134,7 +134,7 @@ def test_tom_e_rotulo_seguem_o_status_e_rejeitada_so_tem_validacao():
         "A leitura diverge das regras.")
     assert any(x.startswith("Corrigido pelo validador: ")
                for x in ressalva["detalhes"])
-    assert "Sem dado de pares." in ressalva["leitura"]["lacunas"]
+    assert "Sem dado de pares." in ressalva["leitura"]["lacunas_dados"]
     assert rejeitada["validacao"]["rotulo"] == "Resposta rejeitada"
     assert rejeitada["validacao"]["tom"] == "ruim"
     assert rejeitada["dimensoes"] is None and rejeitada["leitura"] is None

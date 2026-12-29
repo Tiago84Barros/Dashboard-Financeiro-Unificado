@@ -36,7 +36,7 @@ function Conteudo({ c }: { c: CorrelacaoDados }) {
   if (c.vazio || !c.matriz) {
     return (
       <Secao titulo={`${c.icone} ${c.titulo}`} subtitulo={c.subtitulo}>
-        <Avisos avisos={c.vazio ? [c.vazio] : []} />
+        {c.vazio && <p role="status" className="text-sm" style={suave}>{c.vazio}</p>}
         {c.indisponivel && <p className="mt-2 text-xs" style={suave}>{c.indisponivel}</p>}
       </Secao>
     )

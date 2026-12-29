@@ -149,6 +149,9 @@ function Resultado({ m, mem, aoSalvar }: { m: MontagemLiquidez; mem: MemoriaCart
         </div>
       )}
       <Avisos avisos={m.avisos} />
+      {!m.resultado && !m.falha && m.avisos.length === 0 && (
+        <p role="status" className="text-sm" style={suave}>Sem dados para mostrar agora.</p>
+      )}
       {r && t && (
         <>
           <h3 className="text-lg font-semibold">Resultado</h3>

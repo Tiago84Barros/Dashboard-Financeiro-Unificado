@@ -58,7 +58,6 @@ function Dossie({ s }: { s: ScoreB3 }) {
           </span>
         )}
         <p className="text-xs" style={suave}>{d.classificacao}</p>
-        {d.erro && <Avisos avisos={[d.erro]} />}
         {d.flags.risco.map((f) => (
           <p key={f} role="alert" className="rounded-md border px-3 py-2 text-sm"
              style={{ borderColor: "var(--cor-alerta)", color: "var(--cor-alerta)" }}>{f}</p>
@@ -67,7 +66,6 @@ function Dossie({ s }: { s: ScoreB3 }) {
           <p key={f} className="rounded-md border px-3 py-2 text-sm"
              style={{ borderColor: "var(--cor-info)", color: "var(--cor-info)" }}>{f}</p>
         ))}
-        {d.flags.cobertura.length > 0 && <Avisos avisos={d.flags.cobertura} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Lista titulo="Tese / pontos fortes" itens={d.pontos_fortes} />
           <Lista titulo="Condições de invalidação" itens={d.invalidacao} />

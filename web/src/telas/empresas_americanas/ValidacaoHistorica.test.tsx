@@ -46,7 +46,7 @@ describe("ValidacaoHistoricaEua", () => {
     expect(screen.getByTestId("validacao-liquido-0")).toHaveTextContent("+1,00 p.p.")
     expect(screen.getByTestId("validacao-liquido-indice-0")).toHaveTextContent("8,00%")
     expect(screen.getByTestId("validacao-indice-0")).toHaveTextContent("+2,00 p.p.")
-    expect(screen.getByRole("alert")).toHaveTextContent("Alerta de concentração sintético.")
+    expect(screen.getByRole("note")).toHaveTextContent("Alerta de concentração sintético.")
     expect(screen.getByRole("img", { name: "Curva de capital" })).toBeInTheDocument()
     // Textos que o usuário tirou da tela: a API ainda os manda para o Streamlit.
     const v = validacaoSintetica()
@@ -102,13 +102,13 @@ describe("ValidacaoHistoricaEua", () => {
     expect(screen.queryByRole("img", { name: "Curva de capital" })).not.toBeInTheDocument()
   })
 
-  it("líquido indisponível e índice com erro viram alertas", async () => {
+  it("líquido indisponível e índice com erro viram texto neutro", async () => {
     const v = validacaoSintetica({ alerta: null })
     v.liquido = { ok: false, aviso: "Câmbio sintético ausente.", titulo: null, cartoes: [], cartoes_indice: [], legenda: null }
     v.benchmark = { modo: "erro", titulo: null, cartoes: [], detalhe: null, aviso: "Índice sintético falhou.", legenda: null }
     await carregar(v)
-    const alertas = screen.getAllByRole("alert").map((a) => a.textContent)
-    expect(alertas).toEqual(["⚠️ Câmbio sintético ausente.", "⚠️ Índice sintético falhou."])
+    const alertas = screen.getAllByRole("note").map((a) => a.textContent)
+    expect(alertas).toEqual(["Câmbio sintético ausente.", "Índice sintético falhou."])
     expect(screen.queryByText(/Líquido em reais/)).not.toBeInTheDocument()
   })
 

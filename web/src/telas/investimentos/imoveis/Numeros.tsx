@@ -19,7 +19,7 @@ function Origem({ n, comSelo = true }: { n: Numero; comSelo?: boolean }) {
         <span aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full align-middle" style={{ background: corDoTom(n.selo.tom) }} />
         {n.selo.rotulo}
       </span>
-      {comSelo && n.desatualizado && <SeloFonte rotulo="desatualizado" tom="alerta" />}
+      {comSelo && n.desatualizado && <SeloFonte rotulo="desatualizado" />}
     </div>
   )
 }
@@ -66,7 +66,7 @@ export function BlocoNumero({ n, titulo = n.rotulo, valor, legenda }: PropsBloco
         {valor ?? valorNaTela(n, moedaInteira)}
       </div>
       {n.baixo !== null && <Observacoes textos={[legenda ?? null]} />}
-      {n.desatualizado && <div className="mt-1 text-xs"><SeloFonte rotulo="desatualizado" tom="alerta" /></div>}
+      {n.desatualizado && <div className="mt-1 text-xs"><SeloFonte rotulo="desatualizado" /></div>}
       <Observacoes textos={[n.falta]} />
       <details className="mt-1 text-xs">
         <summary className="cursor-pointer" style={estiloSuave}>De onde vem</summary>

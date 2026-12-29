@@ -79,6 +79,18 @@ _TELAS = {
     "design/inteligencia.py": "Investimentos · Inteligência dos Ativos",
     "design/chat_": "Chats com a LLM",
     "core/llm": "Chats com a LLM",
+    # Rotas da web: ``api.resposta_tela`` registra com o caminho da rota.
+    "/api/dashboard": "Dashboard Geral",
+    "/api/controle-financeiro": "Controle Financeiro",
+    "/api/controle-cnpj": "Controle CNPJ",
+    "/api/casa": "Controle Financeiro · Casa financiada",
+    "/api/imoveis": "Investimentos · Imóveis e dívidas",
+    "/api/investimentos": "Investimentos",
+    "/api/empresas-b3": "Empresas B3",
+    "/api/empresas-americanas": "Empresas Americanas",
+    "/api/fiis": "Seleção de FIIs",
+    "/api/portfolio-global": "Portfólio Global",
+    "/api/chat": "Chats com a LLM",
 }
 
 

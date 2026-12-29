@@ -139,10 +139,9 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
     hist_anual = (
         _ler("histórico anual", get_historico_anual, {}, avisos) if tem_caixa or tem_carteira else {}
     )
-    alertas_open_finance = (
-        _ler("situação do Open Finance", get_alertas_open_finance, [], avisos)
-        if tem_caixa or tem_carteira else []
-    )
+    if tem_caixa or tem_carteira:
+        # Dificuldade do app: a resposta da web tira da tela e guarda em Restrições.
+        avisos.extend(_ler("situação do Open Finance", get_alertas_open_finance, [], avisos))
     carteira = _ler("carteira", get_carteira, {}, avisos) if tem_carteira else {}
     evolucao = _ler("evolução patrimonial", get_evolucao_patrimonial, {}, avisos) if tem_carteira else {}
     cats = (
@@ -309,6 +308,5 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
                 for s in snapshots
             ],
         },
-        "alertas_open_finance": alertas_open_finance,
         "avisos": avisos,
     }

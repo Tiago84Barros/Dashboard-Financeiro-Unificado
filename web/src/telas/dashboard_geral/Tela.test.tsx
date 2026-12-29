@@ -39,22 +39,10 @@ describe("Tela: seção do caixa", () => {
 describe("Tela: raio-x da carteira", () => {
   beforeEach(zerar)
 
-  it("omite só o informe de custo incompleto e preserva os demais avisos", async () => {
-    buscar.mockResolvedValue({
-      ...dashboardFixture,
-      avisos: ["Valor Investido sem linha em 2 foto(s) (Jan/26 a Fev/26)", "Exterior sem cotação na data."],
-    })
+  it("mostra o aviso de conteúdo que o servidor deixa passar", async () => {
+    buscar.mockResolvedValue({ ...dashboardFixture, avisos: ["Aviso de conteúdo sintético."] })
     render(<TelaDashboardGeral />)
-    expect(await screen.findByText(/Exterior sem cotação/)).toBeInTheDocument()
-    expect(screen.queryByText(/Valor Investido sem linha/)).not.toBeInTheDocument()
-  })
-
-  it("mostra o alerta do Open Finance antes dos indicadores", async () => {
-    buscar.mockResolvedValue({ ...dashboardFixture, alertas_open_finance: ["Open Finance (Rico): reconecte."] })
-    render(<TelaDashboardGeral />)
-    const alerta = await screen.findByText(/Open Finance \(Rico\)/)
-    const kpis = screen.getByLabelText("Indicadores financeiros principais")
-    expect(alerta.compareDocumentPosition(kpis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(await screen.findByText(/Aviso de conteúdo sintético/)).toBeInTheDocument()
   })
 
   it("com carteira, mostra o raio-x", async () => {

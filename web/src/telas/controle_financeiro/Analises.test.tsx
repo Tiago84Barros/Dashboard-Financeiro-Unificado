@@ -116,7 +116,7 @@ describe("aba Análises do Controle Financeiro", () => {
       avisos: ["Fonte indisponível: gastos por categoria de 2026 (RuntimeError)."],
     }))
     expect(screen.queryByText(/Sem despesas registradas/)).not.toBeInTheDocument()
-    expect(screen.getByText(/Não foi possível confirmar as despesas de 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/Sem dados de despesas de 2026/)).toBeInTheDocument()
     expect(screen.getByText(/Fonte indisponível: gastos por categoria de 2026/)).toBeInTheDocument()
   })
 
@@ -126,7 +126,7 @@ describe("aba Análises do Controle Financeiro", () => {
       avisos: ["Fonte indisponível: gastos de cartão de 2026 (RuntimeError)."],
     }))
     expect(screen.getByText("Sem despesas registradas em 2026.")).toBeInTheDocument()
-    expect(screen.queryByText(/Não foi possível confirmar as despesas/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Sem dados de despesas/)).not.toBeInTheDocument()
   })
 
   it("comparativo: gráfico e tabela com os anos", async () => {
@@ -234,7 +234,7 @@ describe("aba Análises do Controle Financeiro", () => {
   it("renda indisponível: não conclui 'sem receitas'", async () => {
     const vazia = { ...analisesSintetica.renda_12m, meses: [], media: null }
     await abrir(com({ renda_12m: { ...vazia, indisponivel: true } }))
-    expect(screen.getByText(/receitas dos últimos 12 meses: a fonte está indisponível/)).toBeInTheDocument()
+    expect(screen.getByText(/Sem dados de receitas dos últimos 12 meses/)).toBeInTheDocument()
     expect(screen.queryByText("Sem receitas registradas nos últimos 12 meses.")).not.toBeInTheDocument()
   })
 
@@ -259,7 +259,7 @@ describe("aba Análises do Controle Financeiro", () => {
   it("investimentos: fonte que falhou não vira 'sem transferências'", async () => {
     const vazia = { ...analisesSintetica.investimentos_12m, meses: [], media: null }
     await abrir(com({ investimentos_12m: { ...vazia, indisponivel: true } }))
-    expect(screen.getByText(/transferências para investimentos dos últimos 12 meses: a fonte está indisponível/)).toBeInTheDocument()
+    expect(screen.getByText(/Sem dados de transferências para investimentos dos últimos 12 meses/)).toBeInTheDocument()
     expect(screen.queryByText("Sem transferências para investimentos registradas nos últimos 12 meses.")).not.toBeInTheDocument()
   })
 
@@ -283,7 +283,7 @@ describe("aba Análises do Controle Financeiro", () => {
 
   it("despesas do mês indisponível: não conclui 'sem despesas'", async () => {
     await abrir(com({ despesa_12m: { ...analisesSintetica.despesa_12m, meses: [], media: null, indisponivel: true } }))
-    expect(screen.getByText(/despesas dos últimos 12 meses: a fonte está indisponível/)).toBeInTheDocument()
+    expect(screen.getByText(/Sem dados de despesas dos últimos 12 meses/)).toBeInTheDocument()
     expect(screen.queryByText("Sem despesas registradas nos últimos 12 meses.")).not.toBeInTheDocument()
   })
 
@@ -315,7 +315,7 @@ describe("aba Análises do Controle Financeiro", () => {
 
   it("despesa por dia indisponível: não conclui 'sem despesas'", async () => {
     await abrir(com({ despesa_dia_12m: { ...analisesSintetica.despesa_dia_12m, meses: [], media: null, indisponivel: true } }))
-    expect(screen.getByText(/despesas dos últimos 12 meses: a fonte está indisponível/)).toBeInTheDocument()
+    expect(screen.getByText(/Sem dados de despesas dos últimos 12 meses/)).toBeInTheDocument()
     expect(screen.queryByText("Sem despesas registradas nos últimos 12 meses.")).not.toBeInTheDocument()
   })
 
@@ -335,7 +335,7 @@ describe("aba Análises do Controle Financeiro", () => {
       avisos: ["Fonte indisponível: gastos de cartão de 2026 (RuntimeError)."],
     }))
     expect(screen.queryByText(/Sem lançamentos de/)).not.toBeInTheDocument()
-    expect(screen.getByText(/Não foi possível confirmar os lançamentos de cartão de 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/Sem dados de cartão de 2026/)).toBeInTheDocument()
   })
 
   it("outra fonte falha, mas o cartão está vazio de verdade: continua 'Sem lançamentos'", async () => {
@@ -344,7 +344,7 @@ describe("aba Análises do Controle Financeiro", () => {
       avisos: ["Fonte indisponível: gastos por categoria de 2026 (RuntimeError)."],
     }))
     expect(screen.getByText("Sem lançamentos de 'Pagamento de Cartão' para 2026.")).toBeInTheDocument()
-    expect(screen.queryByText(/Não foi possível confirmar os lançamentos/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Sem dados de cartão/)).not.toBeInTheDocument()
   })
 
   it("nome de categoria longo quebra em vez de estourar o card", async () => {

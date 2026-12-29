@@ -155,12 +155,6 @@ function Cartoes({ l }: { l: Leitura }) {
           {l.leitura.listas.map((x) => (
             <ListaFit key={x.titulo} titulo={x.titulo} itens={x.itens} cor={COR[x.tom]} vazio={l.leitura!.vazio} />
           ))}
-          {l.leitura.lacunas.length > 0 && (
-            <ul className="mt-2 space-y-1 text-sm" aria-label="Lacunas de dado apontadas pela leitura"
-                style={{ color: "var(--cor-alerta)" }}>
-              {l.leitura.lacunas.map((x, i) => <li key={i}>⚠️ Portfolio Fit (leitura por LLM) — lacuna de dado: {x}</li>)}
-            </ul>
-          )}
         </Caixa>
       )}
       <Caixa titulo={v.titulo} cor={v.destaque ? COR[v.tom] : undefined}>

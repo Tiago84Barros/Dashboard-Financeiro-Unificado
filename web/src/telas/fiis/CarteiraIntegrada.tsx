@@ -388,7 +388,7 @@ function Correlacao({ c }: { c: CorrelacaoIntegrada }) {
   return (
     <div className="space-y-2" data-testid="fii-correlacao">
       <h4 className="text-base font-semibold">{c.titulo}</h4>
-      {c.vazio ? <Avisos avisos={[c.vazio]} /> : (
+      {c.vazio ? <p role="status" className="text-sm" style={suave}>{c.vazio}</p> : (
         <>
           {c.detalhe && <DetalhesTecnicos detalhes={[c.detalhe]} />}
           {c.legenda && <div className="text-xs" style={suave}><TextoSimples texto={c.legenda} /></div>}
@@ -415,7 +415,7 @@ function Diagnosticos({ d }: { d: DiagnosticosIntegrada }) {
       )}
       <div className="space-y-2" data-testid="fii-curva-risco">
         <h4 className="text-base font-semibold">{c.titulo}</h4>
-        {c.vazio ? <Avisos avisos={[c.vazio]} /> : (
+        {c.vazio ? <p role="status" className="text-sm" style={suave}>{c.vazio}</p> : (
           <GraficoLinha rotulo={c.titulo} dados={c.pontos.map((p) => ({ [c.eixo_x]: p.n, [c.eixo_y]: p.vol }))}
                         categoria={c.eixo_x} series={[{ chave: c.eixo_y, nome: c.eixo_y, cor: "#00C896", pontos: true }]}
                         formatar={pct} formatarEixo={(v) => casasFixas(v, 1)}

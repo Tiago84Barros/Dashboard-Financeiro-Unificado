@@ -324,7 +324,7 @@ function ProventosPorAtivo({ base, avisosAba }: { base: BasePorAtivo; avisosAba:
           <>
             {d.aviso && (
               <div role="note">
-                <Avisos avisos={[d.aviso.texto]} />
+                {d.aviso.texto && <Avisos avisos={[d.aviso.texto]} />}
                 {d.aviso.legenda && <p className="mt-1 text-xs" style={suave}>{d.aviso.legenda}</p>}
               </div>
             )}

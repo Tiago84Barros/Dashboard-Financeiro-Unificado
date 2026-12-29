@@ -166,19 +166,6 @@ interface PropsConteudo {
   aoMudarAporte: (v: number) => void
 }
 
-/** Avisos de dado que faltou (análise, Black-Litterman, recomendações): recolhidos, mas sempre declarados. */
-function AvisosAnalise({ avisos }: { avisos: string[] }) {
-  if (avisos.length === 0) return null
-  return (
-    <details className="rounded-lg border" style={borda}>
-      <summary className="cursor-pointer px-3 py-2 text-sm" style={{ color: "var(--cor-alerta)" }}>
-        ⚠️ Dados que faltaram nesta análise ({avisos.length})
-      </summary>
-      <div className="px-3 pb-3"><Avisos avisos={avisos} /></div>
-    </details>
-  )
-}
-
 function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
   const logos = useMemo(() => new Map(ativosDe(p).map((a) => [a.symbol, a.logo])), [p])
   return (
@@ -200,8 +187,7 @@ function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
           {p.analise && <><h3 className="text-lg font-semibold">Correlação, fatores e risco</h3><Analise a={p.analise} logos={logos} /></>}
           {p.black_litterman && <BlackLitterman bl={p.black_litterman} />}
           {p.recomendacoes && <Recomendacoes r={p.recomendacoes} aoTrocarAlvo={aoTrocarAlvo} logos={logos} />}
-          {/* A seção que falhou some da tela; o motivo fica declarado aqui. */}
-          <AvisosAnalise avisos={p.avisos} />
+          <Avisos avisos={p.avisos} />
         </div>,
       },
       {
@@ -213,7 +199,7 @@ function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
         id: "detalhes",
         rotulo: "🔎 Detalhes",
         conteudo: <div className="space-y-4">
-          <AvisosAnalise avisos={p.avisos} />
+          <Avisos avisos={p.avisos} />
           <DetalhesTecnicos detalhes={p.detalhes} />
         </div>,
       },

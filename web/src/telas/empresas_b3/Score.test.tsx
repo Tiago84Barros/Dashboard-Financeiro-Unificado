@@ -69,7 +69,7 @@ describe("Score da empresa B3", () => {
     expect(within(dossie).getByText(score.dossie!.classificacao)).toBeTruthy()
     expect(within(dossie).getByRole("alert").textContent).toBe("Risco sintético.")
     expect(within(dossie).getByText("Contexto sintético.")).toBeTruthy()
-    expect(within(dossie).getByText("⚠️ Cobertura sintética parcial.")).toBeTruthy()
+    expect(within(dossie).queryByText(/Cobertura sintética parcial/)).toBeNull()
     expect(within(dossie).getByText("Tese / pontos fortes")).toBeTruthy()
     expect(within(dossie).getByText("Força sintética.")).toBeTruthy()
     expect(within(dossie).getByText("Invalidação sintética.")).toBeTruthy()
@@ -80,12 +80,12 @@ describe("Score da empresa B3", () => {
     expect(within(dossie).getByText("Evento sintético")).toBeTruthy()
   })
 
-  it("dossiê com erro mostra o aviso e esconde o que não veio", () => {
+  it("dossiê com erro não mostra o motivo e esconde o que não veio", () => {
     const d = { ...score.dossie!, erro: "Dossiê determinístico indisponível: sintético.", juros: null, eventos: [],
                 flags: { risco: [], contexto: [], cobertura: [] } }
     render(<ConteudoScoreB3 s={{ ...score, dossie: d }} />)
     const dossie = screen.getByTestId("dossie-b3")
-    expect(within(dossie).getByText(`⚠️ ${d.erro}`)).toBeTruthy()
+    expect(within(dossie).queryByText(/indisponível/)).toBeNull()
     expect(within(dossie).queryByRole("alert")).toBeNull()
     expect(within(dossie).queryByText("Sensibilidade aos juros brasileiros")).toBeNull()
     expect(within(dossie).queryByText("Eventos societários recentes (CVM)")).toBeNull()

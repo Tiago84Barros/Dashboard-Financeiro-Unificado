@@ -4,6 +4,7 @@ from datetime import date
 import pytest
 
 import api.dashboard_payload as dp
+from core.avisos_tela import limpar
 from core.controle_indicadores import indicadores_caixa
 from core.financeiro import patrimonio_investido_confiavel
 
@@ -70,7 +71,7 @@ def test_o_json_e_serializavel_e_tem_as_chaves_do_contrato(fontes):
     out = dp.montar_dashboard(HOJE, AREAS)
     json.dumps(out)
     assert set(out) == {"meta", "kpis", "leitura_mes", "historico_6m", "categorias_ano",
-                        "ano_a_ano", "raio_x", "alertas_open_finance", "avisos"}
+                        "ano_a_ano", "raio_x", "avisos"}
 
 
 def test_meta_traz_periodo_fonte_e_parcial(fontes):
@@ -147,17 +148,17 @@ def test_fonte_que_falha_e_nomeada_em_avisos_e_a_tela_segue(fontes, monkeypatch)
     assert out["kpis"]["saldo_mes"]["valor"] == 4000.0
 
 
-def test_alerta_do_open_finance_vai_separado_e_a_falha_dele_nao_derruba_a_tela(fontes, monkeypatch):
+def test_alerta_do_open_finance_sai_da_tela_e_a_falha_dele_nao_derruba(fontes, monkeypatch):
     monkeypatch.setattr(dp, "get_alertas_open_finance", lambda: ["Open Finance (Rico): reconecte."])
     out = dp.montar_dashboard(HOJE, AREAS)
-    assert out["alertas_open_finance"] == ["Open Finance (Rico): reconecte."]
-    assert not any("Open Finance" in a for a in out["avisos"])
+    tela, retirados = limpar(out)
+    assert not any("Open Finance" in a for a in tela["avisos"])
+    assert "Open Finance (Rico): reconecte." in retirados
 
     def quebra():
         raise RuntimeError("banco fora")
     monkeypatch.setattr(dp, "get_alertas_open_finance", quebra)
     out = dp.montar_dashboard(HOJE, AREAS)
-    assert out["alertas_open_finance"] == []
     assert any("situação do Open Finance" in a for a in out["avisos"])
 
 

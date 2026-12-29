@@ -60,7 +60,7 @@ function Validacao({ v }: { v: ValidacaoFii }) {
 
       {v.bloqueada ? (
         <>
-          {v.bloqueada_texto && <Caixa cor="var(--cor-alerta)" papel="status">{v.bloqueada_texto}</Caixa>}
+          {v.bloqueada_texto && <Caixa cor="var(--borda)" papel="status">{v.bloqueada_texto}</Caixa>}
           <DetalhesTecnicos detalhes={textos([v.bloqueios])} />
         </>
       ) : (

@@ -157,27 +157,27 @@ def test_offline_nao_roda_o_teste(monkeypatch, res_ok):
     assert chamadas == []
 
 
-def test_sem_painel_mostra_o_motivo(monkeypatch):
+def test_sem_painel_fica_neutro_e_o_motivo_sai_da_tela(monkeypatch):
     _com_backtest(monkeypatch, {"ok": False, "reason": "sem histórico de pontuações"})
     out = cliente.get(ROTA).json()
     assert out["vazio"] == vh.INDISPONIVEL
-    assert out["avisos"] == ["sem histórico de pontuações"]
+    assert out["avisos"] == []
     assert out["rank_ic"] is None and out["curva"] is None
 
 
-def test_motivo_ausente_usa_o_padrao(monkeypatch):
+def test_motivo_padrao_tambem_sai_da_tela(monkeypatch):
     _com_backtest(monkeypatch, {"ok": False})
-    assert cliente.get(ROTA).json()["avisos"] == [vh.MOTIVO_PADRAO]
+    assert cliente.get(ROTA).json()["avisos"] == []
 
 
-def test_excecao_vira_aviso_e_nao_500(monkeypatch):
+def test_excecao_vira_tela_neutra_e_nao_500(monkeypatch):
     def _quebra(**_kw):
         raise RuntimeError("banco fora")
     monkeypatch.setattr(eav.us, "backtest", _quebra)
     r = cliente.get(ROTA)
     assert r.status_code == 200
     assert r.json()["vazio"] == vh.INDISPONIVEL
-    assert r.json()["avisos"] == [eav.AVISO_FALHA]
+    assert r.json()["avisos"] == []
 
 
 # ---------------------------------------------------------------- cache ---

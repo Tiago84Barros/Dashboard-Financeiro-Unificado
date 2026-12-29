@@ -88,11 +88,6 @@ function Cadeia({ c }: { c: NonNullable<Carteira20B3["cadeia"]> }) {
             style={{ borderColor: corDoTom(tom), color: corDoTom(tom) }}>
         {c.integra ? "🔗" : "⛔"} {c.texto}
       </span>
-      {c.erros.length > 0 && (
-        <ul aria-label="Erros da cadeia" className="mt-1 space-y-0.5 text-xs" style={{ color: corDoTom("negativo") }}>
-          {c.erros.map((e, i) => <li key={i}>⚠️ {e}</li>)}
-        </ul>
-      )}
     </div>
   )
 }
@@ -104,8 +99,8 @@ function Vazio({ texto, icone }: { texto: string; icone: string }) {
 function Alerta({ texto }: { texto: string }) {
   return (
     <p className="inline-block rounded-md border px-3 py-1 text-xs"
-       style={{ borderColor: corDoTom("alerta"), color: corDoTom("alerta") }}>
-      ⚠️ {texto}
+       style={{ ...caixa, ...suave }}>
+      {texto}
     </p>
   )
 }

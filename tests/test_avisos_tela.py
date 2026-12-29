@@ -1,0 +1,103 @@
+"""Dificuldade do app não aparece na tela: sai da resposta e vira lacuna."""
+from __future__ import annotations
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from api import resposta_tela
+from core import avisos_tela as at
+from core.lacunas import painel
+
+FONTE = "Fonte indisponível: histórico anual."
+CONTEUDO = "Fundos que você tem e que estão fora da carteira-alvo ficam como estão."
+
+
+@pytest.fixture
+def registradas(monkeypatch):
+    vistas: list[tuple[str, str]] = []
+    monkeypatch.setattr(resposta_tela, "registrar_lacuna",
+                        lambda fonte, codigo, texto, *, modulo: vistas.append((texto, modulo)))
+    return vistas
+
+
+@pytest.fixture
+def cliente():
+    app = FastAPI(default_response_class=resposta_tela.RespostaDaTela)
+    app.add_middleware(resposta_tela.GuardaRota)
+
+    corpo = {"avisos": [FONTE, CONTEUDO], "aviso_memoria": "Memória fora do ar.",
+             "bloco": [{"aviso": "O quadro não pôde ser lido agora.", "avisos": []},
+                       {"aviso": "Explicação fixa da conta."}], "valor": 1.5}
+
+    @app.get("/api/fiis/{ticker}")
+    def tela(ticker: str):
+        return corpo
+
+    @app.get("/api/configuracoes/importacao")
+    def importacao():
+        return corpo
+
+    return TestClient(app)
+
+
+def test_a_dificuldade_sai_da_tela_e_fica_registrada_com_a_rota(cliente, registradas):
+    corpo = cliente.get("/api/fiis/AAAA11").json()
+    assert corpo["avisos"] == [CONTEUDO]
+    assert corpo["aviso_memoria"] is None
+    assert [b["aviso"] for b in corpo["bloco"]] == [None, "Explicação fixa da conta."]
+    assert corpo["valor"] == 1.5
+    assert {t for t, _ in registradas} == {FONTE, "Memória fora do ar.",
+                                          "O quadro não pôde ser lido agora."}
+    assert {m for _, m in registradas} == {"/api/fiis/{ticker}"}
+
+
+def test_configuracoes_mostra_o_retorno_da_importacao(cliente, registradas):
+    assert cliente.get("/api/configuracoes/importacao").json()["avisos"] == [FONTE, CONTEUDO]
+    assert registradas == []
+
+
+def test_o_app_da_web_responde_por_essa_classe():
+    from api.main import app
+
+    assert app.router.default_response_class is resposta_tela.RespostaDaTela
+    assert any(m.cls is resposta_tela.GuardaRota for m in app.user_middleware)
+
+
+def test_aviso_que_ninguem_classificou_nasce_fora_da_tela():
+    assert at.separar(["Um aviso novo qualquer"]) == ([], ["Um aviso novo qualquer"])
+
+
+def test_item_em_dicionario_e_negrito_sao_lidos():
+    item = {"codigo": "x", "texto": "O intervalo **atravessa o zero**."}
+    assert at.separar([item]) == ([item], [])
+
+
+def test_aviso_solto_em_dicionario_perde_o_texto_e_guarda_a_legenda():
+    texto = "Carteira atual indisponível: não dá para separar."
+    com = {"codigo": "x", "texto": texto, "legenda": "Mostrando todos os ativos."}
+    corpo, fora = at.limpar({"a": {"aviso": com}, "b": {"aviso": {"codigo": "x", "texto": texto}}})
+    assert corpo["a"]["aviso"] == {**com, "texto": None}
+    assert corpo["b"]["aviso"] is None
+    assert fora == [texto, texto]
+
+
+def test_a_resposta_original_nao_e_alterada():
+    corpo = {"avisos": [FONTE]}
+    at.limpar(corpo)
+    assert corpo == {"avisos": [FONTE]}
+
+
+def test_os_textos_do_nucleo_que_ficam_continuam_reconhecidos():
+    from core.analise_empresa_eua import AVISO_DILUICAO
+    from core.b3_aprovacao_segmento import AVISO_SAFRAS_SEM_APROVADOS
+    from core.b3_nota_fatores_tela import AVISO_FILTRO_SEM_CARTEIRA
+    from core.estrategia import encaixe_queda as eq
+
+    for texto in (AVISO_DILUICAO, AVISO_SAFRAS_SEM_APROVADOS, AVISO_FILTRO_SEM_CARTEIRA,
+                  *eq.AVISOS_FIXOS, eq.AVISO_CONCENTRACAO, eq.AVISO_NA_CURVA):
+        assert at.e_conteudo(texto), texto
+
+
+def test_restricoes_mostra_o_nome_da_tela_da_web():
+    assert painel.tela_do_modulo("/api/fiis/{ticker}") == "Seleção de FIIs"

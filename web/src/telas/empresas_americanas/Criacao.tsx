@@ -433,7 +433,7 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
       {r.validacao && (
         <Secao titulo={t.titulos.validacao}>
           {r.validacao.texto && <p className="text-sm">{r.validacao.texto}</p>}
-          {r.validacao.aviso && <p className="mt-1 text-sm" style={{ color: "var(--cor-alerta)" }}>{r.validacao.aviso}</p>}
+          {r.validacao.aviso && <p className="mt-1 text-sm" style={suave}>{r.validacao.aviso}</p>}
           {r.validacao.disponivel && <div className="mt-3"><ValidacaoHistoricaEua /></div>}
         </Secao>
       )}

@@ -152,10 +152,10 @@ def test_numero_fora_da_faixa_e_422():
     assert r.status_code == 422
 
 
-def test_copia_congelada_vai_para_o_topo(monkeypatch):
+def test_copia_congelada_sai_da_tela(monkeypatch):
     monkeypatch.setattr(ebp, "aviso_reserva", lambda: "túnel fora do ar")
     out = _spec()
-    assert out["avisos"][0] == AVISO_RESERVA_TELA
+    assert AVISO_RESERVA_TELA not in out["avisos"]
     assert any("túnel fora do ar" in d for d in out["detalhes"])
 
 
@@ -298,7 +298,7 @@ def test_rodar_monta_a_rota_de_valor(geracao_falsa):
     assert out["n_segmentos"] == 1
     rota = out["rota_valor"]
     assert rota["titulo"] == rv.TITULO and rota["legenda"] == rv.LEGENDA
-    assert rota["avisos"] == ["Ainda não há medição gravada desta carteira."]
+    assert rota["avisos"] == []
     assert rota["cartoes"] == [] and rota["vazio"] is None
     painel = rota["painel"]
     assert painel["empresas"][0]["motivos"] == ["Barata."]
@@ -314,7 +314,7 @@ def test_rodar_monta_a_rota_de_valor(geracao_falsa):
         "Ticker", "Nota da rota", rv.COL_MARGEM, "Folga de solvência", "Por quê"]
     assert rota["tabela"]["colunas"][1]["ajuda"] == rv.AJUDA["Nota da rota"]
     assert rota["safra"].startswith("Safra 2026: **1** de 2")
-    assert "Aviso do universo." in out["avisos"]
+    assert "Aviso do universo." not in out["avisos"]
     assert "Detalhe do universo." in out["detalhes"]
     assert ebc.NOTA_PRECOS in out["detalhes"]
     assert any(d.startswith("Classificação do universo de hoje") for d in out["detalhes"])
@@ -324,9 +324,8 @@ def test_rodar_le_precos_so_do_armazem(geracao_falsa):
     from core.b3_precos_mensais import precos_mensais_do_armazem
     out = cliente.get(RODAR).json()
     assert geracao_falsa["precos"] is precos_mensais_do_armazem
-    # Sem preço no armazém, a tela diz isso e não cita o yfinance.
-    aviso = [a for a in out["avisos"] if a.startswith("Preços de a seleção histórica")]
-    assert aviso and "yfinance" not in aviso[0]
+    # Sem preço no armazém, o aviso vai para Restrições, não para a tela.
+    assert not [a for a in out["avisos"] if a.startswith("Preços de a seleção histórica")]
 
 
 def test_rodar_passa_os_controles_ao_runner(geracao_falsa):
@@ -437,7 +436,7 @@ def test_rodar_monta_a_nota_fatores(geracao_falsa):
     out = cliente.get(RODAR).json()
     s = out["nota_fatores"]
     assert s["titulo"] == nft.TITULO and s["legenda"] == nft.LEGENDA
-    assert s["avisos"] == ["Ainda não há medição gravada desta carteira."]
+    assert s["avisos"] == []
     assert s["cartoes"] == [] and s["acumulado"] is None and s["vazio"] is None
     assert [c["chave"] for c in s["tabela"]["colunas"]] == ["Ticker", *nft.AJUDA]
     assert s["tabela"]["colunas"][1]["ajuda"] == nft.AJUDA["Sinal"]
@@ -464,7 +463,7 @@ def test_rodar_nota_fatores_com_medicao(geracao_falsa, monkeypatch):
         "Nota + fatores vs. pesos iguais", "Só a nota, tirando 30%", "Líder de cada segmento"]
     assert s["cartoes"][0]["valor"] == "+1,2 pp" and s["cartoes"][0]["positivo"] is True
     assert "rodape" not in s and "leitura" not in s
-    assert any("perfil “outro”" in a for a in s["avisos"])
+    assert not any("perfil “outro”" in a for a in s["avisos"])
 
 
 def test_rodar_nota_fatores_que_quebra_so_some(geracao_falsa, monkeypatch):

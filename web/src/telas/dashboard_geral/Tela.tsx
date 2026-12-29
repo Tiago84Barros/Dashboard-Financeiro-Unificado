@@ -16,7 +16,6 @@ export function TelaDashboardGeral() {
       {(dados) => (
         <>
           <Cabecalho meta={dados.meta} />
-          <Avisos avisos={dados.alertas_open_finance} />
           <KpiGrid kpis={dados.kpis} meta={dados.meta} />
           {dados.leitura_mes && (
             <p className="mt-4 rounded-md border p-3 text-sm" style={{ borderColor: "var(--borda)", background: "var(--cartao)" }}>
@@ -36,7 +35,7 @@ export function TelaDashboardGeral() {
             </Secao>
           )}
           {dados.meta.tem_carteira && <RaioX dados={dados.raio_x} />}
-          <Avisos avisos={dados.avisos.filter(aviso => !aviso.startsWith("Valor Investido sem linha em "))} />
+          <Avisos avisos={dados.avisos} />
         </>
       )}
     </CarregaDados>

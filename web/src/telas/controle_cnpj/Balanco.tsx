@@ -40,7 +40,7 @@ export function Balanco() {
           if (b === null) {
             return (
               <>
-                {d.notas.map((nota, i) => <p key={i} style={{ color: "var(--texto-suave)" }}>{nota}</p>)}
+                {(d.notas.length ? d.notas : ["Sem dados para mostrar agora."]).map((nota, i) => <p key={i} style={{ color: "var(--texto-suave)" }}>{nota}</p>)}
                 <Avisos avisos={d.avisos} />
               </>
             )

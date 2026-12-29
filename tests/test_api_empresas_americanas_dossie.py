@@ -51,8 +51,8 @@ def test_dossie_separa_bandeiras_por_severidade():
     assert d["classificacao"] == "Receita cresce com margem estável."
     assert d["flags"] == {"risco": ["Dívida acima de 4x EBITDA"],
                           "contexto": ["CONTEXTO: setor cíclico"]}
-    # Cobertura é lacuna no Streamlit: na web vira aviso, não alerta.
-    assert d["avisos"] == ["COBERTURA: sem fluxo de caixa de 2 anos"]
+    # Cobertura é lacuna no Streamlit: na web sai da tela e vai para Restrições.
+    assert d["avisos"] == []
     assert d["tese"] == ["Margem alta", "Caixa líquido"]
     assert d["invalidacao"] == ["Margem abaixo de 10%"]
     json.dumps(d, allow_nan=False)
@@ -70,14 +70,13 @@ def test_classe_desconhecida_vira_selo_neutro(monkeypatch):
     assert _get()["selo"] == {"rotulo": "—", "tom": "neutro"}
 
 
-def test_dossie_com_erro_vira_vazio_e_aviso_com_varredura(monkeypatch):
+def test_dossie_com_erro_vira_vazio_sem_o_motivo_na_tela(monkeypatch):
     monkeypatch.setattr(ead.us, "dossie", lambda s: {
         "symbol": s, "erro": "sem dados na vitrine para esta empresa",
         "varredura": "Armazém local: 3 fontes com dado de USAA."})
     d = _get()
     assert d["disponivel"] is False and d["vazio"] == ced.MSG_INDISPONIVEL
-    assert d["avisos"] == ["Dossiê indisponível para USAA: sem dados na vitrine para esta empresa",
-                           "Armazém local: 3 fontes com dado de USAA."]
+    assert d["avisos"] == []
 
 
 def test_falha_na_leitura_nomeia_so_o_tipo(monkeypatch):
