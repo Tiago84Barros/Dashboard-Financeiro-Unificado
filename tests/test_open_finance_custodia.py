@@ -338,9 +338,12 @@ def test_saida_de_papel_com_foto_mais_nova_que_a_dos_que_ficaram():
     assert p["data"] == "2026-12-22" and len(p["encerradas"]) == 1
     # O papel que volta passa por cima do último zero, e não fica atrás dele.
     voltou = [_papel("AAAA3", 10, 100, data="2026-12-21"), *ficou]
-    zerado = [{**antes[0], "saida": "2026-12-22", "zerado": "2026-12-23"}]
+    zerado = [{**antes[0], "saida": "2026-12-22", "coberto": "2026-12-23"}]
     p = _posicao(voltou, anteriores=zerado, atualizado="2026-12-23T12:00:00Z")
     assert p["data"] == "2026-12-23" and p["encerradas"] == [] and len(p["linhas"]) == 2
+    # Vale igual para a linha mantida, que não deixa zero (`saida` vazia).
+    p = _posicao(voltou, anteriores=[{**antes[0], "coberto": "2026-12-22"}], atualizado="2026-12-23T12:00:00Z")
+    assert p["data"] == "2026-12-23" and p["mantidas"] == [] and len(p["linhas"]) == 2
     p = _posicao(voltou, anteriores=antes, negocios=VENDIDOS, atualizado="2026-12-23T12:00:00Z")
     assert p["data"] == "2026-12-21"
     # Dado da corretora mais velho que a última foto não prova venda.
@@ -373,7 +376,7 @@ MANTIDO, SAIU = ([], [(100, 1500, 15)]), (["AAAA3"], [])
 def test_papel_que_some_sem_venda_e_mantido():
     assert _sem_a1() == _sem_a1([]) == MANTIDO
     # O zero gravado antes, sem prova, não vira prova.
-    assert _sem_a1(antes=_sumiu(saida="2026-12-22", zerado="2026-12-22")) == MANTIDO
+    assert _sem_a1(antes=_sumiu(saida="2026-12-22", coberto="2026-12-22")) == MANTIDO
     # Venda antiga ou menor que as cotas não explica a saída.
     assert _sem_a1([{"data": "2026-10-02", "quantidade": -500}]) == MANTIDO
     assert _sem_a1(_negocios((22, -40))) == MANTIDO
@@ -418,7 +421,7 @@ def test_compras_e_vendas_em_volta_da_ultima_foto(fotos, negocios, saiu):
 
 
 def test_saida_ja_provada_resiste_a_leitura_que_falha():
-    zero = {"saida": "2026-12-22", "zerado": "2026-12-22"}
+    zero = {"saida": "2026-12-22", "coberto": "2026-12-22"}
     antes = [_sumiu(**zero, vendida=True)]
     p = _posicao([_papel("BBBB11", 5, 50, data="2026-12-23")], anteriores=antes)
     assert p["mantidas"] == [] and [x["vendida"] for x in p["encerradas"]] == [True]

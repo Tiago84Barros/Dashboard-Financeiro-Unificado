@@ -177,7 +177,8 @@ do dono.
      Sem prova, as últimas cotas e o último valor vistos se repetem na foto do dia
      (`-mantida`, contagem `posicoes_mantidas`), e o zero antigo sem prova é apagado se
      os negócios foram lidos. Papel que some no mesmo dia em que foi visto fica com a
-     linha de visto. Foto da B3 mais nova que ainda mostra o papel vale no lugar da
+     linha de visto. O alerta do Open Finance (painel e Telegram) diz quantos papéis
+     estão assim e desde quando (`mantidas_desde`). Foto da B3 mais nova que ainda mostra o papel vale no lugar da
      linha mantida: a linha mantida e o zero que a esconderiam são apagados. A exceção é
      o papel ainda devido em aluguel, que segue com as cotas mantidas aqui. Título, fundo e direito de subscrição vencem ou caducam: neles,
      sumir continua sendo sair.

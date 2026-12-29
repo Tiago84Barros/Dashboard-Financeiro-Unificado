@@ -63,6 +63,23 @@ def test_problema_sai_com_o_nome_da_conexao(linha, trecho):
     assert texto.startswith("Open Finance (Rico): ") and trecho in texto
 
 
+@pytest.mark.parametrize("contagens, trecho", [
+    ({"posicoes_mantidas": 1, "mantidas_desde": "2026-12-20"}, "1 papel sumiu"),
+    ({"posicoes_mantidas": 3, "mantidas_desde": "2026-12-20"}, "3 papéis sumiram"),
+])
+def test_cotas_mantidas_avisam_com_a_data_e_sem_esconder_outro_problema(contagens, trecho):
+    chave = "open_finance:Open Finance (Rico):mantidas"
+    problemas, verificados = saude.problemas_open_finance([_linha(contagens=contagens)], AGORA)
+    assert [p.chave for p in problemas] == [chave] and chave in verificados
+    assert trecho in problemas[0].texto and "20/12/2026" in problemas[0].texto
+    vencendo = {**contagens, "conexao": {"consentimento_ate": "2027-01-02T00:00:00Z"}}
+    assert len(saude.problemas_open_finance([_linha(contagens=vencendo)], AGORA)[0]) == 2
+    # Voltou: verificado e sem problema. Falhou: não se sabe, e o aviso continua aberto.
+    problemas, verificados = saude.problemas_open_finance([_linha(contagens={"posicoes_mantidas": 0})], AGORA)
+    assert problemas == [] and chave in verificados
+    assert chave not in saude.problemas_open_finance([_linha(status="erro", contagens=None)], AGORA)[1]
+
+
 def test_nenhuma_carga_rodou_e_um_aviso_so_e_nao_julga_os_bancos():
     velhas = [_linha(c, executada_em=RODOU - timedelta(days=2)) for c in ("contas", "rico", "xp")]
     problemas, verificados = saude.problemas_open_finance(velhas, AGORA)

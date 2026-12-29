@@ -241,7 +241,7 @@ const vendido = (a, negocios) => {
  * foto por papel, e a desta corretora esconderia as cotas da outra.
  * iguais: registrosIguais do cadastro. A B3 pode ter o papel sob outro código.
  * fiis: ids de cota negociada em bolsa; no mapa, o resto é fundo de balcão.
- * anteriores: [{asset_id, ticker, tipo, tomado, data, saida, zerado, outra}], a última foto não zerada de
+ * anteriores: [{asset_id, ticker, tipo, tomado, data, saida, coberto, outra}], a última foto não zerada de
  * cada papel nesta corretora, por esta carga ou pela que ela substitui. As cotas próprias e o
  * aluguel tomado vêm separados: vender as cotas e seguir devendo o papel também é saída. O que saiu
  * entra zerado, senão uma foto antiga ficaria valendo. O zero se repete toda
@@ -300,8 +300,9 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   // Vale também nas noites seguintes, enquanto os que ficaram não têm data mais nova.
   const visto = atualizado && dia(atualizado);
   const antesDoZero = sumiram.some((a) => a.data >= data && a.data < visto);
-  // O papel que voltou também: numa foto mais velha, o último zero continuaria valendo.
-  const voltou = anteriores.some((a) => presentes.has(a.asset_id) && a.zerado > data && a.zerado <= visto);
+  // O papel que voltou também: numa foto mais velha, o último zero ou a última linha
+  // mantida continuaria valendo no lugar das cotas de hoje.
+  const voltou = anteriores.some((a) => presentes.has(a.asset_id) && a.coberto > data && a.coberto <= visto);
   if (data && visto && (antesDoZero || voltou)) data = visto;
   const naB3 = new Set((b3?.papeis ?? []).flatMap((id) => [id, ...(iguais[id] ?? [])]));
   const destino = (a) => {

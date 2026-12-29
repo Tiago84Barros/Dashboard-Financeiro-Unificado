@@ -266,7 +266,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
     // fotos: as dos cinco dias até a última com cotas, e a anterior a elas.
     // vendida, encerrada: o zero depois dela foi gravado com prova, de venda ou outra.
     // saida: o primeiro zero gravado depois da última foto com cotas.
-    // zerado: o último zero depois dela, que ainda vale se o papel voltar.
+    // coberto: a última linha de zero ou mantida depois dela, que ainda vale se o papel voltar.
     // outra: a última foto de outra fonte, se ela ainda mostra o papel.
     const provado = (prova: string) => tx`exists (
         select 1 from public.portfolio_position_snapshots z
@@ -279,7 +279,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
            and z.source_table = ${c.fonte} and z.quantity = 0 and z.report_date > u.data::date) as saida, (
         select max(z.report_date)::text from public.portfolio_position_snapshots z
          where z.user_id = ${cfg.user_id} and z.asset_id = u.asset_id and z.source_system = 'open_finance'
-           and z.source_table = ${c.fonte} and z.quantity = 0 and z.report_date > u.data::date) as zerado, (
+           and z.source_table = ${c.fonte} and (z.quantity = 0 or z.source_id like '%-mantida') and z.report_date > u.data::date) as coberto, (
         select max(o.report_date)::text from public.portfolio_position_snapshots o
          where o.user_id = ${cfg.user_id} and o.quantity > 0
            and (o.asset_id = u.asset_id or o.asset_id::text in (
@@ -329,6 +329,8 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
       proventos_conhecidos: proventos.conhecidos.length, proventos_sem_cadastro: proventos.semAtivo.length,
       proventos_nao_lidos: proventos.naoLidos.length, proventos_revinculados: proventos.revincular.length,
       proventos_corrigidos: proventos.corrigir.length, conexao: resumoConexao([item]),
+      // O aviso ao dono diz desde quando as cotas mantidas não são vistas.
+      ...(posicao.mantidas.length && { mantidas_desde: posicao.mantidas.map((m: any) => m.vistoEm).sort()[0] }),
     };
     const vazio = !posicao.data && !proventos.lidos;
     const escreve = modo === "gravar" && !vazio;
