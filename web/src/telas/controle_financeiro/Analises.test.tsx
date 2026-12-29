@@ -206,13 +206,13 @@ describe("aba Análises do Controle Financeiro", () => {
 
   it("tabelas de valores começam escondidas e abrem no botão", async () => {
     await abrir(analisesSintetica, { valores: false })
-    for (const nome of ["Despesas por categoria no ano", "Comparativo ano a ano", "Renda por mês", "Transferido para investimentos por mês",
+    for (const nome of ["Despesas por categoria no ano", "Comparativo ano a ano", "Renda por mês", "Despesas por mês", "Transferido para investimentos por mês",
                         "Pagamento de cartão por mês",
                         "Despesa média por dia por mês", "Evolução do patrimônio investido"]) {
       expect(screen.queryByRole("table", { name: nome })).not.toBeInTheDocument()
     }
     const botoes = screen.getAllByRole("button", { name: "Mostrar valores" })
-    expect(botoes).toHaveLength(7)
+    expect(botoes).toHaveLength(8)
     for (const b of botoes) expect(b).toHaveAttribute("aria-expanded", "false")
     fireEvent.click(botoes[1])
     expect(screen.getByRole("table", { name: "Comparativo ano a ano" })).toBeInTheDocument()
@@ -266,6 +266,39 @@ describe("aba Análises do Controle Financeiro", () => {
   it("investimentos sem meses e fonte ok: diz que não há transferências registradas", async () => {
     await abrir(com({ investimentos_12m: { ...analisesSintetica.investimentos_12m, meses: [], media: null } }))
     expect(screen.getByText("Sem transferências para investimentos registradas nos últimos 12 meses.")).toBeInTheDocument()
+  })
+
+  it("despesas do mês: barras, linha da média, texto da API, zero em R$ e mês sem dado em N/D", async () => {
+    await abrir(analisesSintetica)
+    expect(screen.getByRole("heading", { name: "Despesas por mês (últimos 12 meses)" })).toBeInTheDocument()
+    const grafico = screen.getByRole("img", { name: "Despesas por mês (últimos 12 meses)" })
+    expect(n(within(grafico).getByText(/^Média:/).textContent)).toBe("Média: R$ 4.005,25")
+    expect(grafico.querySelector(".recharts-reference-line")).not.toBeNull()
+    expect(screen.getByText(analisesSintetica.despesa_12m.descricao)).toBeInTheDocument()
+    const tabela = screen.getByRole("table", { name: "Despesas por mês" })
+    expect(n(within(tabela).getByTestId("linha-2026-12").textContent)).toContain("R$ 7.515,75")
+    expect(n(within(tabela).getByTestId("linha-2026-9").textContent)).toContain("R$ 0,00")
+    expect(within(tabela).getByTestId("linha-2026-11").textContent).toContain("N/D")
+  })
+
+  it("despesas do mês indisponível: não conclui 'sem despesas'", async () => {
+    await abrir(com({ despesa_12m: { ...analisesSintetica.despesa_12m, meses: [], media: null, indisponivel: true } }))
+    expect(screen.getByText(/despesas dos últimos 12 meses: a fonte está indisponível/)).toBeInTheDocument()
+    expect(screen.queryByText("Sem despesas registradas nos últimos 12 meses.")).not.toBeInTheDocument()
+  })
+
+  it("despesas do mês sem meses e fonte ok: 'Sem despesas registradas nos últimos 12 meses.'", async () => {
+    await abrir(com({ despesa_12m: { ...analisesSintetica.despesa_12m, meses: [], media: null } }))
+    expect(screen.getByText("Sem despesas registradas nos últimos 12 meses.")).toBeInTheDocument()
+  })
+
+  it("despesas do mês e despesa por dia têm cores diferentes", async () => {
+    await abrir(analisesSintetica)
+    const mes = screen.getByRole("img", { name: /^Despesas por mês/ })
+    const dia = screen.getByRole("img", { name: /^Despesa média por dia/ })
+    expect(mes.innerHTML).toContain("var(--cor-negativo)")
+    expect(dia.innerHTML).toContain("var(--cor-despesa-dia)")
+    expect(dia.innerHTML).not.toContain("var(--cor-negativo)")
   })
 
   it("despesa por dia: barras dos 12 meses, linha da média, texto da API e mês sem dado em N/D", async () => {

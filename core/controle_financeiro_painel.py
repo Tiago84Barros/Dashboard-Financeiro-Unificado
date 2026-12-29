@@ -251,6 +251,14 @@ DESCRICAO_RENDA_12M = (
 )
 
 
+#: Texto sob o gráfico da despesa de cada mês (aba Análises).
+DESCRICAO_DESPESA_12M = (
+    "Despesas liquidadas do mês, a mesma base do cartão Despesas do Dashboard. "
+    "Compras no cartão de crédito e aportes não entram. "
+    "A linha tracejada é a média dos meses mostrados."
+)
+
+
 #: Texto sob o gráfico do dinheiro transferido para investimentos (aba Análises).
 DESCRICAO_INVESTIMENTOS_12M = (
     "Dinheiro enviado para investimentos no mês, a mesma base das barras Investimentos do Dashboard. "
@@ -289,6 +297,15 @@ def serie_renda_mensal(historico: list[dict]) -> dict:
     def valor(h: dict) -> float | None:
         receitas = h.get("receitas")
         return None if receitas is None else float(receitas)
+
+    return _serie_12m(historico, valor)
+
+
+def serie_despesa_mensal(historico: list[dict]) -> dict:
+    """Despesa de cada um dos últimos 12 meses do histórico, e a média."""
+    def valor(h: dict) -> float | None:
+        despesas = h.get("despesas")
+        return None if despesas is None else float(despesas)
 
     return _serie_12m(historico, valor)
 

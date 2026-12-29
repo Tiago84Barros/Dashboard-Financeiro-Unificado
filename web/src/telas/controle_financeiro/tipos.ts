@@ -104,6 +104,8 @@ export interface Analises {
   }
   /** Entradas do mês, sem investimentos, nos últimos 12 meses. */
   renda_12m: Serie12Meses
+  /** Despesas do mês, sem compras no cartão de crédito nem aportes, nos últimos 12 meses. */
+  despesa_12m: Serie12Meses
   /** Dinheiro enviado para investimentos no mês, sem descontar resgates, nos últimos 12 meses. */
   investimentos_12m: Serie12Meses
   /** Despesa do mês dividida pela base de dias do KPI, nos últimos 12 meses. */
