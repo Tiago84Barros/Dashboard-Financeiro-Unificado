@@ -260,33 +260,172 @@ function linhaCartao(t, ctx) {
 
 // Imposto e rendimento citam a aplicação, mas não são aporte nem resgate.
 const IMPOSTO = /\bIOF\b|\bIRRF\b|\bIR SOBRE\b|IMPOSTO|TRIBUT|TARIFA|\bTAXA DE\b/;
+const pagaFatura = (t) => /FATURA/.test(t.chave) || t.categoriaPluggy === "Credit card payment";
+// Tarifa e fatura podem citar a corretora, mas são gasto, não dinheiro que foi para lá.
+const ehGasto = (t) => pagaFatura(t) || IMPOSTO.test(t.chave) || /\b(fees?|tax(es)?)\b/i.test(t.categoriaPluggy);
 const RENDIMENTO = /\bRENDIMENTOS?\b|\bJUROS\b|\bDIVIDENDOS?\b/;
 const APLICACAO = /\bCDB\b|\bRDB\b|\bLCI\b|\bLCA\b|APLICACAO|RESGATE/;
+
+const APORTE = "Aporte em Investimento", ENTRE_CONTAS = "Transferência entre Contas";
+// Palavra que muita instituição tem no nome: sozinha não diz qual delas é.
+const NOME_COMUM = new Set(("BANCO BANK BRASIL BRAZIL GRUPO CORRETORA CORRETORES DISTRIBUIDORA CAMBIO TITULOS VALORES MOBILIARIOS"
+  + " INVESTIMENTO INVESTIMENTOS INVEST INVESTMENTS CAPITAL ASSET DIGITAL PAGAMENTOS INSTITUICAO FINANCEIRA"
+  + " CTVM CCTVM DTVM CCVM CVM LTDA SA S A E DE DO DA DOS DAS").split(" "));
+const palavras = (texto) => normUp(texto).split(/[^A-Z0-9]+/).filter(Boolean);
+/** O texto cita a corretora quando traz todas as palavras próprias do nome dela. */
+const cita = (texto, marca) => marca.length > 0 && marca.every((p) => palavras(texto).includes(p));
+
+const DIAS_ATE_CORRETORA = 5; // TED de sexta à noite só entra na segunda; feriado soma
+
+/** A Pluggy pode repetir o mesmo registro entre páginas. Sem id, não dá para saber. */
+export function semRepetir(lista) {
+  const ids = new Set();
+  return lista.filter((x) => x.id == null || (!ids.has(x.id) && ids.add(x.id)));
+}
+
+const porData = (a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.id < b.id ? -1 : 1);
+
+/** Dias entre a saída e a entrada na corretora; null quando uma não prova a outra. */
+function atraso(s, c) {
+  const d = c.data >= s.data && cent(c.valor) === -cent(s.valor) ? distDias(c.data, s.data) : Infinity;
+  return d <= DIAS_ATE_CORRETORA ? d : null;
+}
+
+// Custo de cada dia de atraso. Cresce cada vez menos: um par no mesmo dia e outro
+// distante valem mais que dois pares a meio caminho.
+const CUSTO_ATRASO = [0, 10, 19, 27, 34, 40];
+
+/**
+ * Casamento de maior peso entre saídas e créditos: {total, par: Map(saída -> crédito)}.
+ * `pesos` é Map(saída -> Map(crédito -> peso)). A cada volta entra o caminho que mais
+ * ganha, trocando de crédito quem já tinha par, até nenhum caminho ganhar mais.
+ */
+function casar1a1(pesos) {
+  const par = new Map(), dono = new Map();
+  let total = 0;
+  for (;;) {
+    const ganho = new Map([...pesos.keys()].filter((s) => !par.has(s)).map((s) => [s, 0]));
+    const veio = new Map();
+    let fim = null;
+    for (let mudou = true; mudou;) {
+      mudou = false;
+      for (const [s, creditos] of pesos) {
+        if (!ganho.has(s)) continue;
+        for (const [c, peso] of creditos) {
+          if (par.get(s) === c) continue;
+          const g = ganho.get(s) + peso, outra = dono.get(c);
+          if (!outra) {
+            if (g > (fim?.g ?? 0)) fim = { g, s, c };
+          } else if (g - pesos.get(outra).get(c) > (ganho.get(outra) ?? -Infinity)) {
+            ganho.set(outra, g - pesos.get(outra).get(c));
+            veio.set(outra, { s, c });
+            mudou = true;
+          }
+        }
+      }
+    }
+    if (!fim) return { total, par };
+    total += fim.g;
+    for (let passo = fim; passo; passo = veio.get(passo.s)) {
+      par.set(passo.s, passo.c);
+      dono.set(passo.c, passo.s);
+    }
+  }
+}
+
+/**
+ * Saídas da conta que entraram numa corretora: Map(id da saída -> nome dela).
+ *
+ * O banco só diz "para a mesma pessoa", sem o destino. Quem prova é a corretora:
+ * um crédito de transferência de mesmo valor, no mesmo dia ou logo depois. A
+ * mesma entrada aparece em mais de uma conta (a digital e o extrato de
+ * investimentos), então cada valor usa só a conta que explica mais saídas:
+ * somar as contas daria à corretora uma saída que foi para outro lugar.
+ *
+ * Saída que cita uma corretora ligada só pode ser dela. A escolha olha todas as
+ * corretoras de uma vez: primeiro o maior número de saídas com prova, sem soltar as
+ * já gravadas como aporte; depois as que citam a corretora; depois o menor atraso.
+ * Empate entre corretoras fica sem destino, nunca com a primeira da lista.
+ *
+ * `aporte` é a descrição da saída que o app já tem como investimento. O crédito
+ * que a provou continua dela: uma saída que chega depois não pode reusá-lo.
+ */
+export function paraCorretoras(saidas, corretoras) {
+  const destino = new Map();
+  const lista = corretoras.map(({ nome, contas }) => ({
+    nome: String(nome).trim(), marca: palavras(nome).filter((p) => !NOME_COMUM.has(p)),
+    contas: contas.map((txs) => semRepetir(txs).map((tx) => normalizar(tx, "corrente", {}))
+      .filter((c) => c && !c.saida && !c.pendente && /transfer/i.test(c.categoriaPluggy))),
+  })).filter((c) => c.nome);
+  const citadas = new Map(saidas.map((s) => {
+    const dona = s.aporte && lista.filter((c) => normUp(descricaoCorretora(c.nome)) === normUp(s.aporte));
+    if (dona?.length) return [s, dona];
+    return [s, lista.filter((c) => cita(s.chave, c.marca))];
+  }));
+  const possiveis = saidas.filter((s) => !ehGasto(s)
+    && (citadas.get(s).length || s.categoriaPluggy === "Same person transfer"));
+  for (const valor of new Set(possiveis.map((s) => cent(s.valor)))) {
+    const ss = possiveis.filter((s) => cent(s.valor) === valor).sort(porData);
+    // Cada critério vale mais que a soma de todos os seguintes.
+    const m = CUSTO_ATRASO.at(-1) * (ss.length + 1), k = ss.length + 1;
+    const peso = (s, d) => m * (k * (1 + (s.aporte ? k : 0)) + (citadas.get(s).length ? 1 : 0)) - CUSTO_ATRASO[d];
+    // Uma conta por corretora: todas as combinações das que têm crédito deste valor.
+    let combinacoes = [[]];
+    for (const c of lista) {
+      const contas = c.contas.map((es) => es.filter((e) => ss.some((s) => atraso(s, e) !== null)).sort(porData)).filter((es) => es.length);
+      if (contas.length) combinacoes = combinacoes.flatMap((x) => contas.map((es) => [...x, [c, es]]));
+    }
+    /** `so` obriga uma saída a uma corretora: o meio ponto a mais só aparece se ela couber lá. */
+    const resolver = (so) => combinacoes.map((combinacao) => {
+      const dona = new Map(combinacao.flatMap(([c, es]) => es.map((e) => [e, c])));
+      const pesos = new Map(ss.map((s) => [s, new Map([...dona].flatMap(([e, c]) => {
+        const d = atraso(s, e), preso = so?.[0] === s;
+        const pode = d !== null && (!citadas.get(s).length || citadas.get(s).includes(c)) && (!preso || so[1] === c);
+        return pode ? [[e, peso(s, d) + (preso ? 0.5 : 0)]] : [];
+      }))]));
+      const { total, par } = casar1a1(pesos);
+      return { total, par: new Map([...par].map(([s, e]) => [s, dona.get(e)])) };
+    }).reduce((a, b) => (b.total > a.total ? b : a));
+    const melhor = resolver();
+    for (const [s, c] of melhor.par) {
+      const empata = lista.some((o) => o !== c && resolver([s, o]).total > melhor.total);
+      if (!empata) destino.set(s.id, c.nome);
+    }
+  }
+  return destino;
+}
+
+const descricaoCorretora = (nome) => `Transferência para ${nome}`.slice(0, MAX_DESCRICAO);
 
 function linhaCorrente(t, ctx) {
   let tipo = t.saida ? "expense" : "income";
   let categoria = categoriaDoHistorico(ctx.historico.corrente.filter((l) => l.tipo === tipo), t.chave);
   const pl = t.categoriaPluggy;
-  if (t.saida && (/FATURA/.test(t.chave) || pl === "Credit card payment")) {
+  const corretora = ctx.destino.get(t.id);
+  if (corretora) {
+    [tipo, categoria] = ["investment", APORTE];
+  } else if (t.saida && pagaFatura(t)) {
     categoria = "Pagamento de Cartão";
   } else if (t.saida && IMPOSTO.test(t.chave)) {
     categoria ??= "Impostos e Taxas";
   } else if (!t.saida && RENDIMENTO.test(t.chave)) {
     categoria ??= "Outros Rendimentos";
   } else if (APLICACAO.test(t.chave) || /invest|fixed income/i.test(pl)) {
-    [tipo, categoria] = t.saida ? ["investment", "Aporte em Investimento"] : ["transfer", "Resgate de Investimento"];
+    [tipo, categoria] = t.saida ? ["investment", APORTE] : ["transfer", "Resgate de Investimento"];
   } else if (pl === "Same person transfer") {
     // Salário também chega como "mesma pessoa" (portabilidade). Só vira renda
     // se repetir uma renda recente; senão fica visível, mas fora da conta.
     const renda = !t.saida && ctx.historico.corrente.find((l) => l.tipo === "income" && l.categoria
       && distDias(l.data, t.data) <= 70 && Math.abs(l.valor - t.valor) <= t.valor * 0.01);
     if (renda) categoria = renda.categoria;
-    else [tipo, categoria] = ["transfer", "Transferência entre Contas"];
+    else [tipo, categoria] = ["transfer", ENTRE_CONTAS];
   } else if (!categoria) {
     categoria = t.saida ? PLUGGY[pl] ?? REVISAR : /DEVOL|ESTORNO/.test(t.chave) ? "Reembolso" : "Outros Rendimentos";
   }
   return {
-    externalId: t.id, nome: t.chave, conta: "corrente", valor: t.valor, categoria, tipo, descricao: t.texto.slice(0, MAX_DESCRICAO),
+    externalId: t.id, nome: t.chave, conta: "corrente", valor: t.valor, categoria, tipo,
+    // `nome` guarda o texto do banco: é por ele que a transação é reconhecida se o id mudar.
+    descricao: corretora ? descricaoCorretora(corretora) : t.texto.slice(0, MAX_DESCRICAO),
     due_date: t.data, payment_date: null, data: t.data, parcela: null, parcelas: null, grupo: null,
   };
 }
@@ -295,10 +434,11 @@ function linhaCorrente(t, ctx) {
  * @param corrente, cartao  transações cruas da Pluggy
  * @param linhas    lançamentos do app: {id, conta, valor, due_date, payment_date, descricao, categoria, tipo, source, status, parcela, parcelas, grupo}
  * @param vinculos  o que cargas anteriores decidiram: {external_id, transaction_id, conta, data, valor, nome}
+ * @param corretoras {nome, contas: [[transações cruas da conta], …]}: mostra para onde foi a transferência
  * @param config    {corte, conferido_ate, dia_corte_fatura, dia_vencimento, max_novos}
  */
-export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [], config }) {
-  const plano = { inserir: [], vincular: [], ignorar: [], revincular: [], atualizar: [] };
+export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [], corretoras = [], config }) {
+  const plano = { inserir: [], vincular: [], ignorar: [], revincular: [], atualizar: [], reclassificar: [] };
   const vistos = new Set();
   const todas = [];
   let invalidas = 0;
@@ -387,19 +527,60 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   // Pix devolvido por inteiro: os dois lados se anulam e nenhum entra.
   // Tira só o começo ("PIX ENVIADO PARA"): o nome pode ter outro "DE" no meio.
   const nucleoNome = (t) => t.chave.replace(/^.*?\b(?:PARA|DE)\s+(?=\S)/, "");
-  const devolvidos = casar(
-    novas.filter((t) => t.conta === "corrente" && !t.saida && /DEVOL|ESTORNO/.test(t.chave)),
-    novas.filter((t) => t.conta === "corrente" && t.saida),
+  const devolvidos = (lista) => [...casar(
+    lista.filter((t) => t.conta === "corrente" && !t.saida && /DEVOL|ESTORNO/.test(t.chave)),
+    lista.filter((t) => t.conta === "corrente" && t.saida),
     (c, d) => (cent(c.valor) === -cent(d.valor) && c.data >= d.data && distDias(c.data, d.data) <= 3
-      && nucleoNome(c) === nucleoNome(d) ? distDias(c.data, d.data) : null));
-  const anulados = new Set([...devolvidos.keys(), ...devolvidos.values()]);
+      && nucleoNome(c) === nucleoNome(d) ? distDias(c.data, d.data) : null))].flat();
+  const anulados = new Set(devolvidos(novas));
   for (const t of anulados) plano.ignorar.push({ ...resumo(t), motivo: "devolvido" });
   novas = novas.filter((t) => !anulados.has(t));
 
+  // Entram também as já gravadas: cada crédito tem de ficar com a saída dele. A
+  // devolvida, nesta carga ou em outra, não foi a lugar nenhum e não gasta crédito,
+  // menos se já está gravada como aporte: soltar o crédito contaria o dinheiro duas vezes.
+  const lancadas = todas.filter((t) => t.conta === "corrente" && !t.pendente && !anulados.has(t));
+  const voltou = new Set(devolvidos(lancadas));
+  const idDaLinha = new Map([
+    ...vinc.map((v) => [v.external_id, v.transaction_id]),
+    ...plano.revincular.map((r) => [r.para, conhecidos.get(r.de).transaction_id]),
+    ...plano.vincular.map((x) => [x.externalId, x.transactionId]),
+  ]);
+  const aporteDe = (id) => {
+    const l = porId.get(idDaLinha.get(id));
+    return l?.tipo === "investment" ? String(l.descricao) : null;
+  };
+  // A saída que o banco não mostra mais (saiu da janela) ainda segura o crédito dela.
+  const trocados = new Set(plano.revincular.map((r) => r.de));
+  const antigas = vinc.filter((v) => v.conta === "corrente" && !vistos.has(v.external_id) && !trocados.has(v.external_id)
+    && aporteDe(v.external_id)).map((v) => ({ id: v.external_id, data: v.data, valor: Number(v.valor), chave: normUp(v.nome),
+    categoriaPluggy: "Same person transfer", aporte: aporteDe(v.external_id) }));
+  const destino = paraCorretoras([...antigas, ...lancadas.filter((t) => t.saida && (!voltou.has(t) || aporteDe(t.id)))
+    .map((t) => ({ ...t, aporte: aporteDe(t.id) }))], corretoras);
   const ctx = {
-    regrasUsuario, parceladas: [...vivos],
+    regrasUsuario, destino, parceladas: [...vivos],
     historico: { cartao: vivos.filter((l) => l.conta === "cartao"), corrente: vivos.filter((l) => l.conta === "corrente") },
   };
+  // A corretora pode mostrar a entrada só depois da carga que gravou a saída.
+  // Muda só a linha que segue como a carga a gravou; a que o usuário editou, não.
+  // O banco troca maiúscula e minúscula depois: isso não é edição.
+  const comoGravada = (t, l) => {
+    // Sem o histórico: ele muda depois, e uma categoria escolhida pelo usuário passaria por nossa.
+    const semProva = linhaCorrente(t, { destino: new Map(), historico: { corrente: [] } });
+    // A Pluggy pode mudar a categoria depois; estas duas são as de quem esperava a prova.
+    return [["transfer", ENTRE_CONTAS], ["expense", REVISAR], [semProva.tipo, semProva.categoria]]
+      .some(([tipo, categoria]) => l.tipo === tipo && l.categoria === categoria);
+  };
+  for (const t of lancadas) {
+    const v = conhecidos.get(t.id), l = porId.get(v?.transaction_id);
+    if (!destino.has(t.id) || voltou.has(t) || l?.source !== "open_banking" || l.conta !== v.conta
+      || l.status === "cancelled" || !comoGravada(t, l)
+      || normUp(l.descricao) !== normUp(t.texto.slice(0, MAX_DESCRICAO))
+      || cent(l.valor) !== cent(v.valor) || l.due_date !== v.data || (l.payment_date && l.payment_date !== v.data)) continue;
+    plano.reclassificar.push({ transactionId: l.id, tipo: "investment", categoria: APORTE,
+      descricao: descricaoCorretora(destino.get(t.id)), antes: { tipo: l.tipo, categoria: l.categoria, descricao: l.descricao } });
+  }
+
   for (const t of novas) {
     if (t.conta === "corrente" && config.conferido_ate && t.data <= config.conferido_ate) {
       plano.ignorar.push({ ...resumo(t), motivo: "conferido_antes" });
@@ -419,6 +600,7 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
     vinculadas: plano.vincular.length, baixadas: plano.vincular.filter((v) => v.baixa).length,
     ignoradas: plano.ignorar.length,
     revinculadas: plano.revincular.length, atualizadas: plano.atualizar.length,
+    para_corretora: plano.inserir.filter((l) => destino.has(l.externalId)).length, reclassificadas: plano.reclassificar.length,
     // Gravadas antes e que o banco deixou de mandar. A carga avisa, não apaga.
     sumidas: sumidos.filter((v) => v.transaction_id).length,
   };

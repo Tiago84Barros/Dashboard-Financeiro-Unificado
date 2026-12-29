@@ -135,6 +135,21 @@ do dono.
    - Corretora entra por `open_finance.custodias` (migração 093), uma linha por
      conexão, com modo próprio (`previa` antes de `gravar`). A posição vai para
      `portfolio_position_snapshots` e o provento que falta, para `dividends`.
+   - Transferência para corretora é investimento (pedido do dono de 29/12/2026): tipo
+     `investment`, categoria "Aporte em Investimento" e descrição "Transferência para
+     <corretora>". O banco só diz "mesma pessoa"; quem prova o destino é a corretora
+     ligada, com um crédito de transferência de mesmo valor no mesmo dia ou até 5 dias
+     depois. Com mais de uma corretora possível, vale a que o texto do banco cita (pelo nome
+     próprio: "banco" ou "investimentos" sozinho não cita ninguém); sem
+     citação, a escolha olha todas juntas: o maior número de saídas com prova e, depois, o
+     menor atraso; o empate fica sem destino. Tarifa, fatura e
+     saída devolvida nunca contam; a devolvida depois de gravada como aporte segura o
+     crédito dela, para o dinheiro não contar duas vezes. O crédito que já provou um aporte gravado não serve
+     para outra saída, e o registro que a Pluggy repete entre páginas conta uma vez.
+     Sem essa prova, a linha segue a classificação comum. Se a entrada só aparece
+     na corretora depois, a linha é corrigida na carga seguinte (`reclassificadas`),
+     menos a que o usuário editou, mesmo durante a carga: ela trava as linhas antes de ler. Corretora que não responde conta em
+     `corretoras_sem_leitura` e não segura a carga do banco.
    - A mesma corretora ligada duas vezes na Pluggy só pode ter uma linha.
    - Papel que a última Posição da B3 (com o nome da corretora) mostra também em
      outra corretora fica de fora, com o total da B3. Limite: a B3 detalhada não
