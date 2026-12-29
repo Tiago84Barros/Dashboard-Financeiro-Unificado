@@ -116,3 +116,40 @@ def test_moradia_e_investimento_nao_se_misturam():
     assert [r.imovel["name"] for r in casas] == ["Casa Exemplo"]
     assert [r.imovel["name"] for r in lotes] == ["Lote Exemplo"]
     assert ([t["id"] for t in da_casa], [t["id"] for t in do_lote]) == (["b", "c"], ["a", "c"])
+
+
+def test_devolucao_abate_o_pagamento():
+    abril = date(2030, 4, 5)
+    pagos = [linha_vinculo("c1", "condominio", -450, date(2030, 3, 5)), linha_vinculo("c2", "condominio", -500, abril),
+             linha_vinculo("i", "iptu", -1_200, date(2030, 1, 20))]
+    devolvidos = [linha_vinculo("d1", "condominio", 500, date(2030, 4, 9)),
+                  linha_vinculo("d2", "iptu", 600, date(2030, 2, 1)),
+                  linha_vinculo("d3", "parcela", 10_900, date(2030, 4, 15))]
+    c = montar(casa(vinculos=[*casa().vinculos, *pagos, *devolvidos]))
+    assert {p: v for p, v, _ in c.custo_partes} == {"parcela": 11_000, "condominio": 450, "iptu": 50}
+    assert c.a_lancar == (ABRIL,)
+    # Devolução sem pagamento anterior ligado não inventa crédito, e a parcial só reduz.
+    assert cf.sem_estornos([linha_vinculo("d", "iptu", 9, abril)]) == []
+    parcial = cf.sem_estornos([linha_vinculo("a", "iptu", -100, abril), linha_vinculo("b", "iptu", 30, abril)])
+    assert [v["amount"] for v in parcial] == [-70]
+
+
+def test_custo_com_pagamento_ligado_pelo_app_e_estimativa():
+    assert montar(casa()).custo.confianca == "fato"
+    base = casa().vinculos
+    antigo, novo = ({**linha_vinculo("c", "condominio", -500, date(2030, m, 5)), "automatico": True} for m in (3, 4))
+    confirmado = linha_vinculo("c4", "condominio", -500, date(2030, 4, 5))
+    assert montar(casa(vinculos=[*base, novo])).custo.confianca == "estimativa"
+    assert montar(casa(vinculos=[*base[:-1], {**base[-1], "automatico": True}])).custo.confianca == "estimativa"
+    iptu = {**linha_vinculo("i", "iptu", -1_200, date(2030, 1, 20)), "automatico": True}
+    assert montar(casa(vinculos=[*base, iptu])).custo.confianca == "estimativa"
+    # Mês antigo ligado pelo app não entra no valor mostrado.
+    assert montar(casa(vinculos=[*base, antigo, confirmado])).custo.confianca == "fato"
+
+
+def test_saldo_gravado_de_outra_divida_nao_vale():
+    outra = {**CONTRATO, "id": "velha", "active": False}
+    saldos = [extrato(date(2030, 3, 14), 100_000, 10), {**extrato(ABRIL, 0, 0), "debt_id": "velha"}]
+    sem_contrato = {**CONTRATO, "terms_source": "contrato"}
+    assert montar(casa(dividas=[sem_contrato, outra], saldos=saldos)).saldo.valor == 100_000
+    assert montar(casa(dividas=[sem_contrato, {**outra, "active": True}], saldos=saldos)).saldo.valor is None

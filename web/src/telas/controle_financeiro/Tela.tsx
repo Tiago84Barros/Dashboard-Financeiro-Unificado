@@ -24,14 +24,14 @@ function lerMes(valor: string): { ano: number; mes: number } {
   return { ano, mes }
 }
 
-/** `versao` muda a cada lançamento novo: Dashboard e Análises remontam (relendo), Tabelas relê sem perder os filtros. */
+/** `versao` muda a cada lançamento novo: Dashboard, Análises e Casa remontam (relendo), Tabelas relê sem perder os filtros. */
 function conteudoSecao(secao: Secao, ano: number, mes: number, versao: number) {
   if (secao.disponivel && secao.id === "dashboard") return <Dashboard key={versao} ano={ano} mes={mes} />
   if (secao.disponivel && secao.id === "analises") return <Analises key={versao} ano={ano} mes={mes} />
   if (secao.disponivel && secao.id === "tabelas") return <Tabelas ano={ano} mes={mes} versao={versao} />
   if (secao.disponivel && secao.id === "cartao_credito") return <Cartao ano={ano} mes={mes} />
   if (secao.disponivel && secao.id === "ipca_pessoal_v2") return <IpcaPessoalV2 />
-  if (secao.disponivel && secao.id === "casa_financiada") return <CasaFinanciada />
+  if (secao.disponivel && secao.id === "casa_financiada") return <CasaFinanciada key={versao} />
   return <p style={{ color: "var(--texto-suave)" }}>Esta seção não está disponível nesta versão.</p>
 }
 

@@ -266,8 +266,25 @@ def _pago(v: Linha) -> Decimal:
     return -Decimal(v["amount"])
 
 
+def sem_estornos(vinculos: Sequence[Linha]) -> list[Linha]:
+    """Os pagamentos já sem o que foi devolvido.
+
+    A devolução abate o pagamento anterior do mesmo tipo: primeiro o de valor igual,
+    depois o mais novo. Sem pagamento anterior ligado, não há de onde abater.
+    """
+    pagos = sorted((dict(v) for v in vinculos if _pago(v) > 0), key=lambda v: v["due_date"])
+    for e in sorted((v for v in vinculos if _pago(v) < 0), key=lambda v: v["due_date"]):
+        falta = -_pago(e)
+        antes = [p for p in reversed(pagos) if p["role"] == e["role"] and p["due_date"] <= e["due_date"]]
+        for p in sorted(antes, key=lambda p: _pago(p) != falta):
+            abate = min(falta, _pago(p))
+            p["amount"] = Decimal(p["amount"]) + abate
+            falta -= abate
+    return [p for p in pagos if _pago(p) > 0]
+
+
 def _parcelas_pagas(vinculos: Sequence[Linha]) -> list[Linha]:
-    return sorted((v for v in vinculos if v["role"] == "parcela" and _pago(v) > 0),
+    return sorted((v for v in sem_estornos(vinculos) if v["role"] == "parcela"),
                   key=lambda v: (v["due_date"], str(v["transaction_id"])))
 
 
@@ -358,7 +375,8 @@ def _aceita(registro: qd.RegistroImovel, t: Linha, papel: str, tr: Mapping[date,
         return None
     novo = _ligado(registro, t, papel)
     if papel != "parcela":
-        ocupados = {_mes(v["due_date"]) for v in registro.vinculos if v["role"] == papel}
+        ocupados = {_mes(v["due_date"]) for v in sem_estornos(registro.vinculos)
+                    if v["role"] == papel}
         return None if _mes(t["due_date"]) in ocupados else novo
     contrato, _, _ = _evolucao_do(registro, tr, hoje)
     if contrato is None:
@@ -391,13 +409,14 @@ def com_pagamentos_novos(registros: Sequence[qd.RegistroImovel], soltos: Sequenc
 
 # ── a casa inteira ───────────────────────────────────────────────────────────
 
-def _saldo_do_banco(registro: qd.RegistroImovel) -> Linha | None:
-    """O último extrato, para quando o contrato não está completo."""
-    com_saldo = [s for s in registro.saldos if s.get("balance_full") is not None]
+def _saldo_do_banco(registro: qd.RegistroImovel, divida: Linha | None) -> Linha | None:
+    """O último saldo gravado desta dívida, para quando o contrato não está completo."""
+    com_saldo = [s for s in registro.saldos if divida is not None and s.get("balance_full") is not None
+                 and str(s["debt_id"]) == str(divida["id"])]
     return max(com_saldo, key=lambda s: s["reference_date"], default=None)
 
 
-def _pagos_por_mes(registro: qd.RegistroImovel, das_parcelas: Mapping[date, Decimal]
+def _pagos_por_mes(vinculos: Sequence[Linha], das_parcelas: Mapping[date, Decimal]
                    ) -> tuple[tuple[date, dict[str, Decimal]], ...]:
     """Os doze últimos meses. A parcela conta no mês do vencimento, o resto no do pagamento."""
     meses: dict[date, dict[str, Decimal]] = {}
@@ -408,8 +427,8 @@ def _pagos_por_mes(registro: qd.RegistroImovel, das_parcelas: Mapping[date, Deci
 
     for v, valor in das_parcelas.items():
         somar(_mes(v), "parcela", valor)
-    for v in registro.vinculos:
-        if _pago(v) > 0 and (v["role"] != "parcela" or not das_parcelas):
+    for v in sem_estornos(vinculos):
+        if v["role"] != "parcela" or not das_parcelas:
             somar(_mes(v["due_date"]), v["role"], _pago(v))
     if not meses:
         return ()
@@ -419,27 +438,34 @@ def _pagos_por_mes(registro: qd.RegistroImovel, das_parcelas: Mapping[date, Deci
     return tuple((m, meses.get(m, {})) for m in (mesmo_dia(inicio, k) for k in range(n + 1)))
 
 
-def _custo_do_mes(registro: qd.RegistroImovel, pagos: Sequence[tuple[date, dict[str, Decimal]]]
+def _custo_do_mes(vinculos: Sequence[Linha], pagos: Sequence[tuple[date, dict[str, Decimal]]],
+                  confirmados: Mapping[date, dict[str, Decimal]]
                   ) -> tuple[Dado, date | None, tuple[tuple[str, Decimal, date], ...]]:
-    """O último valor de cada gasto mensal; o IPTU do último ano pago entra dividido por doze."""
+    """O último valor de cada gasto mensal; o IPTU do último ano pago entra dividido por doze.
+
+    Se um valor usado depende de pagamento ligado pelo app, o custo é estimativa: quanto
+    foi pago é fato, ser desta casa não. ``confirmados`` são os meses sem essas ligações.
+    """
     partes = []
     for papel in ("parcela", "condominio"):
         com = [(mes, valores[papel]) for mes, valores in pagos if papel in valores]
         if com:
             partes.append((papel, com[-1][1], com[-1][0]))
     # O IPTU sai dos vínculos, não da janela de doze meses: pago em janeiro, sumiria no janeiro seguinte.
-    iptu = [(_mes(v["due_date"]), _pago(v)) for v in registro.vinculos
-            if v["role"] == "iptu" and _pago(v) > 0]
+    deduzido = any(confirmados.get(mes, {}).get(papel) != valor for papel, valor, mes in partes)
+    iptu = [v for v in sem_estornos(vinculos) if v["role"] == "iptu"]
     if iptu:
-        ultimo = max(m for m, _ in iptu)
-        partes.append(("iptu", _centavos(sum((v for m, v in iptu if m.year == ultimo.year), ZERO) / 12), ultimo))
+        ultimo = _mes(max(v["due_date"] for v in iptu))
+        do_ano = [v for v in iptu if v["due_date"].year == ultimo.year]
+        partes.append(("iptu", _centavos(sum((_pago(v) for v in do_ano), ZERO) / 12), ultimo))
+        deduzido = deduzido or qd.ligados_pelo_app(do_ano) > 0
     if not partes:
         return Dado.ausente("pagamentos ligados à casa"), None, ()
     mes = max(m for _, _, m in partes)
     nomes = {"parcela": "parcela", "condominio": "condomínio", "iptu": "IPTU"}
     faltam = tuple(nome for papel, nome in nomes.items() if papel not in {p for p, _, _ in partes})
-    return (Dado(sum((v for _, v, _ in partes), ZERO), None, LANCAMENTOS, "fato", faltam), mes,
-            tuple(partes))
+    fonte, nivel = (qd.FONTE_LIGADO_PELO_APP, "estimativa") if deduzido else (LANCAMENTOS, "fato")
+    return Dado(sum((v for _, v, _ in partes), ZERO), None, fonte, nivel, faltam), mes, tuple(partes)
 
 
 def montar_casa(registro: qd.RegistroImovel, tr: Mapping[date, Decimal], hoje: date) -> CasaFinanciada:
@@ -490,7 +516,7 @@ def montar_casa(registro: qd.RegistroImovel, tr: Mapping[date, Decimal], hoje: d
                 parcelas.append(DivisaoDaParcela(m.vencimento, m.amortizacao, m.juros,
                                                  outros if outros >= 0 else None, pagas[m.vencimento]))
     else:
-        lido = _saldo_do_banco(registro)
+        lido = _saldo_do_banco(registro, divida)
         if lido is not None:
             fonte = EXTRATO if lido["method"] == "extrato" else "Informado"
             saldo = Dado(Decimal(lido["balance_full"]), lido["reference_date"], fonte,
@@ -499,8 +525,10 @@ def montar_casa(registro: qd.RegistroImovel, tr: Mapping[date, Decimal], hoje: d
                 restantes = Dado(Decimal(lido["installments_left"]), lido["reference_date"], fonte,
                                  lido.get("confidence") or "estimativa")
 
-    pagos = _pagos_por_mes(registro, pagas)
-    custo, custo_mes, custo_partes = _custo_do_mes(registro, pagos)
+    pagos = _pagos_por_mes(registro.vinculos, pagas)
+    sem_deducao = [v for v in registro.vinculos if not v.get("automatico")]
+    confirmados = dict(_pagos_por_mes(sem_deducao, competencias(_parcelas_pagas(sem_deducao), ev.meses)))
+    custo, custo_mes, custo_partes = _custo_do_mes(registro.vinculos, pagos, confirmados)
     preco = imovel.get("purchase_price")
     comprado_em = imovel.get("acquired_on")
     avaliacao = registro.avaliacao

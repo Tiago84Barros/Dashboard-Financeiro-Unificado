@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { analisesSintetica, baseFixture, cartaoSintetica, corposTabelas, dashboardFixture, ipcaOkSintetica, mockarApi } from "@/test/controle_financeiro"
+import { analisesSintetica, baseFixture, cartaoSintetica, corposTabelas, dashboardFixture, ipcaOkSintetica, mockarApi, opcoesLancamentoSintetica } from "@/test/controle_financeiro"
+import { mockarGravacao } from "@/test/lancamento"
 import { TelaControleFinanceiro } from "./Tela"
 
 const corpos = { base: baseFixture, dashboard: dashboardFixture, analises: analisesSintetica, cartao: cartaoSintetica, "ipca-pessoal-v2": ipcaOkSintetica, ...corposTabelas }
@@ -31,6 +32,20 @@ describe("Tela Controle Financeiro", () => {
     await screen.findByTestId("kpi-renda")
     fireEvent.click(screen.getByRole("tab", { name: "🏠 Casa financiada" }))
     expect(await screen.findByRole("heading", { name: "Casa financiada" })).toBeInTheDocument()
+    expect(window.location.hash).toContain("aba=casa_financiada")
+  })
+
+  it("salvar um lançamento relê a Casa financiada sem sair da aba", async () => {
+    window.location.hash = "#/controle_financeiro?aba=casa_financiada"
+    const { lidos } = mockarGravacao({ base: baseFixture, opcoes: opcoesLancamentoSintetica,
+      "casa-financiada": { aviso: "", avisos: [], casas: [] } })
+    const leituras = () => lidos.filter((c) => c === "/api/casa-financiada").length
+    render(<TelaControleFinanceiro />)
+    fireEvent.click(await screen.findByRole("button", { name: "➕ Novo lançamento" }))
+    fireEvent.change(await screen.findByLabelText("Valor (R$)"), { target: { value: "45.9" } })
+    await waitFor(() => expect(leituras()).toBe(1))
+    fireEvent.click(screen.getByRole("button", { name: "Salvar lançamento" }))
+    await waitFor(() => expect(leituras()).toBe(2))
     expect(window.location.hash).toContain("aba=casa_financiada")
   })
 
