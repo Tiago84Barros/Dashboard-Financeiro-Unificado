@@ -275,24 +275,27 @@ function atraso(s, c) {
   return d <= DIAS_ATE_CORRETORA ? d : null;
 }
 
+const melhorCasamento = (a, b) => b.gravadas - a.gravadas || b.n - a.n || b.citadas - a.citadas || a.dias - b.dias;
+
 /**
- * Casa o maior número de saídas com créditos de mesmo valor. No empate, fica com
- * as que citam a corretora e depois com o menor atraso. Escolher sempre o par mais
+ * Casa o maior número de saídas com créditos de mesmo valor. As já gravadas como
+ * aporte vêm antes, sem diminuir esse número; no empate, fica com as que citam a
+ * corretora e depois com o menor atraso. Escolher sempre o par mais
  * próximo deixaria saída com prova de fora. Em ordem de data os pares nunca
  * precisam se cruzar, então basta decidir, a cada passo, pular ou casar.
  */
 function casarCreditos(saidas, creditos, cita) {
   const porData = (a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.id < b.id ? -1 : 1);
   const ss = [...saidas].sort(porData), cs = [...creditos].sort(porData);
-  const nada = { n: 0, citadas: 0, dias: 0, feitas: [] };
-  const melhor = (a, b) => (b.n - a.n || b.citadas - a.citadas || a.dias - b.dias) > 0 ? b : a;
+  const nada = { gravadas: 0, n: 0, citadas: 0, dias: 0, feitas: [] };
+  const melhor = (a, b) => melhorCasamento(a, b) > 0 ? b : a;
   let anterior = cs.map(() => nada).concat(nada);
   for (const s of ss) {
     const atual = [nada];
     cs.forEach((c, j) => {
       let r = melhor(anterior[j + 1], atual[j]);
       const d = atraso(s, c), base = anterior[j];
-      if (d !== null) r = melhor(r, { n: base.n + 1, citadas: base.citadas + (cita(s) ? 1 : 0), dias: base.dias + d, feitas: [...base.feitas, s] });
+      if (d !== null) r = melhor(r, { gravadas: base.gravadas + (s.aporte ? 1 : 0), n: base.n + 1, citadas: base.citadas + (cita(s) ? 1 : 0), dias: base.dias + d, feitas: [...base.feitas, s] });
       atual.push(r);
     });
     anterior = atual;
@@ -312,6 +315,9 @@ function casarCreditos(saidas, creditos, cita) {
  * Saída que cita uma corretora ligada só pode ser dela. As outras vão para a de
  * crédito mais próximo; empate entre corretoras fica sem destino, nunca com a
  * primeira da lista.
+ *
+ * `aporte` é a descrição da saída que o app já tem como investimento. O crédito
+ * que a provou continua dela: uma saída que chega depois não pode reusá-lo.
  */
 export function paraCorretoras(saidas, corretoras) {
   const destino = new Map();
@@ -321,6 +327,8 @@ export function paraCorretoras(saidas, corretoras) {
       .filter((c) => c && !c.saida && !c.pendente && /transfer/i.test(c.categoriaPluggy))),
   })).filter((c) => c.marca);
   const citadas = new Map(saidas.map((s) => {
+    const dona = s.aporte && lista.filter((c) => normUp(descricaoCorretora(c.nome)) === normUp(s.aporte));
+    if (dona?.length) return [s, dona];
     const palavras = s.chave.split(/[^A-Z0-9]+/);
     return [s, lista.filter((c) => palavras.includes(c.marca))];
   }));
@@ -346,7 +354,7 @@ export function paraCorretoras(saidas, corretoras) {
       for (const [c, ss] of pedidos) {
         if (!ss.length) continue;
         const [r] = c.contas.map((creditos) => casarCreditos(ss, creditos, (s) => citadas.get(s).length > 0))
-          .sort((a, b) => b.n - a.n || b.citadas - a.citadas || a.dias - b.dias);
+          .sort(melhorCasamento);
         for (const s of ss) {
           if (r.feitas.includes(s)) feitas.push([s, c]);
           else { opcoes.get(s).delete(c); mudou = true; }
@@ -503,7 +511,22 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   // devolvida, nesta carga ou em outra, não foi a lugar nenhum e não gasta crédito.
   const lancadas = todas.filter((t) => t.conta === "corrente" && !t.pendente && !anulados.has(t));
   const voltou = new Set(devolvidos(lancadas));
-  const destino = paraCorretoras(lancadas.filter((t) => t.saida && !voltou.has(t)), corretoras);
+  const idDaLinha = new Map([
+    ...vinc.map((v) => [v.external_id, v.transaction_id]),
+    ...plano.revincular.map((r) => [r.para, conhecidos.get(r.de).transaction_id]),
+    ...plano.vincular.map((x) => [x.externalId, x.transactionId]),
+  ]);
+  const aporteDe = (id) => {
+    const l = porId.get(idDaLinha.get(id));
+    return l?.tipo === "investment" ? String(l.descricao) : null;
+  };
+  // A saída que o banco não mostra mais (saiu da janela) ainda segura o crédito dela.
+  const trocados = new Set(plano.revincular.map((r) => r.de));
+  const antigas = vinc.filter((v) => v.conta === "corrente" && !vistos.has(v.external_id) && !trocados.has(v.external_id)
+    && aporteDe(v.external_id)).map((v) => ({ id: v.external_id, data: v.data, valor: Number(v.valor), chave: normUp(v.nome),
+    categoriaPluggy: "Same person transfer", aporte: aporteDe(v.external_id) }));
+  const destino = paraCorretoras([...antigas, ...lancadas.filter((t) => t.saida && !voltou.has(t))
+    .map((t) => ({ ...t, aporte: aporteDe(t.id) }))], corretoras);
   // A corretora pode mostrar a entrada só depois da carga que gravou a saída.
   // Muda só a linha que segue como a carga a gravou; a que o usuário editou, não.
   // O banco troca maiúscula e minúscula depois: isso não é edição.

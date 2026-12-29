@@ -141,8 +141,8 @@ do dono.
      ligada, com um crédito de transferência de mesmo valor no mesmo dia ou até 5 dias
      depois. Com mais de uma corretora possível, vale a que o texto do banco cita; sem
      citação, a de crédito mais próximo, e o empate fica sem destino. Tarifa, fatura e
-     saída devolvida nunca contam. Sem essa prova,
-     segue "Transferência entre Contas". Se a entrada só aparece
+     saída devolvida nunca contam. O crédito que já provou um aporte gravado não serve
+     para outra saída. Sem essa prova, segue "Transferência entre Contas". Se a entrada só aparece
      na corretora depois, a linha é corrigida na carga seguinte (`reclassificadas`),
      menos a que o usuário editou. Corretora que não responde conta em
      `corretoras_sem_leitura` e não segura a carga do banco.

@@ -324,6 +324,27 @@ def test_saida_devolvida_nao_gasta_o_credito_da_corretora():
     assert [x["descricao"] for x in p["inserir"]] == ["Transferência para Alfa"]
 
 
+def test_credito_que_provou_um_aporte_nao_serve_para_outra_saida():
+    beta = _corretora("Beta", [])
+    alfa = _corretora("Alfa", [_entrada("2026-12-09", 300)])
+    a, b = _saida("a", "2026-12-07", 300), _saida("b", "2026-12-09", 300)
+    gravada = _linha("1", "corrente", -300, "2026-12-07", "Transferência para Alfa", cat="Aporte em Investimento", tipo="investment")
+    vinc = [_vinc("a", "1", "2026-12-07", -300, nome="PIX ENVIADO PARA FULANO DE TAL")]
+    def tipos(corrente, linha=gravada, vinculos=vinc, corretoras=(beta, alfa), **cfg):
+        p = _plano(corrente=corrente, linhas=[linha], vinculos=vinculos, corretoras=corretoras, **cfg)
+        return [(x["externalId"], x["tipo"]) for x in p["inserir"]]
+    # "b" chegou numa carga posterior e está mais perto do crédito, que já é de "a".
+    assert tipos([a, b]) == [("b", "transfer")]
+    # Vale também para o lançamento do usuário, para o id trocado pelo banco e
+    # para a saída que já saiu da janela lida.
+    assert tipos([a, b], {**gravada, "source": "manual", "descricao": "Aporte"}) == [("b", "transfer")]
+    assert tipos([{**a, "id": "a2"}, b]) == [("b", "transfer")]
+    assert tipos([b], corte="2026-12-08") == [("b", "transfer")]
+    # Com um segundo crédito, as duas têm prova.
+    dois = _corretora("Alfa", [_entrada("2026-12-09", 300), {**_entrada("2026-12-09", 300), "id": "e2"}])
+    assert tipos([a, b], corretoras=(dois,)) == [("b", "investment")]
+
+
 def test_saida_ja_gravada_e_corrigida_quando_a_corretora_mostra_a_entrada():
     texto = "Pix enviado para FULANO DE TAL"
     def rodar(**mais):
