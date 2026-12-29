@@ -532,7 +532,7 @@ describe("TelaPortfolioGlobal com o editor da alocação-alvo", () => {
                                       alocacao: { alvos: [], total: null, renda_fixa: null }, leitura: null, analise: null,
                                       black_litterman: null, recomendacoes: null } })
     render(<TelaPortfolioGlobal />)
-    expect(await screen.findByTestId("editor-alocacao")).toHaveAttribute("open")
+    expect(await screen.findByTestId("editor-alocacao")).not.toHaveAttribute("open")
     expect(screen.queryByTestId("alocacao")).not.toBeInTheDocument()
   })
 

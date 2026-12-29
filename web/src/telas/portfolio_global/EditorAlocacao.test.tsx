@@ -29,11 +29,11 @@ function mockar(leituras: unknown[], resposta: { status: number; corpo: unknown 
 }
 
 describe("Editor de alocação-alvo", () => {
-  it("sem alocação salva: abre o bloco com as três classes zeradas", async () => {
+  it("sem alocação salva: bloco recolhido, com as três classes zeradas", async () => {
     mockar([editorAlocacaoVazio])
     render(<EditorAlocacao aoGravar={() => {}} />)
     expect(await screen.findByText("⚖️ Alocação-alvo por classe")).toBeInTheDocument()
-    expect(screen.getByTestId("editor-alocacao")).toHaveAttribute("open")
+    expect(screen.getByTestId("editor-alocacao")).not.toHaveAttribute("open")
     expect(screen.getByLabelText("Empresas B3 (%)")).toHaveValue(0)
     expect(screen.getByLabelText("FIIs (%)")).toHaveValue(0)
     expect(screen.getByLabelText("Empresas EUA (%)")).toHaveValue(0)
@@ -42,12 +42,14 @@ describe("Editor de alocação-alvo", () => {
     expect(screen.queryByText("Ajuda do total (teste).")).toBeNull()
   })
 
-  it("com alocação salva: botão visível e campos com os valores gravados", async () => {
+  it("com alocação salva: nasce recolhido e abre no título com os valores gravados", async () => {
     mockar([editorAlocacaoSalvo])
     render(<EditorAlocacao aoGravar={() => {}} />)
     expect(await screen.findByLabelText("Empresas B3 (%)")).toHaveValue(50)
-    expect(screen.getByTestId("editor-alocacao")).toHaveAttribute("open")
-    expect(screen.getByRole("button", { name: "Salvar Portfólio Global" })).toBeVisible()
+    expect(screen.getByTestId("editor-alocacao")).not.toHaveAttribute("open")
+    expect(screen.getByText("Salvar Portfólio Global")).not.toBeVisible()
+    fireEvent.click(screen.getByText("⚖️ Alocação-alvo por classe"))
+    expect(screen.getByText("Salvar Portfólio Global")).toBeVisible()
     expect(screen.getByLabelText("Renda fixa (% do patrimônio)")).toHaveValue(10)
     expect(screen.getByLabelText("Patrimônio total em R$ (opcional)")).toHaveValue(100000)
   })
@@ -67,7 +69,7 @@ describe("Editor de alocação-alvo", () => {
                                corpo: { pesos: { b3: 50, fii: 30, us: 20 }, renda_fixa_pct: 10, total_brl: 100000 } }])
     expect(aoGravar).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(m.lidas()).toBe(2))
-    expect(screen.getByTestId("editor-alocacao")).toHaveAttribute("open")
+    expect(screen.getByTestId("editor-alocacao")).not.toHaveAttribute("open")
     expect(screen.getByRole("status")).toHaveTextContent("Alocação-alvo salva.")
   })
 

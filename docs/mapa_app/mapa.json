@@ -3037,7 +3037,7 @@
         {
           "nome": "Alocação-alvo por classe",
           "resumo": "Quanto você quer em cada tipo de investimento",
-          "explicacao": "Formulário com a porcentagem desejada para Empresas B3, Empresas Americanas e FIIs, a fatia em renda fixa e, se quiser, o patrimônio total em reais. Clique em Salvar alocação. Abre sozinho quando ainda não há alvo; sem ele, a tela pede para defini-lo e não mostra o resto.",
+          "explicacao": "Formulário com a porcentagem desejada para Empresas B3, Empresas Americanas e FIIs, a fatia em renda fixa e, se quiser, o patrimônio total em reais. Na versão web, fica sempre recolhido: clique no título para abrir e em Salvar Portfólio Global para gravar. Sem alvo, a tela pede para defini-lo e não mostra o resto.",
           "so_admin": false
         },
         {
