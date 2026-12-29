@@ -2477,8 +2477,9 @@ FLOW_DASHBOARD_GERAL = FlowSpec(
                 "Subtítulo conforme as seções no menu (_subtitulo_do_cabecalho); sem "
                 "nenhuma seção com resumo, o aviso Painel sem seções aponta onde ligá-las",
                 "Alerta do Open Finance logo abaixo do cabeçalho, só para o dono das conexões: "
-                "carga da noite que falhou ou não rodou, conexão a refazer ou autorização "
-                "perto de vencer (core/open_finance/saude.py lê open_finance.execucoes)",
+                "carga da noite que falhou ou não rodou, conexão a refazer, autorização "
+                "perto de vencer ou papel que a corretora deixou de listar sem venda, com a "
+                "data das cotas mantidas (core/open_finance/saude.py lê open_finance.execucoes)",
                 "O resumo agregado (get_visao_geral) junta caixa e carteira numa leitura só "
                 "e é lido sempre que alguma seção com resumo está no menu; sem nenhuma, nem "
                 "ele é consultado",
