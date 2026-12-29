@@ -91,6 +91,17 @@ def test_erro_que_a_tela_nao_mostra_e_registrado_e_segue_como_estado():
     assert at.limpar({"dossie": {"erro": None}, "cadeia": {"erros": []}})[1] == []
 
 
+def test_decisao_do_motor_sobre_a_carteira_continua_na_tela():
+    from core.b3_lider_selecao import texto_relaxada
+    from core.fii_carteira_integrada import aviso_de_protecao_excedida
+    avisos = [
+        aviso_de_protecao_excedida({"protecao_excedida": [
+            {"ticker": "EXEM11", "peso_final": 0.12, "teto_spec": 0.08}]}),
+        texto_relaxada([{"tk": "EXEM3", "peso": 0.4}], ["ativo"]),
+    ]
+    assert at.limpar({"avisos": avisos}) == ({"avisos": avisos}, [])
+
+
 def test_a_resposta_original_nao_e_alterada():
     corpo = {"avisos": [FONTE]}
     at.limpar(corpo)

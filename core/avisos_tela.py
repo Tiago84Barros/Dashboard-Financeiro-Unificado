@@ -37,6 +37,7 @@ CONTEUDO = (
     "RBT12 acima de",
     # O que o motor decidiu sobre a carteira
     "CARTEIRA DE EXCEÇÃO", "Limites de forma cedidos", "Nenhuma carteira foi montada nesta data",
+    "Proteção por opacidade cedida além", "não fecha nos limites de concentração",
     "Proteção ajustada para preservar", "Fundos readmitidos com proteção cedida",
     "Nenhum FII passou pelos filtros estritos", "Nenhum segmento foi aprovado",
     "Cada fundo fica com", "Teto por ativo de", "Tetos incompatíveis", "Teto de classe de",
