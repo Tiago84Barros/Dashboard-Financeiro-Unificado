@@ -165,6 +165,16 @@ do dono.
    - A declaração de IRPF usa a foto de dezembro do Open Finance. Ela não traz o
      custo: ele vem do último extrato antes dela, de qualquer mês, e só com a mesma
      quantidade.
+   - Ação, FII e ETF só entram zerados com prova: vendas na Pluggy
+     (`/investments/{id}/transactions`, tipo `SELL`) que cubram as cotas da última foto,
+     ou uma foto da B3 mais nova que não mostre mais o papel. A corretora já escondeu
+     papel que o dono não vendeu. Sem prova, as últimas cotas e o último valor vistos
+     se repetem na foto do dia (`source_id` terminado em `-mantida`, contagem
+     `posicoes_mantidas`) e o zero gravado antes sem prova é apagado. Foto da B3 mais
+     nova que ainda mostra o papel vale no lugar da linha mantida. Título, fundo e
+     direito de subscrição vencem ou caducam: neles, sumir continua sendo sair.
+     Limite: papel que troca de código some sem venda, e o código antigo fica junto do
+     novo até a próxima Posição da B3.
    - Papel vendido entra zerado toda noite. O zero para quando outra fonte mostra o
      papel mais de cinco dias depois da saída: são cotas de outra corretora. Antes
      disso a B3 ainda pode mostrar a venda sem liquidar.

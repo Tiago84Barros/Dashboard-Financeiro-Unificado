@@ -31,9 +31,15 @@ def _linha(id_, data, total, ticker="BBBB11", tipo="reit_income"):
 
 
 def _posicao(investimentos, **mais):
+    if "anteriores" in mais:
+        mais["anteriores"] = [{"quantidade": "10", "valor": "100", **a} for a in mais["anteriores"]]
     return _node("return m.planejarPosicao(e)", {
         "investimentos": investimentos, "ativos": {"AAAA3": "a1", "BBBB11": "b1", "TSELIC2031": "t1", "TIPCA2032": "t2"},
         "mapa": {}, "emOutraCorretora": [], **mais}, "custodia.mjs")
+
+
+# Vendas que cobrem qualquer foto destes testes.
+VENDIDOS = {i: [{"data": "2026-12-21", "quantidade": 999}] for i in ("a1", "b1")}
 
 
 def _papel(code, qtd, valor, subtype="STOCK", data="2026-12-21", **mais):
@@ -184,14 +190,14 @@ def test_fundo_casa_pelo_cnpj():
 
 def test_carga_antiga_nao_ressuscita_papel_que_saiu():
     antiga = [{"asset_id": i, "ticker": t, "tipo": "fii", "data": "2026-12-19"} for i, t in (("a1", "AAAA3"), ("b1", "BBBB11"))]
-    p = _posicao([_papel("AAAA3", 10, 100)], anteriores=antiga)
+    p = _posicao([_papel("AAAA3", 10, 100)], anteriores=antiga, vendas=VENDIDOS)
     assert [(x["assetId"], x["quantidade"], x["valor"]) for x in p["encerradas"]] == [("b1", 0, 0)]
 
 
 def test_venda_de_tudo_zera_a_foto():
     antes = [{"asset_id": "a1", "ticker": "AAAA3", "tipo": "stock", "data": "2026-12-19"}]
     vendido = _papel("AAAA3", 0, 0, data="2026-11-01", status="TOTAL_WITHDRAWAL")
-    p = _posicao([vendido], anteriores=antes, atualizado="2026-12-22T03:00:00.000Z")
+    p = _posicao([vendido], anteriores=antes, vendas=VENDIDOS, atualizado="2026-12-22T03:00:00.000Z")
     assert p["data"] == "2026-12-22" and [x["assetId"] for x in p["encerradas"]] == ["a1"]
     # Resposta sem papel nenhum não prova venda.
     p = _posicao([], anteriores=antes, atualizado="2026-12-22T03:00:00.000Z")
@@ -202,7 +208,7 @@ def test_zero_do_vendido_so_para_com_foto_mais_nova_de_outra_fonte():
     def zera(saida, outra):
         antes = [{"asset_id": "b1", "ticker": "BBBB11", "tipo": "fii", "data": "2026-11-01",
                   "saida": saida, "outra": outra}]
-        return bool(_posicao([_papel("AAAA3", 10, 100, data="2026-12-22")], anteriores=antes)["encerradas"])
+        return bool(_posicao([_papel("AAAA3", 10, 100, data="2026-12-22")], anteriores=antes, vendas=VENDIDOS)["encerradas"])
 
     # A primeira saída é sempre gravada, mesmo com a carga parada por semanas.
     assert zera(None, None) and zera(None, "2026-12-10")
@@ -233,8 +239,10 @@ def test_papel_sem_classificacao_ou_sem_codigo_nao_vira_venda():
     assert [(x["assetId"], x["tipo"]) for x in p["linhas"]] == [("t1", "tesouro")] and p["encerradas"] == []
     # Sem código: segura a foto só se um papel sumiu agora.
     lista = [_papel(None, 10, 100), _papel("BBBB11", 5, 50, "REAL_ESTATE_FUND")]
-    assert len(_posicao(lista, anteriores=[acao])["semValor"]) == 1
-    p = _posicao(lista, anteriores=[antes("a1", "AAAA3", "stock", "2026-12-20")])
+    assert len(_posicao(lista, anteriores=[acao], vendas=VENDIDOS)["semValor"]) == 1
+    p = _posicao(lista, anteriores=[acao])
+    assert p["semValor"] == [] and [x["codigo"] for x in p["mantidas"]] == ["AAAA3"]
+    p = _posicao(lista, anteriores=[antes("a1", "AAAA3", "stock", "2026-12-20")], vendas=VENDIDOS)
     assert p["semValor"] == [] and len(p["semAtivo"]) == 1 and len(p["encerradas"]) == 1
 
 
@@ -288,13 +296,13 @@ def test_vender_as_cotas_e_seguir_devendo_zera_as_cotas():
                 "data": "2026-12-20", "saida": saida, "outra": None}
 
     devendo = [_papel("AAAA3", -4, 40)]
-    p = _posicao(devendo, anteriores=[antes(False), antes(True)])
+    p = _posicao(devendo, anteriores=[antes(False), antes(True)], vendas=VENDIDOS)
     assert [(x["quantidade"], x["tomado"]) for x in p["encerradas"]] == [(0, False)]
     assert [x["quantidade"] for x in p["linhas"]] == [-4]
     # Quem só devia nunca teve cotas para zerar.
     assert _posicao(devendo, anteriores=[antes(True)])["encerradas"] == []
     # Saíram os dois: um zero só.
-    assert len(_posicao([_papel("BBBB11", 5, 50)], anteriores=[antes(False), antes(True)])["encerradas"]) == 1
+    assert len(_posicao([_papel("BBBB11", 5, 50)], anteriores=[antes(False), antes(True)], vendas=VENDIDOS)["encerradas"]) == 1
 
 
 def test_copias_do_mesmo_pagamento_casam_com_um_credito_so():
@@ -318,14 +326,14 @@ def test_saida_de_papel_com_foto_mais_nova_que_a_dos_que_ficaram():
     ficou = [_papel("BBBB11", 5, 50, data="2026-12-20")]
     vendido = {**_papel("AAAA3", 0, 0, data="2026-12-22"), "status": "TOTAL_WITHDRAWAL"}
     for lista in (ficou, [*ficou, vendido]):
-        p = _posicao(lista, anteriores=antes, atualizado="2026-12-22T12:00:00Z")
+        p = _posicao(lista, anteriores=antes, vendas=VENDIDOS, atualizado="2026-12-22T12:00:00Z")
         # O zero vai no dia em que a saída foi vista: em 21/12 as cotas existiam.
         assert p["data"] == "2026-12-22" and [x["assetId"] for x in p["encerradas"]] == ["a1"]
     # Mesmo dia dos que ficaram: também não apaga a última foto com cotas.
-    p = _posicao([_papel("BBBB11", 5, 50, data="2026-12-21")], anteriores=antes, atualizado="2026-12-22T12:00:00Z")
+    p = _posicao([_papel("BBBB11", 5, 50, data="2026-12-21")], anteriores=antes, vendas=VENDIDOS, atualizado="2026-12-22T12:00:00Z")
     assert p["data"] == "2026-12-22" and len(p["encerradas"]) == 1
     # Nas cargas seguintes o zero também não volta para o dia em que as cotas existiam.
-    p = _posicao([_papel("BBBB11", 5, 50, data="2026-12-21")], anteriores=[{**antes[0], "saida": "2026-12-22"}],
+    p = _posicao([_papel("BBBB11", 5, 50, data="2026-12-21")], anteriores=[{**antes[0], "saida": "2026-12-22"}], vendas=VENDIDOS,
                  atualizado="2026-12-22T20:00:00Z")
     assert p["data"] == "2026-12-22" and len(p["encerradas"]) == 1
     # O papel que volta passa por cima do último zero, e não fica atrás dele.
@@ -333,11 +341,70 @@ def test_saida_de_papel_com_foto_mais_nova_que_a_dos_que_ficaram():
     zerado = [{**antes[0], "saida": "2026-12-22", "zerado": "2026-12-23"}]
     p = _posicao(voltou, anteriores=zerado, atualizado="2026-12-23T12:00:00Z")
     assert p["data"] == "2026-12-23" and p["encerradas"] == [] and len(p["linhas"]) == 2
-    p = _posicao(voltou, anteriores=antes, atualizado="2026-12-23T12:00:00Z")
+    p = _posicao(voltou, anteriores=antes, vendas=VENDIDOS, atualizado="2026-12-23T12:00:00Z")
     assert p["data"] == "2026-12-21"
     # Dado da corretora mais velho que a última foto não prova venda.
-    p = _posicao(ficou, anteriores=antes, atualizado="2026-12-20T12:00:00Z")
+    p = _posicao(ficou, anteriores=antes, vendas=VENDIDOS, atualizado="2026-12-20T12:00:00Z")
     assert p["data"] == "2026-12-20" and p["encerradas"] == []
+
+
+def _sumiu(ticker="AAAA3", tipo="stock", **mais):
+    return {"asset_id": "a1", "ticker": ticker, "tipo": tipo, "tomado": False, "data": "2026-12-21",
+            "quantidade": "100", "maior": "100", "valor": "1500.00", "saida": None, "outra": None, **mais}
+
+
+def _sem_a1(vendas=None, **mais):
+    p = _posicao([_papel("BBBB11", 5, 50, data="2026-12-22")], vendas={"a1": vendas or []},
+                 anteriores=[mais.pop("antes", None) or _sumiu()], **mais)
+    return [x["codigo"] for x in p["encerradas"]], [(x["quantidade"], x["valor"], x["preco"]) for x in p["mantidas"]]
+
+
+def test_papel_que_some_sem_venda_e_mantido():
+    mantido = ([], [(100, 1500, 15)])
+    assert _sem_a1() == mantido
+    # O zero gravado antes não vira prova.
+    assert _sem_a1(antes=_sumiu(saida="2026-12-22", zerado="2026-12-22")) == mantido
+    # Venda antiga ou menor que as cotas não explica a saída.
+    assert _sem_a1([{"data": "2026-10-02", "quantidade": 500}]) == mantido
+    assert _sem_a1([{"data": "2026-12-22", "quantidade": 40}]) == mantido
+    # Vendeu 60 de 100, a foto já mostrou 40, e só então o resto sumiu.
+    assert _sem_a1([{"data": "2026-12-18", "quantidade": 60}],
+                   antes=_sumiu(quantidade="40", valor="600"))[0] == []
+    # Venda em partes, uma delas antes da última foto: a liquidação leva dias.
+    partes = [{"data": "2026-12-18", "quantidade": 60}, {"data": "2026-12-22", "quantidade": 40}]
+    assert _sem_a1(partes) == (["AAAA3"], [])
+    # Título e direito de subscrição somem sem venda.
+    assert _sem_a1(antes=_sumiu("CDB1", "fixed_income"))[0] == ["CDB1"]
+    assert _sem_a1(antes=_sumiu("AAAA12", "fii"))[0] == ["AAAA12"]
+    assert _sem_a1(antes=_sumiu("AAAA11", "etf"))[0] == []
+
+
+def test_foto_mais_nova_da_b3_decide_o_papel_sem_venda():
+    assert _sem_a1(b3={"data": "2026-12-22", "papeis": []}) == (["AAAA3"], [])
+    assert _sem_a1(b3={"data": "2026-12-22", "papeis": ["a1"]}) == ([], [])
+    assert _sem_a1(b3={"data": "2026-12-22", "papeis": ["a9"]}, iguais={"a9": ["a1", "a9"]}) == ([], [])
+    # Foto da B3 de antes não diz nada sobre a saída.
+    assert _sem_a1(b3={"data": "2026-12-19", "papeis": []}) == ([], [(100, 1500, 15)])
+
+
+def test_vendas_lidas_da_pluggy():
+    papeis = _node("return m.papeisAConferir(e)", {
+        "investimentos": [{**_papel("AAAA3", 0, 0), "id": "i1", "status": "TOTAL_WITHDRAWAL"},
+                          {**_papel("BBBB11", 0, 0), "id": "i2"}, {**_papel("BBBB11", 5, 50), "id": "i3"},
+                          {**_papel("CCCC3", 0, 0), "id": "i4"}],
+        "ativos": {"AAAA3": "a1", "BBBB11": "b1", "CCCC3": "c1"}, "comCotas": ["a1", "b1"]}, "custodia.mjs")
+    assert papeis == [{"id": "i1", "asset_id": "a1"}]
+    movimentos = [{"id": "1", "type": "BUY", "quantity": 9, "date": "2026-12-01T03:00:00Z"},
+                  {"id": "2", "type": "SELL", "quantity": 5, "date": "2026-12-23T03:00:00Z", "tradeDate": "2026-12-21T03:00:00Z"},
+                  {"id": "3", "type": "TRANSFER", "movementType": "DEBIT", "quantity": 5, "date": "2026-12-21T03:00:00Z"}]
+    assert _node("return m.vendasDe(e)", movimentos, "custodia.mjs") == [{"data": "2026-12-21", "quantidade": 5}]
+
+
+def test_linha_mantida_nao_conta_como_papel_visto():
+    """Se contasse, a venda que chega atrasada ficaria velha demais para fechar o papel."""
+    fonte = (PASTA / "index.ts").read_text(encoding="utf-8")
+    trecho = fonte[fonte.index("const anteriores = "):fonte.index("const posicao = planejarPosicao")]
+    assert trecho.count("not like '%-mantida'") == 2 and '"-mantida"' in fonte
 
 
 def test_provento_casa_pelo_ticker_base_do_app():

@@ -175,6 +175,32 @@ export function tickerDaPosicao(inv) {
   return prefixo && ano ? prefixo + ano : "";
 }
 
+// Só estes têm venda com nota. Título e fundo vencem ou são resgatados; direito
+// de subscrição (final 1, 2, 9, 10 e 12 a 15) caduca. Neles, sumir é sair.
+const PRECISA_DE_VENDA = new Set(["stock", "fii", "etf"]);
+const DIREITO = /^[A-Z]{4}(1|2|9|10|1[2-5])$/;
+const vivo = (i) => i.status !== "TOTAL_WITHDRAWAL" && numero(i.quantity) !== 0;
+
+/** Papéis que a corretora ainda lista sem cotas e que a carga já viu com cotas:
+ *  [{id, asset_id}]. Só deles é preciso ler os movimentos. */
+export function papeisAConferir({ investimentos, ativos, comCotas }) {
+  const vivos = new Set(investimentos.filter(vivo).map((i) => ativos[tickerDaPosicao(i)]));
+  return semRepetir(investimentos.filter((i) => !vivo(i)))
+    .map((i) => ({ id: i.id, asset_id: ativos[tickerDaPosicao(i)] }))
+    .filter((p) => p.id && comCotas.includes(p.asset_id) && !vivos.has(p.asset_id));
+}
+
+/** As vendas do papel. O resto (compra, imposto, transferência) não prova saída. */
+export const vendasDe = (movimentos) => semRepetir(movimentos).filter((m) => m.type === "SELL")
+  .map((m) => ({ data: dia(m.tradeDate ?? m.date), quantidade: Math.abs(numero(m.quantity)) }));
+
+// A foto pode mostrar as cotas até a venda liquidar, daí a folga. `maior` é a
+// maior quantidade vista nessa folga: sem ela, a venda parcial que a foto já
+// descontou provaria a saída do resto.
+const vendido = (a, vendas) => vendas
+  .filter((v) => v.data && (v.data > a.data || distancia(v.data, a.data) <= DIAS_DE_FOLGA))
+  .reduce((soma, v) => soma + (v.quantidade || 0), 0) + 1e-6 >= numero(a.maior ?? a.quantidade);
+
 /**
  * Foto única da corretora: tudo numa data só, a mais recente entre os papéis.
  * Posição zerada não entra. Papel sem cadastro no app é avisado, nunca criado.
@@ -195,13 +221,19 @@ export function tickerDaPosicao(inv) {
  * noite, porque só vale a última foto de cada fonte. Ele para quando `outra`, a
  * foto mais nova do papel em outra fonte, passa de cinco dias da saida: é cota de
  * outra corretora. Antes disso pode ser a B3 com a venda ainda sem liquidar.
+ * vendas: {asset_id: vendasDe(...)}. Ação, FII e ETF só são zerados com venda que
+ * cubra as cotas da última foto. A corretora também esconde papel que o dono não
+ * vendeu; sem a venda, ele vai em `mantidas`, com as últimas cotas e valor vistos.
+ * b3: {data, papeis}, a última foto da B3 e os asset_ids com cotas nela. Mais nova
+ * que a última vez que o papel foi visto, é ela que decide: se mostra o papel,
+ * nada é gravado aqui e vale a linha dela; se não mostra, ele saiu.
  * semValor: papel sem quantidade ou sem valor. Ausente não é zero; com um
  * deles a foto do dia não serve, e quem chama mantém a anterior. O papel vivo que
  * não dá para identificar também entra aqui quando outro sumiu na mesma noite:
  * podem ser o mesmo. Sem classificação, vale o tipo da última foto.
  */
-export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, atualizado = null, anteriores = [], fiis = [], iguais = {} }) {
-  const vivos = semRepetir(investimentos).filter((i) => i.status !== "TOTAL_WITHDRAWAL" && numero(i.quantity) !== 0);
+export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, atualizado = null, anteriores = [], fiis = [], iguais = {}, vendas = {}, b3 = null }) {
+  const vivos = semRepetir(investimentos).filter(vivo);
   // Lista vazia não prova venda: pode ser falha da corretora.
   let data = vivos.map((i) => dia(i.date)).filter(Boolean).sort().at(-1)
     ?? (investimentos.length && !vivos.length && atualizado ? dia(atualizado) : null);
@@ -239,7 +271,19 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   // O papel que voltou também: numa foto mais velha, o último zero continuaria valendo.
   const voltou = anteriores.some((a) => presentes.has(a.asset_id) && a.zerado > data && a.zerado <= visto);
   if (data && visto && (antesDoZero || voltou)) data = visto;
-  const sairam = sumiram.filter((a) => data && a.data <= data);
+  const naB3 = new Set((b3?.papeis ?? []).flatMap((id) => [id, ...(iguais[id] ?? [])]));
+  const destino = (a) => {
+    if (a.tomado || !PRECISA_DE_VENDA.has(a.tipo) || DIREITO.test(a.ticker) || vendido(a, vendas[a.asset_id] ?? [])) return "saiu";
+    if (b3?.data > a.data) return naB3.has(a.asset_id) ? "b3" : "saiu";
+    return "mantido";
+  };
+  const conferidos = sumiram.filter((a) => data && a.data <= data).map((a) => ({ ...a, destino: destino(a) }));
+  const mantidas = conferidos.filter((a) => a.destino === "mantido")
+    .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo, tomado: false, mantida: true,
+      vistoEm: a.data, quantidade: numero(a.quantidade), valor: numero(a.valor), preco: numero(a.valor) / numero(a.quantidade) }));
+  // Cotas que seguem valendo, aqui ou na B3, não convivem com um zero.
+  const seguem = new Set(conferidos.filter((a) => a.destino !== "saiu").map((a) => a.asset_id));
+  const sairam = conferidos.filter((a) => a.destino === "saiu" && !seguem.has(a.asset_id));
   // Um zero por papel, mesmo que as cotas e o aluguel tenham saído juntos.
   const encerradas = [...new Map(sairam.map((a) => [a.asset_id, a])).values()]
     .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo,
@@ -247,7 +291,7 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   const saiuHoje = sairam.some((a) => !a.saida);
   if (saiuHoje) semValor.push(...semCodigo);
   return {
-    data, semAtivo, repetidos, semValor, encerradas,
+    data, semAtivo, repetidos, semValor, encerradas, mantidas,
     linhas: [...linhas.values()].map((l) => ({
       ...l, valor: centavos(l.valor) / 100,
       // PU do Tesouro vem da curva oficial, não daqui.
