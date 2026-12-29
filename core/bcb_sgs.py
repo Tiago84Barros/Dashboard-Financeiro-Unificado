@@ -147,10 +147,15 @@ def _baixar_tr(inicio: date, fim: date, timeout: float) -> dict[date, Decimal]:
     serie: dict[date, Decimal] = {}
     while inicio <= fim:
         ate = min(fim, date(inicio.year + _ANOS_POR_PEDIDO, inicio.month, 1))
-        try:
-            parte = _tr_rest(inicio, ate, timeout)
-        except Exception as exc:  # noqa: BLE001 - a reserva tenta em seguida
-            logger.warning("[bcb_sgs] TR pela REST falhou (%s).", type(exc).__name__)
+        parte = None
+        # A primeira consulta às vezes estoura o tempo e a seguinte sai em menos de 1 s.
+        for _ in range(2):
+            try:
+                parte = _tr_rest(inicio, ate, timeout)
+                break
+            except Exception as exc:  # noqa: BLE001 - a reserva tenta em seguida
+                logger.warning("[bcb_sgs] TR pela REST falhou (%s).", type(exc).__name__)
+        if parte is None:
             soap, motivo = baixar_sgs_soap(SERIE_TR, inicio, ate, timeout=timeout * 2)
             if motivo:
                 return {}
