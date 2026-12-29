@@ -266,6 +266,37 @@ const APLICACAO = /\bCDB\b|\bRDB\b|\bLCI\b|\bLCA\b|APLICACAO|RESGATE/;
 const APORTE = "Aporte em Investimento", ENTRE_CONTAS = "Transferência entre Contas";
 const DIAS_ATE_CORRETORA = 5; // TED de sexta à noite só entra na segunda; feriado soma
 
+/** Dias entre a saída e a entrada na corretora; null quando uma não prova a outra. */
+function atraso(s, c) {
+  const d = c.data >= s.data && cent(c.valor) === -cent(s.valor) ? distDias(c.data, s.data) : Infinity;
+  return d <= DIAS_ATE_CORRETORA ? d : null;
+}
+
+/**
+ * Casa o maior número de saídas com créditos de mesmo valor. No empate, fica com
+ * as que citam a corretora e depois com o menor atraso. Escolher sempre o par mais
+ * próximo deixaria saída com prova de fora. Em ordem de data os pares nunca
+ * precisam se cruzar, então basta decidir, a cada passo, pular ou casar.
+ */
+function casarCreditos(saidas, creditos, cita) {
+  const porData = (a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.id < b.id ? -1 : 1);
+  const ss = [...saidas].sort(porData), cs = [...creditos].sort(porData);
+  const nada = { n: 0, citadas: 0, dias: 0, feitas: [] };
+  const melhor = (a, b) => (b.n - a.n || b.citadas - a.citadas || a.dias - b.dias) > 0 ? b : a;
+  let anterior = cs.map(() => nada).concat(nada);
+  for (const s of ss) {
+    const atual = [nada];
+    cs.forEach((c, j) => {
+      let r = melhor(anterior[j + 1], atual[j]);
+      const d = atraso(s, c), base = anterior[j];
+      if (d !== null) r = melhor(r, { n: base.n + 1, citadas: base.citadas + (cita(s) ? 1 : 0), dias: base.dias + d, feitas: [...base.feitas, s] });
+      atual.push(r);
+    });
+    anterior = atual;
+  }
+  return anterior[cs.length];
+}
+
 /**
  * Saídas da conta que entraram numa corretora: Map(id da saída -> nome dela).
  *
@@ -274,29 +305,50 @@ const DIAS_ATE_CORRETORA = 5; // TED de sexta à noite só entra na segunda; fer
  * mesma entrada aparece em mais de uma conta (a digital e o extrato de
  * investimentos), então cada valor usa só a conta que explica mais saídas:
  * somar as contas daria à corretora uma saída que foi para outro lugar.
+ *
+ * Saída que cita uma corretora ligada só pode ser dela. As outras vão para a de
+ * crédito mais próximo; empate entre corretoras fica sem destino, nunca com a
+ * primeira da lista.
  */
 export function paraCorretoras(saidas, corretoras) {
   const destino = new Map();
-  const atraso = (s, c) => {
-    const d = c.data >= s.data ? distDias(c.data, s.data) : Infinity;
-    return d <= DIAS_ATE_CORRETORA ? d : null;
-  };
-  for (const { nome, contas } of corretoras) {
-    const marca = normUp(nome).split(" ")[0];
-    if (!marca) continue;
-    const candidatas = saidas.filter((s) => !destino.has(s.id)
-      && (s.categoriaPluggy === "Same person transfer" || s.chave.split(/[^A-Z0-9]+/).includes(marca)));
-    const creditos = contas.map((lista) => lista.map((tx) => normalizar(tx, "corrente", {}))
-      .filter((c) => c && !c.saida && !c.pendente && /transfer/i.test(c.categoriaPluggy)));
-    for (const valor of new Set(candidatas.map((s) => cent(s.valor)))) {
-      const doValor = candidatas.filter((s) => cent(s.valor) === valor);
-      let melhor = new Map(), menor = Infinity;
-      for (const lista of creditos) {
-        const feitos = casar(doValor, lista.filter((c) => cent(c.valor) === -valor), atraso);
-        const soma = [...feitos].reduce((n, [s, c]) => n + atraso(s, c), 0);
-        if (feitos.size > melhor.size || (feitos.size === melhor.size && soma < menor)) [melhor, menor] = [feitos, soma];
+  const lista = corretoras.map(({ nome, contas }) => ({
+    nome: String(nome).trim(), marca: normUp(nome).split(" ")[0],
+    contas: contas.map((txs) => txs.map((tx) => normalizar(tx, "corrente", {}))
+      .filter((c) => c && !c.saida && !c.pendente && /transfer/i.test(c.categoriaPluggy))),
+  })).filter((c) => c.marca);
+  const citadas = new Map(saidas.map((s) => {
+    const palavras = s.chave.split(/[^A-Z0-9]+/);
+    return [s, lista.filter((c) => palavras.includes(c.marca))];
+  }));
+  const possiveis = saidas.filter((s) => citadas.get(s).length || s.categoriaPluggy === "Same person transfer");
+  for (const valor of new Set(possiveis.map((s) => cent(s.valor)))) {
+    // Para cada saída, o atraso em cada corretora que ainda pode ser o destino.
+    const opcoes = new Map(possiveis.filter((s) => cent(s.valor) === valor).map((s) => {
+      const donas = citadas.get(s).length ? citadas.get(s) : lista;
+      const atrasos = donas.map((c) => [c, Math.min(...c.contas.flat().map((e) => atraso(s, e) ?? Infinity))]);
+      return [s, new Map(atrasos.filter(([, d]) => d < Infinity))];
+    }));
+    // Quem perde o crédito numa corretora tenta a próxima, até ninguém mais perder.
+    for (let mudou = true, feitas; mudou;) {
+      mudou = false;
+      feitas = [];
+      const pedidos = new Map(lista.map((c) => [c, []]));
+      for (const [s, atrasos] of opcoes) {
+        const menor = Math.min(...atrasos.values());
+        const perto = [...atrasos.keys()].filter((c) => atrasos.get(c) === menor);
+        if (perto.length === 1) pedidos.get(perto[0]).push(s);
       }
-      for (const s of melhor.keys()) destino.set(s.id, String(nome).trim());
+      for (const [c, ss] of pedidos) {
+        if (!ss.length) continue;
+        const [r] = c.contas.map((creditos) => casarCreditos(ss, creditos, (s) => citadas.get(s).length > 0))
+          .sort((a, b) => b.n - a.n || b.citadas - a.citadas || a.dias - b.dias);
+        for (const s of ss) {
+          if (r.feitas.includes(s)) feitas.push([s, c]);
+          else { opcoes.get(s).delete(c); mudou = true; }
+        }
+      }
+      if (!mudou) for (const [s, c] of feitas) destino.set(s.id, c.nome);
     }
   }
   return destino;
@@ -397,7 +449,8 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   const reclassificar = (t, v) => {
     const l = porId.get(v.transaction_id);
     if (!destino.has(t.id) || l?.source !== "open_banking" || l.tipo !== "transfer"
-      || l.categoria !== ENTRE_CONTAS || normUp(l.descricao) !== normUp(t.texto.slice(0, MAX_DESCRICAO))) return;
+      || l.categoria !== ENTRE_CONTAS || normUp(l.descricao) !== normUp(t.texto.slice(0, MAX_DESCRICAO))
+      || cent(l.valor) !== cent(v.valor) || l.due_date !== v.data || (l.payment_date && l.payment_date !== v.data)) return;
     plano.reclassificar.push({ transactionId: l.id, tipo: "investment", categoria: APORTE,
       descricao: descricaoCorretora(destino.get(t.id)), antes: { categoria: l.categoria, descricao: l.descricao } });
   };

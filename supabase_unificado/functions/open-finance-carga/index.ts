@@ -66,16 +66,18 @@ async function ler(cfg: any, inicio: string) {
 // responde não segura a carga do banco; a transferência é corrigida na próxima.
 async function lerCorretoras(custodias: any[], inicio: string) {
   const api = pluggy();
-  const lidas = await Promise.all(custodias.map(async (c: any) => {
+  let semLeitura = 0;
+  const corretoras = await Promise.all(custodias.map(async (c: any) => {
     try {
       const contas = (await api.contas(c.item_id)).filter((x: any) => x.type === "BANK");
       return { nome: c.instituicao, contas: await Promise.all(contas.map((x: any) => api.transacoes(x.id, inicio, menosDias(0)))) };
     } catch {
-      return null;
+      // Fica na lista, sem contas: a saída que cita esta não pode ir para outra.
+      semLeitura++;
+      return { nome: c.instituicao, contas: [] };
     }
   }));
-  const corretoras = lidas.filter((x: any) => x);
-  return { corretoras, semLeitura: lidas.length - corretoras.length };
+  return { corretoras, semLeitura };
 }
 
 async function gravar(tx: any, cfg: any, plano: any) {

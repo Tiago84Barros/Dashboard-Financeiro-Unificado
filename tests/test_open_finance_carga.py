@@ -278,6 +278,34 @@ def test_duas_corretoras_e_pagamento_a_terceiro():
         "a": "Transferência para Alfa Investimentos", "b": "Transferência para BETA CCTVM", "d": "Transferência para BETA CCTVM"}
 
 
+def test_mesmo_valor_repetido_casa_o_maior_numero_de_saidas():
+    saidas = [_saida("a", "2026-12-01", 300), _saida("b", "2026-12-05", 300)]
+    alfa = _corretora("Alfa", [_entrada("2026-12-05", 300), _entrada("2026-12-07", 300)])
+    assert sorted(_destinos(saidas, alfa)) == ["a", "b"]
+
+
+def test_destino_citado_vale_e_empate_entre_corretoras_fica_sem_destino():
+    alfa, beta = (_corretora(n, [_entrada("2026-12-07", 300)]) for n in ("Alfa", "Beta"))
+    citada = _saida("a", "2026-12-07", 300, "TED para BETA CORRETORA")
+    generica = _saida("b", "2026-12-07", 300)
+    for ordem in ((alfa, beta), (beta, alfa)):
+        assert _destinos([citada], *ordem) == {"a": "Transferência para Beta"}
+        assert _destinos([generica], *ordem) == {}
+    # Um crédito só na Beta: fica com a saída que cita a Beta.
+    assert list(_destinos([generica, citada], beta)) == ["a"]
+    # Citou a Beta, que não respondeu nesta carga: não vai para a Alfa.
+    assert _destinos([citada], alfa, _corretora("Beta")) == {}
+
+
+def test_corretora_de_credito_mais_proximo_e_a_seguinte_para_quem_sobra():
+    alfa = _corretora("Alfa", [_entrada("2026-12-05", 300)])
+    beta = _corretora("Beta", [_entrada("2026-12-07", 300)])
+    saidas = [_saida("a", "2026-12-04", 300), _saida("b", "2026-12-05", 300)]
+    for ordem in ((alfa, beta), (beta, alfa)):
+        assert _destinos(saidas[1:], *ordem) == {"b": "Transferência para Alfa"}
+        assert _destinos(saidas, *ordem) == {"a": "Transferência para Beta", "b": "Transferência para Alfa"}
+
+
 def test_saida_ja_gravada_e_corrigida_quando_a_corretora_mostra_a_entrada():
     texto = "Pix enviado para FULANO DE TAL"
     def rodar(**mais):
@@ -293,7 +321,8 @@ def test_saida_ja_gravada_e_corrigida_quando_a_corretora_mostra_a_entrada():
     # O banco passou a escrever em minúsculas o que a carga gravou em maiúsculas.
     assert len(rodar(descricao=texto.upper())["reclassificar"]) == 1
     # O que o usuário lançou ou editou fica como está.
-    for mais in ({"source": "manual"}, {"descricao": "Empréstimo"}, {"categoria": "Outros"}, {"tipo": "expense"}):
+    for mais in ({"source": "manual"}, {"descricao": "Empréstimo"}, {"categoria": "Outros"}, {"tipo": "expense"},
+                 {"valor": -999}, {"due_date": "2026-12-08"}, {"payment_date": "2026-12-09"}):
         assert rodar(**mais)["reclassificar"] == [], mais
 
 
