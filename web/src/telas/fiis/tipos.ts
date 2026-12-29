@@ -182,7 +182,7 @@ export interface GravacaoFii {
   execucao: string
   motivos: string[]
   textos: {
-    titulo: string; texto: string; titulo_motivos: string; rodape_motivos: string
+    titulo: string; texto: string;
     ciente: string; botao: string; ajuda_ciente: string
   }
 }

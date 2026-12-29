@@ -320,7 +320,7 @@ function Resultado({ m }: { m: MontagemIntegrada }) {
       {m.revisao && <Revisao r={m.revisao} />}
       {m.concentracao && <Caixa titulo={m.concentracao.titulo} texto={m.concentracao.texto} cor="#F6C90E" />}
       {m.alocacao && <Cards id="alocacao" cards={m.alocacao} />}
-      {m.gate && <Cards id="gate" cards={m.gate} />}
+      {m.gate && <Cards id="gate" cards={m.gate} colunas="sm:grid-cols-2" />}
       {m.publicavel && (
         <p className="text-sm font-semibold"
            style={{ color: m.publicavel.ok ? "var(--cor-positivo)" : "var(--cor-alerta)" }}>

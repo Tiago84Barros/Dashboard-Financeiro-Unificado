@@ -1294,8 +1294,8 @@ FLOW_SELECAO_FIIS = FlowSpec(
             "O app só chama o resultado de Carteira-Modelo se passar no portão: cobertura "
             "mínima, confiança mediana e validação PIT aprovada para a versão corrente "
             "-- e a validação só aprova a regra que ganhou do IFIX na média. Senão, sai "
-            "como Lista de Diligência, com os motivos listados na tela. Salvar continua possível: "
-            "você marca que entendeu os motivos e a carteira fica gravada como salva "
+            "como Lista de Diligência; a tela legada lista os motivos, a web não. Salvar continua possível: "
+            "você marca que sabe que a metodologia não aprovou, e a carteira fica gravada como salva "
             "sem aprovação da metodologia.",
             (
                 "Cobertura mínima do universo",
@@ -1418,7 +1418,8 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
-        "Na web, a Carteira-modelo não mostra a frase da carteira que está no banco, e a lista de motivos de "
+        "Na web, a Carteira-modelo não mostra o card Protocolo PIT, os motivos de a carteira não passar no "
+        "portão nem a frase da carteira que está no banco, e a lista de motivos de "
         "exclusão só aparece quando nenhum fundo passa nos filtros.",
         "Na web, a tela de criação da carteira mostra um globo com o estado com mais imóveis de cada fundo (menos da metade dos fundos tem esse dado). "
         "Os lugares vêm de data/public/globo_empresas.json.gz, gerado do armazém local por "
