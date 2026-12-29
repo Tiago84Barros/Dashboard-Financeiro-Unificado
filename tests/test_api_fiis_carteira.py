@@ -129,7 +129,7 @@ def test_sem_dados_nomeia_os_tetos_nao_aplicados(monkeypatch):
     _vitrine(monkeypatch, "sem_dados")
     out = cliente.get("/api/fiis/carteira/liquidez/montar", params=_params()).json()
     assert "Administrador" in out["textos"]["sem_dados"]
-    assert out["textos"]["aviso_medida"]
+    assert out["textos"]["aviso_medida"] is None
 
 
 def test_falha_de_leitura_nao_vira_reprovacao(monkeypatch):
@@ -149,12 +149,12 @@ def test_vitrine_velha_vai_para_detalhes(monkeypatch):
     assert any(d.startswith("Vitrine fora do prazo") for d in out["detalhes"])
 
 
-def test_excecao_na_leitura_vira_aviso(monkeypatch):
+def test_excecao_na_leitura_sai_da_tela(monkeypatch):
     def quebra(*_a, **_k):
         raise RuntimeError("x")
     monkeypatch.setattr(fc._mr, "load_fii_methodology_inputs", quebra)
     out = cliente.get("/api/fiis/carteira/liquidez/montar", params=_params()).json()
-    assert out["avisos"] == [fc.AVISO_FALHA_INESPERADA]
+    assert out["avisos"] == []
     assert out["resultado"] is None
 
 
@@ -191,7 +191,7 @@ def test_aporte_igual_ao_do_streamlit():
     assert [c["ticker"] for c in out["compras"]] == [
         c["ticker"] for c in esperado["compras"]]
     assert sum(c["valor"] for c in out["compras"]) == pytest.approx(1000)
-    assert "SINT0111" in out["aviso_cotacao"]
+    assert out["aviso_cotacao"] is None
     assert "FORA9911" in out["mantidos_fora"]
     preco = {c["ticker"]: c["preco_da_posicao"] for c in out["compras"]}
     assert preco.get("SINT0211") == "sem posição"

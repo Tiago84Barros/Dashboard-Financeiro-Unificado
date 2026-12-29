@@ -126,7 +126,7 @@ function Lista({ d: inicial, filtros, aoResponder }: {
         <>
           {d.contagem && (
             <p className="text-xs" role={d.grupos.length ? undefined : "status"}
-               style={d.grupos.length ? suave : { color: "var(--cor-alerta)" }}>
+               style={suave}>
               {d.contagem}
             </p>
           )}

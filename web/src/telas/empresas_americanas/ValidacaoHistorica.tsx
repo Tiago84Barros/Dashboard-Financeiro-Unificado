@@ -50,7 +50,7 @@ const Legenda = ({ texto }: { texto: string | null }) =>
   texto ? <div className="mt-1 text-xs" style={suave}><TextoSimples texto={texto} /></div> : null
 
 const Alerta = ({ texto }: { texto: string }) =>
-  <p role="alert" className="mt-2 text-sm" style={{ color: "var(--cor-alerta)" }}>⚠️ {texto}</p>
+  <p role="note" className="mt-2 text-sm" style={suave}>{texto}</p>
 
 function Resultado({ v }: { v: ValidacaoHistorica }) {
   if (v.vazio) return <p className="mt-4 text-sm" style={suave}>🧪 {v.vazio}</p>

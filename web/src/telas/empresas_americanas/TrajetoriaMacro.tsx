@@ -79,7 +79,7 @@ export function TrajetoriaMacro({ textos, valores, buscar }: {
       )}
       {t && (
         <div className="mt-3">
-          {t.erro && <p role="alert" className="text-sm" style={{ color: "var(--cor-alerta)" }}>⚠️ {t.erro}</p>}
+          {t.erro && <p role="status" className="text-sm" style={suave}>{t.erro}</p>}
           <Avisos avisos={t.avisos} />
           {t.anos.length > 0 && ano !== null && (
             <>

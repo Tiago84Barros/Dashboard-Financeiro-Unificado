@@ -682,7 +682,7 @@ def leitura_fit(leitura: pf.Leitura,
             "listas": [{"titulo": t, "tom": tl,
                         "itens": list(leitura.listas.get(c, ()))}
                        for c, t, tl in LISTAS_FIT_IA],
-            "lacunas": list(leitura.listas.get("data_gaps", ())),
+            "lacunas_dados": list(leitura.listas.get("data_gaps", ())),
             "vazio": pf.NAO_DISPONIVEL}
     out["validacao"] = {
         "titulo": "Validação da resposta",

@@ -204,7 +204,7 @@ export function Confronto({ c }: { c: ConfrontoIA }) {
             {(c.avisos ?? []).length > 0 && (
               <ul className="space-y-1">
                 {(c.avisos ?? []).map((a, i) => (
-                  <li key={i} role="note" className="text-sm" style={{ color: "var(--cor-alerta)" }}>⚠️ {a}</li>
+                  <li key={i} role="note" className="text-sm">{a}</li>
                 ))}
               </ul>
             )}

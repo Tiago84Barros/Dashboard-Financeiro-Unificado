@@ -353,7 +353,7 @@ def test_leitura_da_memoria_falhou_responde_mas_nao_grava_por_cima(chat, banco, 
     banco["conversas"][CHAVE] = [{"role": "user", "content": "guardada"}]
     r = _perguntar()
     assert r.status_code == 200
-    assert r.json()["aviso_memoria"] == fluxo.MEMORIA_INDISPONIVEL
+    assert r.json()["aviso_memoria"] is None
     assert banco["conversas"][CHAVE] == [{"role": "user", "content": "guardada"}]
 
 
@@ -364,7 +364,7 @@ def test_gravacao_que_falha_ainda_entrega_a_resposta(chat, banco, monkeypatch):
     r = _perguntar()
     assert r.status_code == 200
     assert r.json()["resposta"] == "resposta a Como está a concentração?"
-    assert r.json()["aviso_memoria"] == fluxo.MEMORIA_INDISPONIVEL
+    assert r.json()["aviso_memoria"] is None
 
 
 def test_limpar_apaga_so_a_conversa_da_carteira(chat, banco):

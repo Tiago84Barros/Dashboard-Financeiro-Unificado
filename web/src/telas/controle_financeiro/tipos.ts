@@ -375,7 +375,7 @@ export interface IpcaPessoalV2 {
   meta: Cartao["meta"]
   estado: EstadoIpcaV2
   mensagem: { texto: string; tom: Tom } | null
-  aviso_beta: string
+  aviso_beta: string | null
   explicacao: string
   preregistro: Record<string, unknown>
   ultimo_ibge: string

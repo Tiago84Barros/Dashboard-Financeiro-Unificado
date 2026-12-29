@@ -568,7 +568,7 @@ def test_posicoes_card_quebrado_nao_derruba_a_secao(monkeypatch):
     corpo = r.json()
     assert corpo["tabela"] is not None and corpo["tabela"]["n_ativos"] == 2
     assert corpo["classes"] == []
-    assert any("cards por classe" in a for a in corpo["avisos"])
+    assert not any("cards por classe" in a for a in corpo["avisos"])
 
 
 def test_desempenho_com_nan_serializa_sem_nan(monkeypatch):

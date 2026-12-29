@@ -54,7 +54,7 @@ function CategoriasAno({ cat }: { cat: Dados["categorias_ano"] }) {
     return (
       <p style={mudo}>
         {cat.indisponivel
-          ? `Não foi possível confirmar as despesas de ${cat.ano}: a fonte está indisponível (veja os avisos).`
+          ? `Sem dados de despesas de ${cat.ano} para mostrar agora.`
           : `Sem despesas registradas em ${cat.ano}.`}
       </p>
     )
@@ -104,7 +104,7 @@ function CartaoMensal({ cartao }: { cartao: Dados["cartao"] }) {
     return (
       <p style={mudo}>
         {cartao.indisponivel
-          ? `Não foi possível confirmar os lançamentos de cartão de ${cartao.ano}: a fonte está indisponível (veja os avisos).`
+          ? `Sem dados de cartão de ${cartao.ano} para mostrar agora.`
           : `Sem lançamentos de 'Pagamento de Cartão' para ${cartao.ano}.`}
       </p>
     )
@@ -167,7 +167,7 @@ function Serie12({ serie, rotulo, nomeSerie, cor, tabela, coluna, dado }: PropsS
     return (
       <p style={mudo}>
         {serie.indisponivel
-          ? `Não foi possível confirmar as ${dado} dos últimos 12 meses: a fonte está indisponível (veja os avisos).`
+          ? `Sem dados de ${dado} dos últimos 12 meses para mostrar agora.`
           : `Sem ${dado} registradas nos últimos 12 meses.`}
       </p>
     )

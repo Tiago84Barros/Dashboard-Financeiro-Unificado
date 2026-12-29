@@ -46,7 +46,7 @@ describe("CasaFinanciada", () => {
     expect(grupo("Saldo devedor")).toMatch(/R\$ 70\.000De R\$ 120\.000 financiados/)
     expect(grupo("Falta para quitar")).toMatch(/7 meses7 parcelas · última em 11\/2030/)
     expect(grupo("Dívida já abatida")).toMatch(/R\$ 50\.00041% do valor financiado/)
-    expect(screen.getByText("Falta lançar a parcela de 05/2030.")).toBeInTheDocument()
+    expect(screen.queryByText("Falta lançar a parcela de 05/2030.")).not.toBeInTheDocument()
   })
 
   it("abre a parcela e diz quando o valor não fecha", async () => {

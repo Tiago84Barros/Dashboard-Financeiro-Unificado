@@ -1,6 +1,6 @@
 import { Cartao } from "@/kit/Cartao"
 import { mesAno, moedaInteira } from "@/lib/format"
-import { Anel, CustoDoMes, PagoPorMes, plural, Secao } from "@/telas/investimentos/imoveis/Graficos"
+import { Anel, CustoDoMes, PagoPorMes, plural } from "@/telas/investimentos/imoveis/Graficos"
 import { BlocoNumero } from "@/telas/investimentos/imoveis/Numeros"
 import { tempo } from "@/telas/investimentos/imoveis/PainelDoImovel"
 import { DestinoDasParcelas, JurosPorAno, OQueJaFoiFeito, QuantoJaESeu, SaldoAteOFim } from "./GraficosDaCasa"
@@ -48,11 +48,6 @@ export function PainelDaCasa({ casa }: { casa: Casa }) {
         <PagoPorMes pagos={casa.pagos} />
         <QuantoJaESeu valor={casa.valor} partes={casa.partes} />
       </div>
-      {casa.lembretes.length > 0 && (
-        <Secao titulo="Para conferir">
-          <Cartao><ul className="list-disc pl-5 text-sm">{casa.lembretes.map((l) => <li key={l}>{l}</li>)}</ul></Cartao>
-        </Secao>
-      )}
     </div>
   )
 }

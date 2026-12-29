@@ -103,7 +103,7 @@ export interface HistoricoInvest {
 export interface FiltrosProventosAtivo { situacao: string; periodo: string; agrup: string; ativos: string[] | null }
 export interface ProventosAtivo {
   situacao: string; periodo: string; agrup: string; ativos: string[]
-  aviso: AvisoHist | null; vazio: string | null
+  aviso: { codigo: string; texto: string | null; legenda: string | null } | null; vazio: string | null
   periodos: string[]
   series: { ticker: string; cor: string; valores: number[] }[]
   ranking: { ativo: string; total: number; pct: number; media: number; rentabilidade: number | null; pagos: string }[]
@@ -539,7 +539,7 @@ export interface LeituraFitIA {
     titulo: string; tese: string; acao: string; papeis: string[]
     textos: { titulo: string; texto: string; mudo: boolean }[]
     listas: { titulo: string; tom: TomConfrontoIA; itens: string[] }[]
-    lacunas: string[]; vazio: string
+    vazio: string
   } | null
   validacao: {
     titulo: string; rotulo: string; tom: TomConfrontoIA; destaque: boolean

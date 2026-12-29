@@ -50,7 +50,7 @@ export function TelaEmpresasB3() {
           ))}
         </div>}
       </header>
-      <Avisos avisos={(d?.avisos ?? []).filter(aviso => !aviso.startsWith("Fundamentos com trimestre defasado:"))} />
+      <Avisos avisos={d?.avisos ?? []} />
       <Abas rotulo={TITULO} abas={[
         { id: "setores", rotulo: "🏢 Empresas por Setor", conteudo: setores },
         { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: <AbaEmpresaB3 /> },
