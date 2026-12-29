@@ -194,6 +194,21 @@ def test_fatias_da_pizza_junta_as_menores_sem_perder_peso():
     assert len(tela.fatias_da_pizza(linhas[:7])) == 7
 
 
+def test_classe_sem_carteira_vira_fatia_e_nao_infla_as_outras():
+    r = tela.montar_leitura({**_snaps(), "us": {}}, _ALVOS)
+    for d in r["divisao"]:
+        assert d["fatias"][-1] == {"nome": tela.FATIA_SEM_POSICAO, "valor": 25.0,
+                                   "cor": "var(--cor-neutro)"}
+        assert abs(sum(f["valor"] for f in d["fatias"]) - 100) < 0.1
+    paises = {f["nome"]: f["valor"] for f in r["divisao"][2]["fatias"]}
+    assert paises["BR"] == r["composicao"]["paises"][0]["peso"] == 75.0
+
+
+def test_carteira_completa_nao_tem_fatia_sem_posicao():
+    r = tela.montar_leitura(_snaps(), _ALVOS)
+    assert all(f["nome"] != tela.FATIA_SEM_POSICAO for d in r["divisao"] for f in d["fatias"])
+
+
 def test_carregar_snapshots_chama_cada_classe():
     vistos = []
 

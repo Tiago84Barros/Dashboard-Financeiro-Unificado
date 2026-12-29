@@ -393,22 +393,33 @@ def _linhas_tabela(tabela: pd.DataFrame) -> list[dict]:
     ]
 
 
-def fatias_da_pizza(linhas: list[dict]) -> list[dict]:
+FATIA_SEM_POSICAO = "Sem posições"
+_COR_SEM_POSICAO = "var(--cor-neutro)"
+
+
+def fatias_da_pizza(linhas: list[dict], faltante: float = 0.0) -> list[dict]:
     """As linhas de uma dimensão como fatias: as maiores e o resto somado.
 
     Pizza com muitas fatias não se lê. Acima de ``MAX_FATIAS`` as menores viram
     uma só, com nome que diz quantas são; a tabela da Composição traz todas.
+
+    ``faltante`` é o peso, em %, da parte da alocação sem posição capturada. Ela
+    vira fatia própria: a pizza divide pela soma do que recebe e, sem ela, as
+    classes que têm dado apareceriam maiores do que são.
     """
     ordenadas = sorted(
         ({"nome": linha["rotulo"] or "—", "valor": linha["peso"]} for linha in linhas
          if (linha["peso"] or 0) > 0),
         key=lambda f: (-f["valor"], f["nome"]))
-    if len(ordenadas) <= MAX_FATIAS:
-        return ordenadas
-    resto = ordenadas[MAX_FATIAS - 1:]
-    return [*ordenadas[:MAX_FATIAS - 1],
-            {"nome": f"Demais ({len(resto)})",
-             "valor": round(sum(f["valor"] for f in resto), 2)}]
+    if len(ordenadas) > MAX_FATIAS:
+        resto = ordenadas[MAX_FATIAS - 1:]
+        ordenadas = [*ordenadas[:MAX_FATIAS - 1],
+                     {"nome": f"Demais ({len(resto)})",
+                      "valor": round(sum(f["valor"] for f in resto), 2)}]
+    if round(faltante, 2) > 0:
+        ordenadas.append({"nome": FATIA_SEM_POSICAO, "valor": round(faltante, 2),
+                          "cor": _COR_SEM_POSICAO})
+    return ordenadas
 
 
 def _cobertura(rotulo: str, metrica, avisos: list[str], detalhes: list[str]) -> None:
@@ -511,6 +522,9 @@ def montar_leitura(snapshots: dict, alvos: dict, *,
 
     setores = _linhas_tabela(tabela_por_setor(df))
     paises = _linhas_tabela(tabela_por_pais(df))
+    # Os alvos somam 1 (``save_allocation_targets`` normaliza); o que falta nas
+    # posições é classe alocada sem carteira capturada.
+    faltante = (1.0 - float(df["weight_global"].sum())) * 100
     return {
         "info": None,
         "avisos": avisos,
@@ -527,9 +541,9 @@ def montar_leitura(snapshots: dict, alvos: dict, *,
         },
         # Os títulos casam com os cartões "efetivos" por id: classes, setores, paises.
         "divisao": [
-            {"id": "classes", "titulo": "Por classe", "fatias": fatias_da_pizza(pesos_classe)},
-            {"id": "setores", "titulo": "Por setor", "fatias": fatias_da_pizza(setores)},
-            {"id": "paises", "titulo": "Por país", "fatias": fatias_da_pizza(paises)},
+            {"id": "classes", "titulo": "Por classe", "fatias": fatias_da_pizza(pesos_classe, faltante)},
+            {"id": "setores", "titulo": "Por setor", "fatias": fatias_da_pizza(setores, faltante)},
+            {"id": "paises", "titulo": "Por país", "fatias": fatias_da_pizza(paises, faltante)},
         ],
     }
 

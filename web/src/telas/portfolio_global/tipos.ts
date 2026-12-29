@@ -14,7 +14,7 @@ export interface ClassePg { id: string; titulo: string; ativos: AtivoPg[] }
 export interface LinhaDimensao { rotulo: string | null; peso: number | null; n_ativos: number }
 
 /** Uma pizza da visão geral; `id` casa com o cartão "efetivo" da mesma dimensão. Pesos em %. */
-export interface DivisaoPg { id: string; titulo: string; fatias: { nome: string; valor: number }[] }
+export interface DivisaoPg { id: string; titulo: string; fatias: { nome: string; valor: number; cor?: string }[] }
 
 export interface LeituraPg {
   concentracao: CartaoPg[]

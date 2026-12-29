@@ -22,7 +22,7 @@
     {
       "nome": "Como o patrimônio está dividido",
       "resumo": "Três pizzas: por classe, por setor e por país",
-      "explicacao": "Só na versão web, na aba Visão geral. Uma pizza para cada divisão, com o peso de cada fatia. Quando há muitos setores ou países, os menores ficam somados na fatia Demais; a lista completa está em Composição. Embaixo de cada pizza vem o número efetivo daquela divisão: quantos itens de mesmo peso dariam a mesma diversificação.",
+      "explicacao": "Só na versão web, na aba Visão geral. Uma pizza para cada divisão, com o peso de cada fatia. Quando há muitos setores ou países, os menores ficam somados na fatia Demais; a lista completa está em Composição. Se uma classe tem alvo mas ainda não tem carteira salva, a parte dela aparece em cinza, como Sem posições. Embaixo de cada pizza vem o número efetivo daquela divisão: quantos itens de mesmo peso dariam a mesma diversificação.",
       "so_admin": false,
       "fonte": "web: web/src/telas/portfolio_global/Tela.tsx -> core/portfolio_global_tela.py (fatias_da_pizza)"
     },
