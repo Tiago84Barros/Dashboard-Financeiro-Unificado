@@ -290,6 +290,8 @@ def test_saida_ja_gravada_e_corrigida_quando_a_corretora_mostra_a_entrada():
     (r,) = p["reclassificar"]
     assert (r["transactionId"], r["tipo"], r["categoria"], r["descricao"]) == (
         "1", "investment", "Aporte em Investimento", "Transferência para Alfa")
+    # O banco passou a escrever em minúsculas o que a carga gravou em maiúsculas.
+    assert len(rodar(descricao=texto.upper())["reclassificar"]) == 1
     # O que o usuário lançou ou editou fica como está.
     for mais in ({"source": "manual"}, {"descricao": "Empréstimo"}, {"categoria": "Outros"}, {"tipo": "expense"}):
         assert rodar(**mais)["reclassificar"] == [], mais

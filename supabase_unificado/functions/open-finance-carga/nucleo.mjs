@@ -393,10 +393,11 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   const destino = paraCorretoras(todas.filter((t) => t.conta === "corrente" && t.saida && !t.pendente), corretoras);
   // A corretora pode mostrar a entrada só depois da carga que gravou a saída.
   // Muda só a linha que segue como a carga a gravou; a que o usuário editou, não.
+  // O banco troca maiúscula e minúscula depois: isso não é edição.
   const reclassificar = (t, v) => {
     const l = porId.get(v.transaction_id);
     if (!destino.has(t.id) || l?.source !== "open_banking" || l.tipo !== "transfer"
-      || l.categoria !== ENTRE_CONTAS || l.descricao !== t.texto.slice(0, MAX_DESCRICAO)) return;
+      || l.categoria !== ENTRE_CONTAS || normUp(l.descricao) !== normUp(t.texto.slice(0, MAX_DESCRICAO))) return;
     plano.reclassificar.push({ transactionId: l.id, tipo: "investment", categoria: APORTE,
       descricao: descricaoCorretora(destino.get(t.id)), antes: { categoria: l.categoria, descricao: l.descricao } });
   };
