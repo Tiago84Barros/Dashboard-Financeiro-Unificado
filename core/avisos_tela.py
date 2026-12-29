@@ -29,7 +29,7 @@ CHAVE_SOLTA = "aviso"
 
 #: ``(bloco, campo)`` que a tela deixou de mostrar, mas usa como estado: o valor
 #: segue na resposta e o texto é registrado.
-SO_REGISTRO = frozenset({("dossie", "erro"), ("cadeia", "erros"), ("leitura", "lacunas")})
+SO_REGISTRO = frozenset({("dossie", "erro"), ("cadeia", "erros")})
 
 #: Trechos dos avisos que CONTINUAM na tela.
 CONTEUDO = (
