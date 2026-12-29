@@ -353,7 +353,8 @@ def test_saida_gravada_sem_prova_e_corrigida_na_carga_seguinte(texto, cat):
     (r,) = segunda()
     assert (r["tipo"], r["categoria"], r["descricao"]) == ("investment", "Aporte em Investimento", "Transferência para Alfa")
     assert r["antes"]["tipo"] == x["tipo"]
-    assert segunda(categoria="Lazer", tipo="expense") == []
+    for mudou in ({"categoria": "Lazer", "tipo": "expense"}, {"conta": "cartao"}, {"status": "cancelled"}):
+        assert segunda(**mudou) == []
 
 
 def test_credito_que_provou_um_aporte_nao_serve_para_outra_saida():

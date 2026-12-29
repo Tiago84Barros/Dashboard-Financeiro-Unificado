@@ -555,7 +555,8 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   };
   for (const t of lancadas) {
     const v = conhecidos.get(t.id), l = porId.get(v?.transaction_id);
-    if (!destino.has(t.id) || l?.source !== "open_banking" || !comoGravada(t, l)
+    if (!destino.has(t.id) || l?.source !== "open_banking" || l.conta !== v.conta
+      || l.status === "cancelled" || !comoGravada(t, l)
       || normUp(l.descricao) !== normUp(t.texto.slice(0, MAX_DESCRICAO))
       || cent(l.valor) !== cent(v.valor) || l.due_date !== v.data || (l.payment_date && l.payment_date !== v.data)) continue;
     plano.reclassificar.push({ transactionId: l.id, tipo: "investment", categoria: APORTE,
