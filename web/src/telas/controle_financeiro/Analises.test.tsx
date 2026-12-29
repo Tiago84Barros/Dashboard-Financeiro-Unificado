@@ -189,6 +189,15 @@ describe("aba Análises do Controle Financeiro", () => {
     expect(screen.getByText("Média: R$ 0,00")).toBeInTheDocument()
   })
 
+  it("cartão e investimentos têm cores diferentes", async () => {
+    await abrir(analisesSintetica)
+    const cartao = screen.getByRole("img", { name: "Gastos com pagamento de cartão (mensal)" })
+    const aportes = screen.getByRole("img", { name: /^Transferido para investimentos por mês/ })
+    expect(cartao.innerHTML).toContain("var(--cor-gasto-cartao)")
+    expect(cartao.innerHTML).not.toContain("var(--cor-info)")
+    expect(aportes.innerHTML).toContain("var(--cor-info)")
+  })
+
   it("cartão sem média não desenha a linha", async () => {
     await abrir(com({ cartao: { ...analisesSintetica.cartao, media: null } }))
     const grafico = screen.getByRole("img", { name: "Gastos com pagamento de cartão (mensal)" })
