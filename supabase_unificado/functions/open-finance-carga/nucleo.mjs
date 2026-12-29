@@ -260,6 +260,9 @@ function linhaCartao(t, ctx) {
 
 // Imposto e rendimento citam a aplicação, mas não são aporte nem resgate.
 const IMPOSTO = /\bIOF\b|\bIRRF\b|\bIR SOBRE\b|IMPOSTO|TRIBUT|TARIFA|\bTAXA DE\b/;
+const pagaFatura = (t) => /FATURA/.test(t.chave) || t.categoriaPluggy === "Credit card payment";
+// Tarifa e fatura podem citar a corretora, mas são gasto, não dinheiro que foi para lá.
+const ehGasto = (t) => pagaFatura(t) || IMPOSTO.test(t.chave) || /\b(fees?|tax(es)?)\b/i.test(t.categoriaPluggy);
 const RENDIMENTO = /\bRENDIMENTOS?\b|\bJUROS\b|\bDIVIDENDOS?\b/;
 const APLICACAO = /\bCDB\b|\bRDB\b|\bLCI\b|\bLCA\b|APLICACAO|RESGATE/;
 
@@ -321,7 +324,8 @@ export function paraCorretoras(saidas, corretoras) {
     const palavras = s.chave.split(/[^A-Z0-9]+/);
     return [s, lista.filter((c) => palavras.includes(c.marca))];
   }));
-  const possiveis = saidas.filter((s) => citadas.get(s).length || s.categoriaPluggy === "Same person transfer");
+  const possiveis = saidas.filter((s) => !ehGasto(s)
+    && (citadas.get(s).length || s.categoriaPluggy === "Same person transfer"));
   for (const valor of new Set(possiveis.map((s) => cent(s.valor)))) {
     // Para cada saída, o atraso em cada corretora que ainda pode ser o destino.
     const opcoes = new Map(possiveis.filter((s) => cent(s.valor) === valor).map((s) => {
@@ -363,7 +367,7 @@ function linhaCorrente(t, ctx) {
   const corretora = ctx.destino.get(t.id);
   if (corretora) {
     [tipo, categoria] = ["investment", APORTE];
-  } else if (t.saida && (/FATURA/.test(t.chave) || pl === "Credit card payment")) {
+  } else if (t.saida && pagaFatura(t)) {
     categoria = "Pagamento de Cartão";
   } else if (t.saida && IMPOSTO.test(t.chave)) {
     categoria ??= "Impostos e Taxas";
@@ -441,24 +445,10 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
     plano.atualizar.push({ externalId: t.id, transactionId: Object.keys(campos).length ? l.id : null, valor: t.valor, data: t.data, campos });
   };
 
-  // Entram também as já gravadas: cada crédito tem de ficar com a saída dele.
-  const destino = paraCorretoras(todas.filter((t) => t.conta === "corrente" && t.saida && !t.pendente), corretoras);
-  // A corretora pode mostrar a entrada só depois da carga que gravou a saída.
-  // Muda só a linha que segue como a carga a gravou; a que o usuário editou, não.
-  // O banco troca maiúscula e minúscula depois: isso não é edição.
-  const reclassificar = (t, v) => {
-    const l = porId.get(v.transaction_id);
-    if (!destino.has(t.id) || l?.source !== "open_banking" || l.tipo !== "transfer"
-      || l.categoria !== ENTRE_CONTAS || normUp(l.descricao) !== normUp(t.texto.slice(0, MAX_DESCRICAO))
-      || cent(l.valor) !== cent(v.valor) || l.due_date !== v.data || (l.payment_date && l.payment_date !== v.data)) return;
-    plano.reclassificar.push({ transactionId: l.id, tipo: "investment", categoria: APORTE,
-      descricao: descricaoCorretora(destino.get(t.id)), antes: { categoria: l.categoria, descricao: l.descricao } });
-  };
-
   let novas = [], pendentes = 0;
   for (const t of todas) {
     const v = conhecidos.get(t.id);
-    if (v) { acompanhar(t, v); reclassificar(t, v); }
+    if (v) acompanhar(t, v);
     else if (t.pendente) pendentes++; // espera o banco lançar: pode ser cancelada
     else novas.push(t);
   }
@@ -500,14 +490,31 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   // Pix devolvido por inteiro: os dois lados se anulam e nenhum entra.
   // Tira só o começo ("PIX ENVIADO PARA"): o nome pode ter outro "DE" no meio.
   const nucleoNome = (t) => t.chave.replace(/^.*?\b(?:PARA|DE)\s+(?=\S)/, "");
-  const devolvidos = casar(
-    novas.filter((t) => t.conta === "corrente" && !t.saida && /DEVOL|ESTORNO/.test(t.chave)),
-    novas.filter((t) => t.conta === "corrente" && t.saida),
+  const devolvidos = (lista) => [...casar(
+    lista.filter((t) => t.conta === "corrente" && !t.saida && /DEVOL|ESTORNO/.test(t.chave)),
+    lista.filter((t) => t.conta === "corrente" && t.saida),
     (c, d) => (cent(c.valor) === -cent(d.valor) && c.data >= d.data && distDias(c.data, d.data) <= 3
-      && nucleoNome(c) === nucleoNome(d) ? distDias(c.data, d.data) : null));
-  const anulados = new Set([...devolvidos.keys(), ...devolvidos.values()]);
+      && nucleoNome(c) === nucleoNome(d) ? distDias(c.data, d.data) : null))].flat();
+  const anulados = new Set(devolvidos(novas));
   for (const t of anulados) plano.ignorar.push({ ...resumo(t), motivo: "devolvido" });
   novas = novas.filter((t) => !anulados.has(t));
+
+  // Entram também as já gravadas: cada crédito tem de ficar com a saída dele. A
+  // devolvida, nesta carga ou em outra, não foi a lugar nenhum e não gasta crédito.
+  const lancadas = todas.filter((t) => t.conta === "corrente" && !t.pendente && !anulados.has(t));
+  const voltou = new Set(devolvidos(lancadas));
+  const destino = paraCorretoras(lancadas.filter((t) => t.saida && !voltou.has(t)), corretoras);
+  // A corretora pode mostrar a entrada só depois da carga que gravou a saída.
+  // Muda só a linha que segue como a carga a gravou; a que o usuário editou, não.
+  // O banco troca maiúscula e minúscula depois: isso não é edição.
+  for (const t of lancadas) {
+    const v = conhecidos.get(t.id), l = porId.get(v?.transaction_id);
+    if (!destino.has(t.id) || l?.source !== "open_banking" || l.tipo !== "transfer"
+      || l.categoria !== ENTRE_CONTAS || normUp(l.descricao) !== normUp(t.texto.slice(0, MAX_DESCRICAO))
+      || cent(l.valor) !== cent(v.valor) || l.due_date !== v.data || (l.payment_date && l.payment_date !== v.data)) continue;
+    plano.reclassificar.push({ transactionId: l.id, tipo: "investment", categoria: APORTE,
+      descricao: descricaoCorretora(destino.get(t.id)), antes: { categoria: l.categoria, descricao: l.descricao } });
+  }
 
   const ctx = {
     regrasUsuario, destino, parceladas: [...vivos],

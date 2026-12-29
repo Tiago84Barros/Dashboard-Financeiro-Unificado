@@ -306,6 +306,24 @@ def test_corretora_de_credito_mais_proximo_e_a_seguinte_para_quem_sobra():
         assert _destinos(saidas, *ordem) == {"a": "Transferência para Beta", "b": "Transferência para Alfa"}
 
 
+@pytest.mark.parametrize("desc,cat", [
+    ("TARIFA DE TRANSFERENCIA ALFA CORRETORA", "Banking fees"), ("TED ALFA CORRETORA", "Banking fees"),
+    ("PAGAMENTO FATURA CARTAO ALFA", "Transfers"), ("Pagamento ALFA", "Credit card payment")])
+def test_gasto_que_cita_a_corretora_nao_vira_aporte(desc, cat):
+    assert _destinos([_saida("a", "2026-12-07", 30, desc, cat)], _corretora("Alfa", [_entrada("2026-12-07", 30)])) == {}
+
+
+def test_saida_devolvida_nao_gasta_o_credito_da_corretora():
+    corrente = [_saida("a", "2026-12-07", 300), _saida("b", "2026-12-09", 300, "Pix enviado para BELTRANO"),
+                _tx("v", "2026-12-09", 300, "Devol recebida pix c de BELTRANO", "CREDIT")]
+    alfa = _corretora("Alfa", [_entrada("2026-12-09", 300)])
+    assert _destinos(corrente, alfa) == {"a": "Transferência para Alfa"}
+    # Na carga seguinte, a devolução já conhecida continua valendo.
+    antigas = [_vinc("b", None, "2026-12-09", -300), _vinc("v", None, "2026-12-09", 300)]
+    p = _plano(corrente=corrente, corretoras=[alfa], vinculos=antigas)
+    assert [x["descricao"] for x in p["inserir"]] == ["Transferência para Alfa"]
+
+
 def test_saida_ja_gravada_e_corrigida_quando_a_corretora_mostra_a_entrada():
     texto = "Pix enviado para FULANO DE TAL"
     def rodar(**mais):

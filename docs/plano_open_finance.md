@@ -140,7 +140,8 @@ do dono.
      <corretora>". O banco só diz "mesma pessoa"; quem prova o destino é a corretora
      ligada, com um crédito de transferência de mesmo valor no mesmo dia ou até 5 dias
      depois. Com mais de uma corretora possível, vale a que o texto do banco cita; sem
-     citação, a de crédito mais próximo, e o empate fica sem destino. Sem essa prova,
+     citação, a de crédito mais próximo, e o empate fica sem destino. Tarifa, fatura e
+     saída devolvida nunca contam. Sem essa prova,
      segue "Transferência entre Contas". Se a entrada só aparece
      na corretora depois, a linha é corrigida na carga seguinte (`reclassificadas`),
      menos a que o usuário editou. Corretora que não responde conta em
