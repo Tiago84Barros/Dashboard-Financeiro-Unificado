@@ -434,6 +434,20 @@ def test_foto_mais_nova_da_b3_decide_o_papel_sem_venda():
     assert _sem_a1(b3=b3(22, ["a1"]), antes=_sumiu(vendida=True)) == SAIU
 
 
+def test_papel_que_a_b3_mostra_tira_o_que_a_carga_gravou_no_lugar():
+    foto = {"data": "2026-12-22", "papeis": ["a1"], "tipos": ["stock"]}
+    fechado = _papel("AAAA3", 0, 0)
+    # Mesmo sem mais nada para gravar. Sem ler os negócios, só o zero que veio da B3 sai.
+    for negocios, encerrada, apaga in (({"a1": []}, False, True), ({}, True, True), ({}, False, False)):
+        p = _posicao([fechado], anteriores=[_sumiu(encerrada=encerrada)], negocios=negocios, b3=foto,
+                     atualizado="2026-12-25T10:00:00Z")
+        assert p["linhas"] == p["encerradas"] == p["mantidas"] == []
+        assert [(x["assetId"], x["dataB3"], x["apagaZero"]) for x in p["cedidas"]] == [("a1", "2026-12-22", apaga)]
+    # O aluguel tomado na foto de hoje esconderia a linha da B3: as cotas ficam aqui.
+    p = _posicao([_papel("AAAA3", -5, 50, data="2026-12-23")], anteriores=[_sumiu()], b3=foto)
+    assert p["cedidas"] == [] and [m["quantidade"] for m in p["mantidas"]] == [100]
+
+
 def test_negocios_lidos_da_pluggy():
     papeis = _node("return m.papeisAConferir(e)", {
         "investimentos": [{**_papel("AAAA3", 0, 0), "id": "i1", "status": "TOTAL_WITHDRAWAL"},
@@ -441,6 +455,15 @@ def test_negocios_lidos_da_pluggy():
                           {**_papel("CCCC3", 0, 0), "id": "i4"}],
         "ativos": {"AAAA3": "a1", "BBBB11": "b1", "CCCC3": "c1"}, "comCotas": ["a1", "b1"]}, "custodia.mjs")
     assert papeis == [{"id": "i1", "asset_id": "a1"}]
+    # Quem ainda deve o papel em aluguel pode ter vendido as cotas.
+    fechado = {**_papel("AAAA3", 0, 0), "id": "i1"}
+    e = {"investimentos": [fechado, {**_papel("AAAA3", -5, 50), "id": "i5"}], "ativos": {"AAAA3": "a1"}, "comCotas": ["a1"]}
+    assert _node("return m.papeisAConferir(e)", e, "custodia.mjs") == [{"id": "i1", "asset_id": "a1"}]
+    # O fundo identificado pelo mapa também tem os negócios lidos.
+    e = {"investimentos": [{**_papel("11222333000144", 0, 0, "REAL_ESTATE_FUND"), "id": "i6"}],
+         "ativos": {}, "mapa": {"11222333000144": "f1"}, "comCotas": ["f1"]}
+    assert _node("return m.papeisAConferir(e)", e, "custodia.mjs") == [{"id": "i6", "asset_id": "f1"}]
+    assert "papeisAConferir({ investimentos, mapa: c.mapa," in (PASTA / "index.ts").read_text(encoding="utf-8")
     movimentos = [{"id": "1", "type": "BUY", "quantity": 9, "date": "2026-12-01T03:00:00Z"},
                   {"id": "2", "type": "SELL", "quantity": 5, "date": "2026-12-23T03:00:00Z", "tradeDate": "2026-12-21T03:00:00Z"},
                   {"id": "3", "type": "TRANSFER", "movementType": "DEBIT", "quantity": 5, "date": "2026-12-21T03:00:00Z"}]

@@ -201,7 +201,7 @@ async function lerNegocios(sql: any, api: any, cfg: any, c: any, investimentos: 
        where s.user_id = ${cfg.user_id} and s.asset_id = a.id and s.source_system = 'open_finance'
          and s.source_table in (${c.fonte}, ${"pluggy_" + c.id}) and s.quantity > 0) as com_cotas
       from public.assets a`;
-  const papeis = papeisAConferir({ investimentos,
+  const papeis = papeisAConferir({ investimentos, mapa: c.mapa,
     ativos: Object.fromEntries(linhas.map((a: any) => [a.ticker, a.id])),
     comCotas: linhas.filter((a: any) => a.com_cotas).map((a: any) => a.id) });
   const negocios: Record<string, any[]> = {}, falhou = new Set<string>();
@@ -376,6 +376,17 @@ async function gravarCustodia(tx: any, cfg: any, c: any, posicao: any, proventos
       await tx`delete from public.portfolio_position_snapshots
                 where user_id = ${cfg.user_id} and portfolio_id = ${c.portfolio_id} and asset_id = ${m.assetId}
                   and source_system = 'open_finance' and source_table = ${c.fonte} and quantity = 0 and report_date > ${m.vistoEm}`;
+    }
+  }
+  // Papel que a foto mais nova da B3 mostra: sem isto, na noite em que não há mais nada
+  // a gravar, o zero ou a linha mantida de antes seguiria escondendo a linha da B3.
+  if (!posicao.semValor.length) {
+    for (const b of posicao.cedidas) {
+      await tx`delete from public.portfolio_position_snapshots
+                where user_id = ${cfg.user_id} and portfolio_id = ${c.portfolio_id} and asset_id = ${b.assetId}
+                  and source_system = 'open_finance' and source_table = ${c.fonte}
+                  and ((${b.apagaZero}::boolean and quantity = 0 and report_date > ${b.vistoEm})
+                    or (source_id like '%-mantida' and report_date > ${b.dataB3}))`;
     }
   }
   const registro = (p: any, dividend_id: string, decisao: string) => ({

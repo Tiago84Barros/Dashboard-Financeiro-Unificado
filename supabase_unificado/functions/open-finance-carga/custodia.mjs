@@ -181,12 +181,16 @@ const PRECISA_DE_VENDA = new Set(["stock", "fii", "etf"]);
 const DIREITO = /^[A-Z]{4}(1|2|9|10|1[2-5])$/;
 const vivo = (i) => i.status !== "TOTAL_WITHDRAWAL" && numero(i.quantity) !== 0;
 
+// O mapa identifica o fundo pelo CNPJ e vale antes do código.
+const ativoDe = (i, ativos, mapa) => mapa?.[i.code] ?? ativos[tickerDaPosicao(i)];
+
 /** Papéis que a corretora ainda lista sem cotas e que a carga já viu com cotas:
- *  [{id, asset_id}]. Só deles é preciso ler os movimentos. */
-export function papeisAConferir({ investimentos, ativos, comCotas }) {
-  const vivos = new Set(investimentos.filter(vivo).map((i) => ativos[tickerDaPosicao(i)]));
+ *  [{id, asset_id}]. Só deles é preciso ler os movimentos. Dever o papel em
+ *  aluguel (quantidade negativa) não é ter cotas: a venda ainda é conferida. */
+export function papeisAConferir({ investimentos, ativos, mapa, comCotas }) {
+  const vivos = new Set(investimentos.filter((i) => vivo(i) && !(numero(i.quantity) < 0)).map((i) => ativoDe(i, ativos, mapa)));
   return semRepetir(investimentos.filter((i) => !vivo(i)))
-    .map((i) => ({ id: i.id, asset_id: ativos[tickerDaPosicao(i)] }))
+    .map((i) => ({ id: i.id, asset_id: ativoDe(i, ativos, mapa) }))
     .filter((p) => p.id && comCotas.includes(p.asset_id) && !vivos.has(p.asset_id));
 }
 
@@ -238,7 +242,8 @@ const vendido = (a, negocios) => {
  * valor vistos. `lido` diz se os negócios foram lidos: só então o zero antigo é apagado.
  * b3: {data, papeis, tipos}, a última foto da B3, os asset_ids com cotas e as classes
  * nela. Mais nova que a última vez que o papel foi visto, é ela que decide: se mostra
- * o papel, nada é gravado aqui e vale a linha dela; se não mostra, mas traz a classe
+ * o papel, vale a linha dela, e ele vai em `cedidas`: nada é gravado aqui, e o zero e a
+ * linha mantida que a esconderiam são apagados; se não mostra, mas traz a classe
  * dele, ele saiu. Sem a classe, a aba pode ter faltado no arquivo: não prova nada.
  * anteriores.vendida e .encerrada: o zero já gravado teve prova, de venda ou outra.
  * Vale enquanto o papel não voltar, mesmo que a leitura de hoje falhe.
@@ -255,7 +260,7 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   const fora = new Set(emOutraCorretora.flatMap((id) => [id, ...(iguais[id] ?? [])])), linhas = new Map(), semCodigo = [], semAtivo = [], repetidos = [], semValor = [];
   for (const i of vivos) {
     const doMapa = mapa?.[i.code], ticker = tickerDaPosicao(i);
-    const assetId = doMapa ?? ativos[ticker];
+    const assetId = ativoDe(i, ativos, mapa);
     const tipo = doMapa ? (fiis.includes(doMapa) ? "fii" : "fundo_rf")
       : TIPO[i.subtype] ?? anteriores.find((a) => a.asset_id === assetId)?.tipo;
     // Valor bruto, como a B3 publica.
@@ -289,7 +294,8 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   const naB3 = new Set((b3?.papeis ?? []).flatMap((id) => [id, ...(iguais[id] ?? [])]));
   const destino = (a) => {
     if (a.tomado || a.vendida || !PRECISA_DE_VENDA.has(a.tipo) || DIREITO.test(a.ticker)) return "saiu";
-    if (b3?.data > a.data && naB3.has(a.asset_id)) return "b3";
+    // Com o aluguel tomado na foto de hoje, a linha da B3 ficaria escondida por ela.
+    if (b3?.data > a.data && naB3.has(a.asset_id)) return presentes.has(a.asset_id) ? "mantido" : "b3";
     return a.encerrada || (b3?.data > a.data && b3.tipos.includes(a.tipo)) ? "saiu" : "mantido";
   };
   const conferidos = sumiram.filter((a) => data && a.data <= data)
@@ -298,6 +304,9 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   const mantidas = conferidos.filter((a) => a.destino === "mantido")
     .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo, tomado: false, mantida: true,
       vistoEm: a.data, lido: a.asset_id in negocios, quantidade: numero(a.quantidade), valor: numero(a.valor), preco: numero(a.valor) / numero(a.quantidade) }));
+  // A B3 responde por estes: o que esta carga gravou no lugar deles tem de sair.
+  const cedidas = conferidos.filter((a) => a.destino === "b3")
+    .map((a) => ({ assetId: a.asset_id, vistoEm: a.data, dataB3: b3.data, apagaZero: a.asset_id in negocios || !!a.encerrada }));
   // Cotas que seguem valendo, aqui ou na B3, não convivem com um zero.
   const seguem = new Set(conferidos.filter((a) => a.destino !== "saiu").map((a) => a.asset_id));
   const sairam = conferidos.filter((a) => a.destino === "saiu" && !seguem.has(a.asset_id));
@@ -308,7 +317,7 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   const saiuHoje = sairam.some((a) => !a.saida);
   if (saiuHoje) semValor.push(...semCodigo);
   return {
-    data, semAtivo, repetidos, semValor, encerradas, mantidas,
+    data, semAtivo, repetidos, semValor, encerradas, mantidas, cedidas,
     linhas: [...linhas.values()].map((l) => ({
       ...l, valor: centavos(l.valor) / 100,
       // PU do Tesouro vem da curva oficial, não daqui.

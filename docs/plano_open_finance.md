@@ -178,7 +178,8 @@ do dono.
      (`-mantida`, contagem `posicoes_mantidas`), e o zero antigo sem prova é apagado se
      os negócios foram lidos. Papel que some no mesmo dia em que foi visto fica com a
      linha de visto. Foto da B3 mais nova que ainda mostra o papel vale no lugar da
-     linha mantida. Título, fundo e direito de subscrição vencem ou caducam: neles,
+     linha mantida: a linha mantida e o zero que a esconderiam são apagados. A exceção é
+     o papel ainda devido em aluguel, que segue com as cotas mantidas aqui. Título, fundo e direito de subscrição vencem ou caducam: neles,
      sumir continua sendo sair.
      Limites: papel que troca de código some sem venda, e o código antigo fica junto do
      novo até a próxima Posição da B3. Venda no mesmo dia da única foto não prova saída.
