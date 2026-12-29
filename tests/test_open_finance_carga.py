@@ -324,6 +324,17 @@ def test_saida_devolvida_nao_gasta_o_credito_da_corretora():
     assert [x["descricao"] for x in p["inserir"]] == ["Transferência para Alfa"]
 
 
+@pytest.mark.parametrize("nome,texto,cita", [
+    ("Banco Alfa", "TED PARA BANCO TERCEIRO", False), ("Banco Alfa", "TED PARA BANCO ALFA S.A.", True),
+    ("Nova Beta Investimentos", "TED PARA NOVA LOJA", False), ("Nova Beta Investimentos", "TED PARA NOVA BETA CTVM", True),
+    ("Alfa Investimentos", "TED PARA ALFA CORRETORA", True), ("GAMA INVESTIMENTOS CCTVM S/A", "TED PARA GAMA S/A", True),
+    ("Banco do Brasil", "TED PARA LOJA BRASIL", False),
+])
+def test_so_o_nome_proprio_da_corretora_vale_como_citacao(nome, texto, cita):
+    achou = _destinos([_saida("a", "2026-12-07", 300, texto, "Transfer - TED")], _corretora(nome, [_entrada("2026-12-07", 300)]))
+    assert achou == ({"a": f"Transferência para {nome}"} if cita else {})
+
+
 def test_credito_repetido_entre_paginas_vale_uma_vez():
     saidas = [_saida("a", "2026-12-09", 300), _saida("b", "2026-12-09", 300)]
     assert len(_destinos(saidas, _corretora("Alfa", [_entrada("2026-12-09", 300)] * 2))) == 1

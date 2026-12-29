@@ -267,6 +267,14 @@ const RENDIMENTO = /\bRENDIMENTOS?\b|\bJUROS\b|\bDIVIDENDOS?\b/;
 const APLICACAO = /\bCDB\b|\bRDB\b|\bLCI\b|\bLCA\b|APLICACAO|RESGATE/;
 
 const APORTE = "Aporte em Investimento", ENTRE_CONTAS = "Transferência entre Contas";
+// Palavra que muita instituição tem no nome: sozinha não diz qual delas é.
+const NOME_COMUM = new Set(("BANCO BANK BRASIL BRAZIL GRUPO CORRETORA CORRETORES DISTRIBUIDORA CAMBIO TITULOS VALORES MOBILIARIOS"
+  + " INVESTIMENTO INVESTIMENTOS INVEST INVESTMENTS CAPITAL ASSET DIGITAL PAGAMENTOS INSTITUICAO FINANCEIRA"
+  + " CTVM CCTVM DTVM CCVM CVM LTDA SA S A E DE DO DA DOS DAS").split(" "));
+const palavras = (texto) => normUp(texto).split(/[^A-Z0-9]+/).filter(Boolean);
+/** O texto cita a corretora quando traz todas as palavras próprias do nome dela. */
+const cita = (texto, marca) => marca.length > 0 && marca.every((p) => palavras(texto).includes(p));
+
 const DIAS_ATE_CORRETORA = 5; // TED de sexta à noite só entra na segunda; feriado soma
 
 /** A Pluggy pode repetir o mesmo registro entre páginas. Sem id, não dá para saber. */
@@ -328,15 +336,14 @@ function casarCreditos(saidas, creditos, cita) {
 export function paraCorretoras(saidas, corretoras) {
   const destino = new Map();
   const lista = corretoras.map(({ nome, contas }) => ({
-    nome: String(nome).trim(), marca: normUp(nome).split(" ")[0],
+    nome: String(nome).trim(), marca: palavras(nome).filter((p) => !NOME_COMUM.has(p)),
     contas: contas.map((txs) => semRepetir(txs).map((tx) => normalizar(tx, "corrente", {}))
       .filter((c) => c && !c.saida && !c.pendente && /transfer/i.test(c.categoriaPluggy))),
-  })).filter((c) => c.marca);
+  })).filter((c) => c.nome);
   const citadas = new Map(saidas.map((s) => {
     const dona = s.aporte && lista.filter((c) => normUp(descricaoCorretora(c.nome)) === normUp(s.aporte));
     if (dona?.length) return [s, dona];
-    const palavras = s.chave.split(/[^A-Z0-9]+/);
-    return [s, lista.filter((c) => palavras.includes(c.marca))];
+    return [s, lista.filter((c) => cita(s.chave, c.marca))];
   }));
   const possiveis = saidas.filter((s) => !ehGasto(s)
     && (citadas.get(s).length || s.categoriaPluggy === "Same person transfer"));
