@@ -13,12 +13,16 @@ export interface ClassePg { id: string; titulo: string; ativos: AtivoPg[] }
 /** Linha de "Por setor"/"Por país": `peso` em % (0–100), arredondado na API. */
 export interface LinhaDimensao { rotulo: string | null; peso: number | null; n_ativos: number }
 
+/** Uma pizza da visão geral; `id` casa com o cartão "efetivo" da mesma dimensão. Pesos em %. */
+export interface DivisaoPg { id: string; titulo: string; fatias: { nome: string; valor: number; cor?: string }[] }
+
 export interface LeituraPg {
   concentracao: CartaoPg[]
   top_n: CartaoPg[]
   metricas: { cartoes: CartaoPg[]; nota: string }
   qualidade: { nota: string; itens: CartaoPg[]; vazio: string | null }
   composicao: { classes: ClassePg[]; setores: LinhaDimensao[]; paises: LinhaDimensao[] }
+  divisao: DivisaoPg[]
 }
 
 export interface AlocacaoPg {

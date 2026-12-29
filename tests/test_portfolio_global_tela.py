@@ -151,7 +151,7 @@ def test_composicao_por_classe_ordem_e_textos():
 
 
 def test_titulo_de_classe_sem_marcacao_e_com_plural():
-    assert tela.titulo_de_classe("fii", 0.25, 1) == "FIIs · 25.0% do patrimônio · 1 ativo"
+    assert tela.titulo_de_classe("fii", 0.25, 1) == "FIIs · 25,0% do patrimônio · 1 ativo"
     assert tela.titulo_de_classe("b3", 0.5, 2).endswith("2 ativos")
 
 
@@ -168,6 +168,45 @@ def test_tabelas_de_setor_e_pais():
     assert [lin["rotulo"] for lin in linhas] == list(setores["Setor"])
     assert [lin["peso"] for lin in linhas] == list(setores["Peso %"])
     assert [lin["n_ativos"] for lin in linhas] == list(setores["Ativos"])
+
+
+def test_divisao_soma_cem_e_tem_as_mesmas_linhas_da_composicao():
+    r = tela.montar_leitura(_snaps(), _ALVOS)
+    divisao = {d["id"]: d["fatias"] for d in r["divisao"]}
+    assert list(divisao) == ["classes", "setores", "paises"]
+    # Cada pizza tem o cartão "efetivo" da mesma dimensão.
+    assert set(divisao) <= {c["id"] for c in r["concentracao"]}
+    for fatias in divisao.values():
+        assert abs(sum(f["valor"] for f in fatias) - 100) < 0.1
+    assert len(divisao["classes"]) == len(r["composicao"]["classes"])
+    assert ([(f["nome"], f["valor"]) for f in divisao["paises"]]
+            == [(p["rotulo"], p["peso"]) for p in r["composicao"]["paises"]])
+
+
+def test_fatias_da_pizza_junta_as_menores_sem_perder_peso():
+    linhas = [{"rotulo": f"S{i}", "peso": float(p), "n_ativos": 1}
+              for i, p in enumerate([5, 30, 20, 15, 10, 8, 7, 3, 2])]
+    fatias = tela.fatias_da_pizza([*linhas, {"rotulo": None, "peso": None, "n_ativos": 1}])
+    assert len(fatias) == tela.MAX_FATIAS
+    assert fatias[0] == {"nome": "S1", "valor": 30.0}
+    assert fatias[-1] == {"nome": "Demais (3)", "valor": 10.0}
+    assert sum(f["valor"] for f in fatias) == 100.0
+    assert len(tela.fatias_da_pizza(linhas[:7])) == 7
+
+
+def test_classe_sem_carteira_vira_fatia_e_nao_infla_as_outras():
+    r = tela.montar_leitura({**_snaps(), "us": {}}, _ALVOS)
+    for d in r["divisao"]:
+        assert d["fatias"][-1] == {"nome": tela.FATIA_SEM_POSICAO, "valor": 25.0,
+                                   "cor": "var(--cor-neutro)"}
+        assert abs(sum(f["valor"] for f in d["fatias"]) - 100) < 0.1
+    paises = {f["nome"]: f["valor"] for f in r["divisao"][2]["fatias"]}
+    assert paises["BR"] == r["composicao"]["paises"][0]["peso"] == 75.0
+
+
+def test_carteira_completa_nao_tem_fatia_sem_posicao():
+    r = tela.montar_leitura(_snaps(), _ALVOS)
+    assert all(f["nome"] != tela.FATIA_SEM_POSICAO for d in r["divisao"] for f in d["fatias"])
 
 
 def test_carregar_snapshots_chama_cada_classe():

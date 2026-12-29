@@ -339,7 +339,7 @@ def procedencia(classe_label: str | None, peso: float | None) -> str:
         partes.append(str(classe_label))
     try:
         if peso is not None and not (isinstance(peso, float) and peso != peso):
-            partes.append(f"{float(peso) * 100:.2f}% do patrimônio")
+            partes.append(f"{fmt(float(peso) * 100, '%', casas=2)} do patrimônio")
     except (TypeError, ValueError):
         pass
     return " · ".join(partes)

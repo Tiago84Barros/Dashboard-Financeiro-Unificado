@@ -72,6 +72,9 @@ NOTA_QUALIDADE = (
 )
 SEM_SCORE = "Sem score disponível nas posições."
 
+# Fatias de uma pizza da visão geral; o resto entra somado em "Demais".
+MAX_FATIAS = 7
+
 # (id, título, dimensão do resumo, cor) dos cartões de concentração.
 CARTOES_CONCENTRACAO: tuple[tuple[str, str, str, str], ...] = (
     ("posicoes", "Posições efetivas", "symbol", "#5B8DEF"),
@@ -252,7 +255,7 @@ def rotulo_maior(dimensao: str, chave: str | None) -> str:
 def delta_concentracao(dimensao: str, dados: dict) -> str:
     """Rodapé do cartão de concentração: o maior item e o peso dele."""
     maior = rotulo_maior(dimensao, dados["maior_nome"])
-    return f'maior: {maior} · {dados["maior_peso"] * 100:.1f}%'
+    return f'maior: {maior} · {fmt(dados["maior_peso"] * 100, "%", casas=1)}'
 
 
 def top_ns_a_exibir(n_posicoes: int) -> list[int]:
@@ -344,7 +347,7 @@ def secoes_por_classe(df: pd.DataFrame) -> list[tuple[str, float, pd.DataFrame]]
 def titulo_de_classe(classe: str, peso: float, n: int) -> str:
     ativo_noun = "ativo" if n == 1 else "ativos"
     label = rotulo_maior("asset_class", classe)
-    return f"{label} · {peso * 100:.1f}% do patrimônio · {n} {ativo_noun}"
+    return f"{label} · {fmt(peso * 100, '%', casas=1)} do patrimônio · {n} {ativo_noun}"
 
 
 def tabela_por_setor(df: pd.DataFrame) -> pd.DataFrame:
@@ -388,6 +391,35 @@ def _linhas_tabela(tabela: pd.DataFrame) -> list[dict]:
          "n_ativos": int(linha[2])}
         for linha in tabela.itertuples(index=False)
     ]
+
+
+FATIA_SEM_POSICAO = "Sem posições"
+_COR_SEM_POSICAO = "var(--cor-neutro)"
+
+
+def fatias_da_pizza(linhas: list[dict], faltante: float = 0.0) -> list[dict]:
+    """As linhas de uma dimensão como fatias: as maiores e o resto somado.
+
+    Pizza com muitas fatias não se lê. Acima de ``MAX_FATIAS`` as menores viram
+    uma só, com nome que diz quantas são; a tabela da Composição traz todas.
+
+    ``faltante`` é o peso, em %, da parte da alocação sem posição capturada. Ela
+    vira fatia própria: a pizza divide pela soma do que recebe e, sem ela, as
+    classes que têm dado apareceriam maiores do que são.
+    """
+    ordenadas = sorted(
+        ({"nome": linha["rotulo"] or "—", "valor": linha["peso"]} for linha in linhas
+         if (linha["peso"] or 0) > 0),
+        key=lambda f: (-f["valor"], f["nome"]))
+    if len(ordenadas) > MAX_FATIAS:
+        resto = ordenadas[MAX_FATIAS - 1:]
+        ordenadas = [*ordenadas[:MAX_FATIAS - 1],
+                     {"nome": f"Demais ({len(resto)})",
+                      "valor": round(sum(f["valor"] for f in resto), 2)}]
+    if round(faltante, 2) > 0:
+        ordenadas.append({"nome": FATIA_SEM_POSICAO, "valor": round(faltante, 2),
+                          "cor": _COR_SEM_POSICAO})
+    return ordenadas
 
 
 def _cobertura(rotulo: str, metrica, avisos: list[str], detalhes: list[str]) -> None:
@@ -466,7 +498,10 @@ def montar_leitura(snapshots: dict, alvos: dict, *,
                                 "valor": fmt(metrica.valor, casas=1), "cor": "#A78BFA"})
 
     classes = []
+    pesos_classe = []
     for classe, peso, sub in secoes_por_classe(df):
+        pesos_classe.append({"rotulo": rotulo_maior("asset_class", classe),
+                             "peso": round(peso * 100, 2)})
         ativos = []
         for linha in sub.to_dict(orient="records"):
             symbol = linha.get("symbol", "—")
@@ -485,6 +520,11 @@ def montar_leitura(snapshots: dict, alvos: dict, *,
         classes.append({"id": classe, "titulo": titulo_de_classe(classe, peso, len(sub)),
                         "ativos": ativos})
 
+    setores = _linhas_tabela(tabela_por_setor(df))
+    paises = _linhas_tabela(tabela_por_pais(df))
+    # Os alvos somam 1 (``save_allocation_targets`` normaliza); o que falta nas
+    # posições é classe alocada sem carteira capturada.
+    faltante = (1.0 - float(df["weight_global"].sum())) * 100
     return {
         "info": None,
         "avisos": avisos,
@@ -496,9 +536,15 @@ def montar_leitura(snapshots: dict, alvos: dict, *,
                       "vazio": None if por_classe else SEM_SCORE},
         "composicao": {
             "classes": classes,
-            "setores": _linhas_tabela(tabela_por_setor(df)),
-            "paises": _linhas_tabela(tabela_por_pais(df)),
+            "setores": setores,
+            "paises": paises,
         },
+        # Os títulos casam com os cartões "efetivos" por id: classes, setores, paises.
+        "divisao": [
+            {"id": "classes", "titulo": "Por classe", "fatias": fatias_da_pizza(pesos_classe, faltante)},
+            {"id": "setores", "titulo": "Por setor", "fatias": fatias_da_pizza(setores, faltante)},
+            {"id": "paises", "titulo": "Por país", "fatias": fatias_da_pizza(paises, faltante)},
+        ],
     }
 
 

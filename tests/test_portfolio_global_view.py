@@ -1183,7 +1183,7 @@ def test_card_de_papel_diz_a_origem_e_quanto_pesa():
         classe_label="Empresas Americanas", peso=0.0234,
     )
     assert "Empresas Americanas" in html
-    assert "2.34% do patrim" in html
+    assert "2,34% do patrim" in html
     assert html.count("<div") == html.count("</div>")
 
 

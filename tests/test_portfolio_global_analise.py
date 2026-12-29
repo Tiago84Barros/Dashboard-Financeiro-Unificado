@@ -287,7 +287,7 @@ def test_card_papel_tem_tres_estados_e_procedencia():
 def test_procedencia_omite_peso_ausente():
     assert analise.procedencia("B3", None) == "B3"
     assert analise.procedencia("B3", float("nan")) == "B3"
-    assert analise.procedencia(None, 0.1234) == "12.34% do patrimônio"
+    assert analise.procedencia(None, 0.1234) == "12,34% do patrimônio"
 
 
 def test_card_html_do_streamlit_sai_do_card_do_core():

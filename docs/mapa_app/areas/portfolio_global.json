@@ -20,9 +20,16 @@
       "fonte": "views/portfolio_global.py:277"
     },
     {
+      "nome": "Como o patrimônio está dividido",
+      "resumo": "Três pizzas: por classe, por setor e por país",
+      "explicacao": "Só na versão web, na aba Visão geral. Uma pizza para cada divisão, com o peso de cada fatia. Quando há muitos setores ou países, os menores ficam somados na fatia Demais; a lista completa está em Composição. Se uma classe tem alvo mas ainda não tem carteira salva, a parte dela aparece em cinza, como Sem posições. Embaixo de cada pizza vem o número efetivo daquela divisão: quantos itens de mesmo peso dariam a mesma diversificação.",
+      "so_admin": false,
+      "fonte": "web: web/src/telas/portfolio_global/Tela.tsx -> core/portfolio_global_tela.py (fatias_da_pizza)"
+    },
+    {
       "nome": "Concentração",
       "resumo": "O patrimônio está espalhado ou concentrado?",
-      "explicacao": "Cartões com o número efetivo de posições, setores, países e classes (quantos itens de mesmo peso dariam a mesma diversificação) e o índice de desigualdade (Gini). Logo abaixo, quanto pesam juntas as 1, 3, 5 e 10 maiores posições.",
+      "explicacao": "Cartões com o número efetivo de posições (quantas posições de mesmo peso dariam a mesma diversificação) e o índice de desigualdade (Gini). Os números efetivos de setores, países e classes ficam embaixo das pizzas na versão web, e em cartões aqui na versão antiga. Ao lado ou logo abaixo, quanto pesam juntas as 1, 3, 5 e 10 maiores posições.",
       "so_admin": false,
       "fonte": "views/portfolio_global.py:356 (maiores posições em :386)"
     },
@@ -36,7 +43,7 @@
         {
           "nome": "Qualidade por classe",
           "resumo": "Nota média de cada carteira, separada",
-          "explicacao": "Seção logo abaixo, com um cartão de nota para cada classe. As notas não são somadas porque cada carteira usa uma régua diferente.",
+          "explicacao": "Seção ao lado, em tela larga, ou logo abaixo, com um cartão de nota para cada classe. As notas não são somadas porque cada carteira usa uma régua diferente.",
           "so_admin": false,
           "fonte": "views/portfolio_global.py:426"
         }
