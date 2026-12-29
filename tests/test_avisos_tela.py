@@ -94,12 +94,23 @@ def test_erro_que_a_tela_nao_mostra_e_registrado_e_segue_como_estado():
 def test_decisao_do_motor_sobre_a_carteira_continua_na_tela():
     from core.b3_lider_selecao import texto_relaxada
     from core.fii_carteira_integrada import aviso_de_protecao_excedida
+    from core.portfolio_constraints import project_class_capped, project_sector_capped
     avisos = [
         aviso_de_protecao_excedida({"protecao_excedida": [
             {"ticker": "EXEM11", "peso_final": 0.12, "teto_spec": 0.08}]}),
         texto_relaxada([{"tk": "EXEM3", "peso": 0.4}], ["ativo"]),
+        *project_sector_capped({"A": 0.5, "B": 0.5}, {"A": "X", "B": "X"}, 0.5, 0.3)[1],
+        *project_class_capped({"A": 0.9, "B": 0.1}, {"A": True, "B": False}, 0.3, 0.2)[1],
+        "Teto por ativo ajustado de 5.0% para 10.0% para manter viabilidade.",
+        "Teto por indústria inviável: mínimo matemático 50.0%.",
+        "2 líder(es) reprovado(s) no piso de qualidade — 2 substituída(s) pelo próximo da mesma indústria.",
+        "Nenhuma indústria aprovada: o piso de score de entrada está em 90 e a melhor alcança 70.0.",
     ]
+    assert len(avisos) >= 8
     assert at.limpar({"avisos": avisos}) == ({"avisos": avisos}, [])
+    # O teto que não pôde ser medido é dificuldade do app, não decisão.
+    sem_dado = "Teto por gestora sem dados: a fonte não informa."
+    assert at.limpar({"avisos": [sem_dado]}) == ({"avisos": []}, [sem_dado])
 
 
 def test_a_resposta_original_nao_e_alterada():
