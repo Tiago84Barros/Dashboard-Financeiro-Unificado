@@ -1,10 +1,12 @@
 import { useId, useState } from "react"
 import { useDados } from "@/hooks/useDados"
 import { Avisos } from "@/kit/Avisos"
+import { Recolhivel } from "@/kit/Recolhivel"
 import { Tabela, type Coluna } from "@/kit/Tabela"
-import { casasFixas, moedaInteira } from "@/lib/format"
+import { casasFixas, moedaInteira, percentualFixo as pct } from "@/lib/format"
 import { classeBotao, estiloBotao, estiloPrimario, estiloSuave } from "@/telas/configuracoes/estilos"
 import { buscarDivisao, type LinhaDivisao, type PainelDivisao, type ValorCampo } from "./estrategiaApi"
+import { Destaques, HojeEAlvo, ProximoAporte } from "./GraficosDivisao"
 
 // "Sua carteira e a divisão alvo". A conta e os textos vêm da API. O painel só informa: a divisão dos estudos só entra
 // na estratégia no clique da pessoa, e só na tela que tem um rascunho aberto.
@@ -12,7 +14,6 @@ import { buscarDivisao, type LinhaDivisao, type PainelDivisao, type ValorCampo }
 type Salvar = (revisao: string | null, valores: Record<string, ValorCampo>) => void
 
 const TITULO = "🎯 Sua carteira e a divisão alvo"
-const pct = (v: number) => `${casasFixas(v, 1)}%`
 
 const colunas = (aporte: number | null): Coluna<LinhaDivisao>[] => [
   { chave: "rotulo", rotulo: "Classe", alinhar: "esq", valor: (l) => l.rotulo },
@@ -26,22 +27,6 @@ const colunas = (aporte: number | null): Coluna<LinhaDivisao>[] => [
                   valor: (l: LinhaDivisao) => l.aportar, formatar: (v: unknown) => moedaInteira(Number(v)),
                   ajuda: "Quanto do aporte do mês cobre o que está mais longe do alvo." }] : []),
 ]
-
-function Barra({ l }: { l: LinhaDivisao }) {
-  return (
-    <li className="text-xs">
-      <div className="flex justify-between gap-2">
-        <span>{l.rotulo}</span>
-        <span style={estiloSuave}>{pct(l.atual_pct)} de {pct(l.alvo_pct)}</span>
-      </div>
-      <div className="relative mt-1 h-2 rounded-full" style={{ background: "var(--borda)" }} aria-hidden="true">
-        <div className="h-2 rounded-full" style={{ width: `${Math.min(100, l.atual_pct)}%`, background: "var(--cor-info)" }} />
-        <div className="absolute -top-0.5 h-3 w-0.5"
-             style={{ left: `${Math.min(99.5, l.alvo_pct)}%`, background: "var(--texto)" }} />
-      </div>
-    </li>
-  )
-}
 
 function Painel({ d, ocupado, edicao, salvar }: {
   d: PainelDivisao; ocupado: boolean; edicao: boolean; salvar?: Salvar
@@ -67,19 +52,23 @@ function Painel({ d, ocupado, edicao, salvar }: {
       )}
       {r && (
         <>
-          <p className="text-xs" style={estiloSuave}>{r.rotulo}: {r.divisao}.</p>
-          <ul className="space-y-1 text-sm">{r.resumo.map((t) => <li key={t}>{t}</li>)}</ul>
-          <ul className="space-y-2" aria-label="Hoje e alvo de cada classe">
-            {r.linhas.map((l) => <Barra key={l.classe} l={l} />)}
-          </ul>
-          <Tabela rotulo={`Carteira e ${r.rotulo}`} colunas={colunas(d.aporte)} linhas={r.linhas}
-                  idLinha={(l) => l.classe} />
+          <Destaques r={r} aporte={d.aporte} />
+          <HojeEAlvo linhas={r.linhas} />
+          <ProximoAporte linhas={r.linhas} />
+          <Recolhivel mostrar="Mostrar detalhes" esconder="Esconder detalhes">
+            <div className="space-y-3">
+              <p className="text-xs" style={estiloSuave}>{r.rotulo}: {r.divisao}.</p>
+              <ul className="space-y-1 text-sm">{r.resumo.map((t) => <li key={t}>{t}</li>)}</ul>
+              <Tabela rotulo={`Carteira e ${r.rotulo}`} colunas={colunas(d.aporte)} linhas={r.linhas}
+                      idLinha={(l) => l.classe} />
+              {d.por_dentro.length > 0 && (
+                <ul className="list-disc space-y-1 pl-5 text-sm" aria-label="Dentro de cada classe">
+                  {d.por_dentro.map((t) => <li key={t}>{t}</li>)}
+                </ul>
+              )}
+            </div>
+          </Recolhivel>
         </>
-      )}
-      {d.por_dentro.length > 0 && (
-        <ul className="list-disc space-y-1 pl-5 text-sm" aria-label="Dentro de cada classe">
-          {d.por_dentro.map((t) => <li key={t}>{t}</li>)}
-        </ul>
       )}
       {adotar && salvar && d.rascunho && (
         <button type="button" className={classeBotao} style={estiloPrimario} disabled={ocupado}
