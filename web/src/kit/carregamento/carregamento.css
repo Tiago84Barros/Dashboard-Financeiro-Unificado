@@ -1,5 +1,3 @@
-:root { --moeda: #e0b000; --moeda-borda: #9a7600; }
-.dark { --moeda: #f6c90e; --moeda-borda: #b8920a; }
 /* O espaço já nasce reservado; o desenho só surge se a espera passar de um instante. */
 .animacao-carregamento {
   display: block;
