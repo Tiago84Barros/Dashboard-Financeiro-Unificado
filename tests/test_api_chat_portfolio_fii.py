@@ -126,16 +126,17 @@ def test_contexto_junta_carteira_fichas_armazem_e_mercado(monkeypatch):
     visto: dict = {}
     monkeypatch.setattr(fluxo_fii, "get_warehouse_detail_context", lambda tks: "ARMAZEM")
 
-    def bloco(**kw):
-        visto.update(kw)
+    def bloco(ativos, **kw):
+        visto.update(ativos)
         return "MERCADO"
     monkeypatch.setattr(cm, "bloco_contexto_mercado", bloco)
     monkeypatch.setattr(fluxo_fii.veredito, "anexar",
                         lambda txt, ativos, mercado: (txt, {"mercado": mercado, "ativos": ativos}))
     linhas = {"TEST11": {"ticker": "TEST11", "tipo": "Tijolo", "pvp": 0.9}}
-    texto, av = fluxo_fii.contexto(MODELO, "E o TEST11?", linhas)
+    texto, av = fluxo_fii.contexto(MODELO, "E o TEST11 contra o FORA11?", linhas)
     assert "[SINT11] peso na carteira=60.0%" in texto and "[TEST11] peso na carteira=40.0%" in texto
     assert texto.count(fluxo_fii.SEM_FICHA) == 1
     assert "metodo-sintetico" in texto and "ARMAZEM" in texto and "MERCADO" in texto
-    assert "TEST11" in visto["tickers_movimento"]
+    # A notícia vem por ``ativos``: a carteira inteira e o fundo citado de fora.
+    assert set(visto["fii"]) == {"SINT11", "TEST11", "FORA11"}
     assert av["mercado"] == "fii"

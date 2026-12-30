@@ -10,6 +10,43 @@ import numpy as np
 from core.fii_renda_recorrente import dy_divulgado
 
 
+def _pvp_medidos(posicoes: Iterable[tuple[object, object]]) -> tuple[list[tuple[float, float]], float]:
+    """(pares P/VP e peso utilizáveis, peso total). Um só critério de "medido"."""
+    medidos, total = [], 0.0
+    for pvp, peso in posicoes:
+        try:
+            w = float(peso)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(w) or w <= 0:
+            continue
+        total += w
+        try:
+            p = float(pvp)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(p) and p > 0:
+            medidos.append((p, w))
+    return medidos, total
+
+
+def ressalva_pvp(posicoes: Iterable[tuple[object, object]]) -> str:
+    """Sobre que parte do peso o P/VP da carteira foi tirado; vazio se for toda.
+
+    O agregado renormaliza sobre quem tem P/VP. Sem dizer a cobertura, 1% da
+    carteira medido apareceria como o P/VP da carteira inteira.
+    """
+    medidos, total = _pvp_medidos(posicoes)
+    if not medidos:
+        return "nenhum fundo com P/VP informado"
+    cobertura = sum(w for _, w in medidos) / total
+    if cobertura > 1 - 1e-6:
+        return ""
+    # Arredonda para baixo: 99,6% medido não pode aparecer como 100%.
+    pct = math.floor(cobertura * 100)
+    return f"medido em {pct if pct else 'menos de 1'}% do peso; o resto não tem P/VP"
+
+
 def pvp_da_carteira(posicoes: Iterable[tuple[object, object]]) -> float | None:
     """P/VP agregado da carteira: média HARMÔNICA ponderada pelo peso.
 
@@ -21,17 +58,11 @@ def pvp_da_carteira(posicoes: Iterable[tuple[object, object]]) -> float | None:
     de face.
 
     P/VP ausente, não finito ou não positivo fica de fora e o peso se
-    renormaliza sobre quem foi medido. Zero no lugar do ausente (o Dashboard
+    renormaliza sobre quem foi medido; quem mostra o número diz a cobertura com
+    :func:`ressalva_pvp`. Zero no lugar do ausente (o Dashboard
     Geral fazia ``pvp or 0``) puxava o agregado para baixo sem ninguém medir.
     """
-    medidos = []
-    for pvp, peso in posicoes:
-        try:
-            p, w = float(pvp), float(peso)
-        except (TypeError, ValueError):
-            continue
-        if math.isfinite(p) and math.isfinite(w) and p > 0 and w > 0:
-            medidos.append((p, w))
+    medidos, _ = _pvp_medidos(posicoes)
     if not medidos:
         return None
     return sum(w for _, w in medidos) / sum(w / p for p, w in medidos)

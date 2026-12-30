@@ -47,3 +47,31 @@ def test_carteira_por_liquidez_nao_vira_score_zero():
     cards = {c["rotulo"]: c for c in apfii.cards_carteira(model)}
     assert [cards[r]["valor"] for r in ("DY 12 meses", "P/VP", "Score médio")] == ["—"] * 3
     assert cards["Score médio"]["sub"] == "carteira por liquidez não pontua"
+
+
+def _cards(itens) -> dict:
+    return {c["rotulo"]: c for c in apfii.cards_carteira(_modelo(items=itens))}
+
+
+def test_pvp_parcial_diz_a_cobertura_e_nao_fala_da_carteira_inteira():
+    itens = [{"ticker": "TEST11", "weight": 0.01, "pvp": 0.5, "score": 60.0, "dy_12m": 0.1},
+             {"ticker": "SINT11", "weight": 0.99, "pvp": None, "score": None, "dy_12m": None}]
+    cards = _cards(itens)
+    assert cards["P/VP"]["valor"] == "0,50"
+    assert cards["P/VP"]["sub"] == "medido em 1% do peso; o resto não tem P/VP"
+    assert cards["Score médio"]["sub"].endswith("1 de 2 fundos pontuados")
+    assert "1 sem DY informado" in cards["DY 12 meses"]["sub"]
+
+
+def test_pvp_completo_segue_sendo_da_carteira_inteira():
+    assert _cards(_modelo()["items"])["P/VP"]["sub"] == "da carteira inteira"
+
+
+@pytest.mark.parametrize(("posicoes", "texto"), [
+    ([(0.9, 0.4), (1.1, 0.6)], ""),
+    ([(0.9, 0.996), (None, 0.004)], "medido em 99% do peso; o resto não tem P/VP"),
+    ([(0.9, 0.004), (float("nan"), 0.996)], "medido em menos de 1% do peso; o resto não tem P/VP"),
+    ([(None, 1.0)], "nenhum fundo com P/VP informado"), ([], "nenhum fundo com P/VP informado")])
+def test_ressalva_pvp(posicoes, texto):
+    from core.fii_presentation import ressalva_pvp
+    assert ressalva_pvp(posicoes) == texto

@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from core.avaliacao_portfolio_b3 import _card, _finito, metricas_salvas
-from core.fii_presentation import pvp_da_carteira
+from core.fii_presentation import pvp_da_carteira, ressalva_pvp
 
 TITULO = "🧠 Avaliação de Portfólio de FIIs"
 
@@ -62,14 +62,24 @@ def cards_carteira(model: Mapping[str, Any]) -> list[dict[str, str]]:
     """Os quatro cards da carteira salva: fundos, DY, P/VP e score."""
     items = list(model.get("items") or [])
     dy = dy_12m(model)
-    pvp = pvp_da_carteira([(it.get("pvp"), it.get("weight")) for it in items])
+    posicoes = [(it.get("pvp"), it.get("weight")) for it in items]
+    pvp = pvp_da_carteira(posicoes)
     score = score_medio(model)
+    # O DY gravado soma zero para o fundo sem DY (``_resumo_de_renda``).
+    sem_dy = sum("dy_12m" in it and _finito(it.get("dy_12m")) is None for it in items)
+    sub_dy = "divulgado, ponderado pelo peso; não é previsão"
+    if dy is not None and sem_dy:
+        sub_dy += f"; {sem_dy} sem DY informado, contado como zero"
+    pontuados = sum(_finito(it.get("score")) is not None for it in items)
+    sub_score = ("carteira por liquidez não pontua" if score is None
+                 else "scoring quantitativo" if pontuados == len(items)
+                 else f"scoring quantitativo; {pontuados} de {len(items)} fundos pontuados")
     return [
         _card("Fundos", str(len(items)), "na carteira"),
         _card("DY 12 meses", f"{dy * 100:.1f}%".replace(".", ",") if dy is not None else "—",
-              "divulgado, ponderado pelo peso; não é previsão"),
+              sub_dy),
         _card("P/VP", f"{pvp:.2f}".replace(".", ",") if pvp is not None else "—",
-              "da carteira inteira"),
+              ressalva_pvp(posicoes) or "da carteira inteira"),
         _card("Score médio", f"{score:.1f}".replace(".", ",") if score is not None else "—",
-              "scoring quantitativo" if score is not None else "carteira por liquidez não pontua"),
+              sub_score),
     ]

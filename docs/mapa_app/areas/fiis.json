@@ -294,7 +294,7 @@
         {
           "nome": "Carteira salva",
           "resumo": "Números e fundos da carteira",
-          "explicacao": "Cartões com a quantidade de fundos, o rendimento dos últimos 12 meses, o preço em relação ao patrimônio (P/VP) e a nota média. A carteira montada por liquidez não tem nota, e o cartão diz isso. Abaixo, os fundos com o peso de cada um.",
+          "explicacao": "Cartões com a quantidade de fundos, o rendimento dos últimos 12 meses, o preço em relação ao patrimônio (P/VP) e a nota média. Se falta o P/VP de algum fundo, o cartão diz quanto do peso foi medido. A carteira montada por liquidez não tem nota, e o cartão diz isso. Abaixo, os fundos com o peso de cada um.",
           "so_admin": false,
           "fonte": "core/avaliacao_portfolio_fii.py"
         },

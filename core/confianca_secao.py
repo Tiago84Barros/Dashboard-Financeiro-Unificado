@@ -131,6 +131,14 @@ NOTA_GLOBO = (
     "pela SEC (EUA) e pela CVM (B3), estado com mais imoveis pelo Status Invest "
     "e brapi (FIIs); fonte fora da nota: e ilustracao, nao entra em score nem "
     "em peso, e a tela conta quem ficou sem lugar")
+# A aba Avaliação de Portfólio (Empresas B3, Empresas Americanas e, desde
+# 29/12/2026, Seleção de FIIs) mostra cards do cenário econômico: ``public.macro``
+# no Brasil (``core.b3_data.load_macro_history``) e o FRED nos EUA
+# (``core.us_data.macro_observado``). Nenhum componente mede essas fontes.
+NOTA_MACRO_AVALIACAO = (
+    "a aba Avaliação de Portfólio mostra tambem o cenario economico "
+    "(tabela macro no Brasil, FRED nos EUA); fonte fora da nota: o frescor dela "
+    "nao e medido aqui")
 # Desde 23/12/2026 os chats do Portfólio Global e da Visao Geral de Investimentos
 # citam tambem "quanto de bolsa combina com a queda tolerada"
 # (``core.estrategia.encaixe_llm``) e quanto o aporte e o tempo pesam
@@ -739,6 +747,7 @@ def confianca_b3(engine=None) -> ConfiancaSecao:
     notas.append(nota_selic_mensal(engine))
     notas.append(NOTA_DETALHE_DO_CHAT)
     notas.append(NOTA_GLOBO)
+    notas.append(NOTA_MACRO_AVALIACAO)
     notas.append(nota_medicao_rota_valor())
     notas.append(nota_medicao_nota_fatores())
     notas.append(nota_medicao_filtro_lider())
@@ -934,6 +943,7 @@ def confianca_fii(engine=None) -> ConfiancaSecao:
     notas.append(NOTA_COTACAO_FII)
     notas.append(NOTA_DETALHE_DO_CHAT)
     notas.append(NOTA_GLOBO)
+    notas.append(NOTA_MACRO_AVALIACAO)
     return ConfiancaSecao("Seleção de FIIs", tuple(comps), u, tuple(notas))
 
 
@@ -1025,6 +1035,7 @@ def confianca_us(engine=None) -> ConfiancaSecao:
                                 f"nao medido: {type(exc).__name__}"))
     notas.append(NOTA_DETALHE_DO_CHAT)
     notas.append(NOTA_GLOBO)
+    notas.append(NOTA_MACRO_AVALIACAO)
     return ConfiancaSecao("Empresas Americanas", tuple(comps), u, tuple(notas))
 
 

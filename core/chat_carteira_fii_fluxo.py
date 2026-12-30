@@ -55,7 +55,7 @@ def contexto(pergunta: str, *, items: list[dict], scored: list[dict],
              reports: list[dict], prices: pd.DataFrame,
              scenario_provenance: dict[str, str] | None = None) -> tuple[str, dict]:
     """Contexto completo de uma pergunta: (texto, avaliações do veredito)."""
-    from core.contexto_mercado import bloco_contexto_mercado
+    from core.contexto_mercado import conjuntura_da_carteira
 
     texto = build_fii_chat_context(
         user_question=pergunta,
@@ -72,7 +72,12 @@ def contexto(pergunta: str, *, items: list[dict], scored: list[dict],
     detalhe = get_warehouse_detail_context(alvos)
     if detalhe:
         texto = texto + "\n\n" + detalhe
-    texto = texto + "\n\n" + bloco_contexto_mercado(tickers_movimento=alvos)
+    # A seleção inteira e o fundo citado de fora dela: notícia e pregão de cada um.
+    proprios = {str(it.get("ticker") or "").upper() for it in items}
+    pontuados = {str(r.get("ticker") or "").upper(): r for r in scored}
+    citados = [{"ticker": t, "segmento": (pontuados.get(t) or {}).get("segmento")}
+               for t in alvos if t not in proprios]
+    texto = texto + "\n\n" + conjuntura_da_carteira("fii", [*items, *citados])
     # Citados primeiro, depois a seleção por peso: o mesmo veredito da
     # Inteligência dos Ativos, conferido na resposta.
     return veredito.anexar(texto, [{"ticker": t} for t in alvos], mercado="fii")

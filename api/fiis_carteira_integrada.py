@@ -65,7 +65,11 @@ from core.fii_portfolio_v4 import (
     LIVE_PORTFOLIO_STRATEGY_ID,
     PortfolioPolicy,
 )
-from core.fii_presentation import enrich_review_presentation, pvp_da_carteira
+from core.fii_presentation import (
+    enrich_review_presentation,
+    pvp_da_carteira,
+    ressalva_pvp,
+)
 from core.fii_renda_recorrente import dy_divulgado, dy_recorrente
 from core.fii_selection_explanations import build_selection_reports
 from core.fii_tela import fii_logo_url, snapshot_as_of
@@ -430,7 +434,8 @@ def _tabela(items: list[dict], inputs: pd.DataFrame) -> dict:
 
 def _kpis(result: dict, items: list[dict], eligibility: dict,
           allocated_weight: float) -> list[dict]:
-    weighted_pvp = pvp_da_carteira((item.get("pvp"), item.get("weight")) for item in items)
+    posicoes_pvp = [(item.get("pvp"), item.get("weight")) for item in items]
+    weighted_pvp = pvp_da_carteira(posicoes_pvp)
     average_confidence = sum(float(item["confidence"]) * float(item["weight"])
                              for item in items) / allocated_weight
     corr_coverage = float((result.get("correlation_info") or {}).get("coverage") or 0)
@@ -440,6 +445,7 @@ def _kpis(result: dict, items: list[dict], eligibility: dict,
         _fci.card_de_renda_recorrente(result),
         _fci._card("P/VP ponderado",
                    f"{weighted_pvp:.2f}" if weighted_pvp is not None else "—",
+                   sub=ressalva_pvp(posicoes_pvp) or None, sub_color="#F6C90E",
                    accent="#B084F6"),
         _fci._card("Número efetivo", f"{result['effective_assets']:.1f}", accent="#F6C90E"),
         _fci._card("Confiança ponderada", f"{average_confidence:.0%}", accent="#00C896"),

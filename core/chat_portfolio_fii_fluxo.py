@@ -69,7 +69,7 @@ def texto_carteira(model: Mapping[str, Any], linhas: Mapping[str, Mapping[str, A
 def contexto(model: Mapping[str, Any], pergunta: str,
              linhas: Mapping[str, Mapping[str, Any]]) -> tuple[str, dict]:
     """Contexto completo de uma pergunta: (texto, avaliações do veredito)."""
-    from core.contexto_mercado import bloco_contexto_mercado
+    from core.contexto_mercado import conjuntura_da_carteira
 
     items = list(model.get("items") or [])
     alvos = tickers_para_detalhe(pergunta, items)
@@ -77,7 +77,10 @@ def contexto(model: Mapping[str, Any], pergunta: str,
     detalhe = get_warehouse_detail_context(alvos)
     if detalhe:
         partes.append(detalhe)
-    partes.append(bloco_contexto_mercado(tickers_movimento=alvos))
+    # A carteira inteira e o fundo citado de fora dela: notícia e pregão de cada um.
+    proprios = set(tickers_da_carteira(model))
+    citados = [{"ticker": t, "segmento": (linhas.get(t) or {}).get("segmento")} for t in alvos if t not in proprios]
+    partes.append(conjuntura_da_carteira("fii", items + citados))
     return veredito.anexar("\n\n".join(partes), [{"ticker": t} for t in alvos], mercado="fii")
 
 
