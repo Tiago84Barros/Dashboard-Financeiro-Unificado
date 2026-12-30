@@ -77,7 +77,7 @@ export function CorpoAvaliacao({ d, rotuloItens = "Empresas da carteira", childr
  * que a IA pede ficam no Streamlit; aqui vai só o texto. */
 function ChatPortfolioB3() {
   return (
-    <CarregaDados buscar={buscarChatPortfolioB3} chave="chat-portfolio-b3">
+    <CarregaDados discreto buscar={buscarChatPortfolioB3} chave="chat-portfolio-b3">
       {(info) => (
         <Chat info={info}
           enviar={(pergunta) => enviarChatPortfolioB3(pergunta)}

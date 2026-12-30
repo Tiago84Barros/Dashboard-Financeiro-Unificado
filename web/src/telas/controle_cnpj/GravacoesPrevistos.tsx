@@ -14,7 +14,7 @@ import type { Previstos } from "./tipos"
 export function NovaConta({ aberta, aoGravar }: { aberta: boolean; aoGravar: AoGravar }) {
   return (
     <Secao titulo="➕ Nova conta a pagar ou a receber" abertaInicial={aberta}>
-      <CarregaDados buscar={buscarOpcoesCnpj}>
+      <CarregaDados discreto buscar={buscarOpcoesCnpj}>
         {(o) => <FormLancamentoCnpj o={o} previstoPadrao aoGravar={aoGravar} />}
       </CarregaDados>
     </Secao>

@@ -70,7 +70,7 @@ export function DossieEmpresaEua({ symbol }: { symbol: string }) {
       <summary className="cursor-pointer text-sm font-semibold">📄 Dossiê, classificação e critérios avançados</summary>
       {aberto && (
         <div className="mt-3">
-          <CarregaDados buscar={() => buscarDossie(symbol)} chave={`dossie-eua-${symbol}`}>
+          <CarregaDados discreto buscar={() => buscarDossie(symbol)} chave={`dossie-eua-${symbol}`}>
             {(d) => <ConteudoDossieEua d={d} />}
           </CarregaDados>
         </div>

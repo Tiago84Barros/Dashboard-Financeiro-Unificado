@@ -134,7 +134,7 @@ export function ConteudoScoreB3({ s }: { s: ScoreB3 }) {
 export function ScoreEmpresaB3({ ticker }: { ticker: string }) {
   return (
     <Secao titulo="🏆 Score e critérios de avaliação">
-      <CarregaDados buscar={() => buscarScoreB3(ticker)} chave={`score-b3-${ticker}`}>
+      <CarregaDados discreto buscar={() => buscarScoreB3(ticker)} chave={`score-b3-${ticker}`}>
         {(s) => <ConteudoScoreB3 s={s} />}
       </CarregaDados>
     </Secao>

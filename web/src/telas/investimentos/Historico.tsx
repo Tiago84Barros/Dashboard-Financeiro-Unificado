@@ -319,7 +319,7 @@ function ProventosPorAtivo({ base, avisosAba }: { base: BasePorAtivo; avisosAba:
         </div>
       </div>
       </details>
-      <CarregaDados buscar={() => buscarProventosAtivo(filtros)} chave={JSON.stringify(filtros)}>
+      <CarregaDados discreto buscar={() => buscarProventosAtivo(filtros)} chave={JSON.stringify(filtros)}>
         {(d) => (
           <>
             {d.aviso && (

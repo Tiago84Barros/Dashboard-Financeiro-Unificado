@@ -1,14 +1,15 @@
 import { Casca } from "@/casca/Casca"
 import { Entrar } from "@/casca/Entrar"
 import { useSessao } from "@/casca/useSessao"
+import { AnimacaoCarregamento } from "@/kit/carregamento/AnimacaoCarregamento"
 
 export default function App() {
   const { estado, ler, entrou, sair } = useSessao()
   if (estado.fase === "carregando" || estado.fase === "saindo") {
     return (
-      <p role="status" className="p-6 text-sm" style={{ color: "var(--texto-suave)" }}>
-        {estado.fase === "saindo" ? "Saindo…" : "Carregando…"}
-      </p>
+      <div className="flex min-h-screen flex-col justify-center p-6">
+        <AnimacaoCarregamento texto={estado.fase === "saindo" ? "Saindo…" : "Carregando…"} />
+      </div>
     )
   }
   if (estado.fase === "saidaFalhou") {

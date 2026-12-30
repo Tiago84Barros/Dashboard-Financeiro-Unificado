@@ -94,7 +94,7 @@ export function EditorPrecoMedio() {
   const acao = useAcaoEditor(() => setVersao((v) => v + 1))
   return (
     <>
-      <Releitura buscar={buscarEditorPrecoMedio} versao={versao}>{(dados) => <Corpo dados={dados} acao={acao} />}</Releitura>
+      <Releitura discreto buscar={buscarEditorPrecoMedio} versao={versao}>{(dados) => <Corpo dados={dados} acao={acao} />}</Releitura>
       {acao.recado?.tom === "ok" && (
         <button type="button" className={`mt-2 ${classeBotao}`} style={estiloBotao} onClick={() => window.location.reload()}>
           Recarregar a tela para ver os números recalculados

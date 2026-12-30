@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { useDados } from "@/hooks/useDados"
+import { Carregando } from "@/kit/CarregaDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { corDoTom } from "@/lib/tons"
 import type { Tom } from "@/types"
@@ -357,10 +358,6 @@ function Painel({ dados, versao, filtro, texto, atualizando, mudar, digitar, rec
       )}
     </div>
   )
-}
-
-function Carregando() {
-  return <p role="status" style={estiloSuave}>Carregando…</p>
 }
 
 function Falha({ mensagem, tentar }: { mensagem: string; tentar: () => void }) {

@@ -26,7 +26,7 @@ const mudo = { color: "var(--texto-suave)" } as const
 function ChatCartao({ p }: { p: ParamsCartao }) {
   const chave = JSON.stringify(p)
   return (
-    <CarregaDados chave={`chat-cartao-${chave}`} buscar={() => buscarChatCartao(p)}>
+    <CarregaDados discreto chave={`chat-cartao-${chave}`} buscar={() => buscarChatCartao(p)}>
       {(info) => (
         <Chat key={chave} info={info} rotulo="Chat do cartão"
               enviar={(pergunta) => enviarChatCartao(pergunta, p)}

@@ -84,7 +84,7 @@ export function PainelAporte({ p, aoMudarAporte }: { p: PlanoAportePg; aoMudarAp
 /** Busca o plano para o valor guardado na tela (que sobrevive à troca do alvo do motor). */
 export function Aporte({ aporte, aoMudarAporte }: { aporte: number; aoMudarAporte: (v: number) => void }) {
   return (
-    <CarregaDados buscar={() => buscarAporte(aporte)} chave={String(aporte)}>
+    <CarregaDados discreto buscar={() => buscarAporte(aporte)} chave={String(aporte)}>
       {(p) => <PainelAporte p={p} aoMudarAporte={aoMudarAporte} />}
     </CarregaDados>
   )

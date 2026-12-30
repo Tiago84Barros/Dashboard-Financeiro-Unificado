@@ -25,7 +25,7 @@ export function AbaAvaliacaoFii() {
             relatorios={{ rotulo: "Relatórios por fundo", titulo: "🏬 Relatórios por Fundo" }}
             tituloAlocacao="🎯 Alocação do Modelo (Quanti + Quali)"
           />
-          <CarregaDados buscar={buscarChatPortfolioFii} chave="chat-portfolio-fii">
+          <CarregaDados discreto buscar={buscarChatPortfolioFii} chave="chat-portfolio-fii">
             {(info) => (
               <Chat info={info} enviar={(pergunta) => enviarChatPortfolioFii(pergunta)} limpar={limparChatPortfolioFii} />
             )}

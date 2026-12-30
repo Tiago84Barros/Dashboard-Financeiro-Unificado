@@ -256,7 +256,7 @@ function BlocoCategorias({ versao, tipo, setTipo, g }: {
           <option value="investimento">Investimento</option>
         </select>
       </label>
-      <CarregaDados buscar={() => buscarCategorias(tipo)} chave={`${tipo}#${versao}`}>
+      <CarregaDados discreto buscar={() => buscarCategorias(tipo)} chave={`${tipo}#${versao}`}>
         {(dados) => <ConteudoCategorias key={`${tipo}#${versao}`} dados={dados} gravar={gravar} ocupado={ocupado} />}
       </CarregaDados>
     </Bloco>

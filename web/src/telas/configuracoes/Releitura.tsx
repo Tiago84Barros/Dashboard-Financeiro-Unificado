@@ -1,14 +1,15 @@
 import { type ReactNode, useState } from "react"
 import { useDados } from "@/hooks/useDados"
-import { classeBotao, estiloBotao, estiloSuave } from "./estilos"
+import { Carregando } from "@/kit/CarregaDados"
+import { classeBotao, estiloBotao } from "./estilos"
 
 /**
  * Como `CarregaDados`, mas uma releitura (nova `versao`) segue mostrando a
  * leitura anterior até a nova chegar: o resultado de uma ação, ao lado do
  * botão, não some no "Carregando…".
  */
-export function Releitura<T>({ buscar, versao, children }: {
-  buscar: () => Promise<T>; versao: number; children: (dados: T) => ReactNode
+export function Releitura<T>({ buscar, versao, discreto, children }: {
+  buscar: () => Promise<T>; versao: number; discreto?: boolean; children: (dados: T) => ReactNode
 }) {
   const { estado, recarregar } = useDados(buscar, String(versao))
   const [ultima, setUltima] = useState<T | null>(null)
@@ -16,7 +17,7 @@ export function Releitura<T>({ buscar, versao, children }: {
   if (estado.tipo === "ok" && ultima !== estado.dados) setUltima(estado.dados)
   if (estado.tipo === "ok") return <>{children(estado.dados)}</>
   if (estado.tipo === "carregando") {
-    return ultima !== null ? <>{children(ultima)}</> : <p role="status" style={estiloSuave}>Carregando…</p>
+    return ultima !== null ? <>{children(ultima)}</> : <Carregando discreto={discreto} />
   }
   return (
     <div role="alert" style={{ color: "var(--cor-negativo)" }}>
