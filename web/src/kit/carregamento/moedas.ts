@@ -1,6 +1,7 @@
 /**
  * As contas da animação de carregamento: moedas caem, formam pilhas cada vez mais altas e
  * uma linha de alta passa por cima delas. É ilustração, sem dado nenhum do usuário.
+ * As moedas são feitas como o globo: letras verdes que giram, com um brilho que desce por elas.
  *
  * Tudo é função do tempo: quem desenha só passa os segundos e recebe onde cada coisa está.
  */
@@ -17,9 +18,16 @@ const TOTAL = PILHAS.reduce((a, b) => a + b, 0)
 const ENTRE_MOEDAS = 0.1
 const QUEDA = 0.4
 const BASE = 178
-const DEGRAU = 9
+const DEGRAU = 12
 /** Espessura da moeda. */
-export const ESPESSURA = 7
+export const ESPESSURA = 10
+/** Quanto a face da moeda aparece achatada, vista de lado. */
+export const ACHATADO = 0.3
+
+/** O mesmo alfabeto das letras do globo (`globo/cena.ts`). */
+const LETRAS = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン0123456789$%+=<>*#"
+/** Distância entre as letras em volta da moeda, em pixels. */
+const ENTRE_LETRAS = 8.5
 
 export interface Moeda { x: number; y: number; raio: number }
 export interface Quadro {
@@ -33,13 +41,42 @@ export interface Quadro {
 const limitar = (x: number) => Math.max(0, Math.min(1, x))
 const suave = (x: number) => { const u = limitar(x); return u * u * (3 - 2 * u) }
 
+const sorte = (n: number) => { const x = Math.sin(n * 91.3458) * 47453.5453; return x - Math.floor(x) }
+
+export interface Letra { x: number; y: number; letra: string; brilho: number; largura: number }
+
+/** As letras da borda da moeda que estão de frente, aos `s` segundos. `largura` (0 a 1) é o
+ *  quanto a letra se estreita ao virar para o lado. */
+export function letrasDaMoeda({ x, y, raio }: Moeda, semente: number, s: number): Letra[] {
+  const quantas = Math.round((Math.PI * 2 * raio) / ENTRE_LETRAS)
+  const giro = s * 0.5 + sorte(semente) * Math.PI * 2
+  const letras: Letra[] = []
+  for (let i = 0; i < quantas; i++) {
+    const angulo = (i / quantas) * Math.PI * 2 + giro
+    const frente = Math.cos(angulo)
+    if (frente < 0.15) continue
+    const n = semente * 53 + i
+    // O brilho do globo: uma cabeça clara que desce pela pilha e deixa cauda.
+    const volta = s * 0.45 + sorte(Math.round(x)) - y / 150
+    const cabeca = Math.exp(-(volta - Math.floor(volta)) * 5)
+    letras.push({
+      x: x + raio * Math.sin(angulo),
+      y: y - ESPESSURA / 2 + raio * ACHATADO * frente,
+      letra: LETRAS[Math.floor(sorte(n + Math.floor(s * 1.4 + sorte(n) * 10) * 7) * LETRAS.length)],
+      brilho: Math.min(1, 0.35 + 0.65 * frente) * (0.55 + 0.45 * cabeca),
+      largura: frente,
+    })
+  }
+  return letras
+}
+
 /** O desenho aos `s` segundos, para uma tela com `largura` pixels. */
 export function quadro(largura: number, s: number): Quadro {
   const t = s % CICLO
   const util = Math.min(largura - 40, 520)
   const x0 = (largura - util) / 2
   const passo = util / PILHAS.length
-  const raio = Math.min(26, passo * 0.4)
+  const raio = Math.min(30, passo * 0.42)
   const centro = (i: number) => x0 + passo * (i + 0.5)
 
   const moedas: Moeda[] = []

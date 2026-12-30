@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { Carregando } from "@/kit/CarregaDados"
 import { AnimacaoCarregamento } from "./AnimacaoCarregamento"
-import { ALTURA, CICLO, PILHAS, PRONTO, quadro } from "./moedas"
+import { ALTURA, CICLO, ESPESSURA, PILHAS, PRONTO, letrasDaMoeda, quadro } from "./moedas"
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
@@ -65,7 +65,7 @@ describe("moedas que viram patrimônio", () => {
     const { linha, moedas } = quadro(560, PRONTO)
     linha.forEach(([x, y], i) => {
       if (i) expect(y).toBeLessThanOrEqual(linha[i - 1][1])
-      expect(y).toBeLessThan(Math.min(...moedas.filter((m) => m.x === x).map((m) => m.y)) - 7)
+      expect(y).toBeLessThan(Math.min(...moedas.filter((m) => m.x === x).map((m) => m.y)) - ESPESSURA)
     })
   })
 
@@ -81,6 +81,20 @@ describe("moedas que viram patrimônio", () => {
       const { moedas } = quadro(largura, PRONTO)
       expect(moedas[PILHAS[0]].x - moedas[0].x).toBeGreaterThan(moedas[0].raio * 2)
     }
+  })
+
+  it("as letras ficam dentro da moeda, giram e trocam com o tempo", () => {
+    const moeda = quadro(560, PRONTO).moedas[0]
+    const letras = letrasDaMoeda(moeda, 0, 1)
+    expect(letras.length).toBeGreaterThan(4)
+    for (const l of letras) {
+      expect(Math.abs(l.x - moeda.x)).toBeLessThanOrEqual(moeda.raio)
+      expect(l.letra).toBeTruthy()
+      expect(l.brilho).toBeGreaterThan(0)
+      expect(l.brilho).toBeLessThanOrEqual(1)
+    }
+    expect(letrasDaMoeda(moeda, 0, 1)).toEqual(letras)
+    expect(letrasDaMoeda(moeda, 0, 1.5)[0].x).not.toBe(letras[0].x)
   })
 
   it("some antes de recomeçar", () => {
