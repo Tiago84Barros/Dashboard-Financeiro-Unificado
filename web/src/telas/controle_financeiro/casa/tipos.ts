@@ -22,4 +22,4 @@ export interface Casa extends Pick<Imovel, "id" | "nome" | "tipo" | "area_m2" | 
   partes: { valor: number; divida: number; sua: number }[]
   lembretes: string[]
 }
-export interface CasaFinanciada { aviso: string; avisos: string[]; casas: Casa[] }
+export interface CasaFinanciada { avisos: string[]; casas: Casa[] }

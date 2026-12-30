@@ -31,14 +31,15 @@ describe("Tela Controle Financeiro", () => {
     render(<TelaControleFinanceiro />)
     await screen.findByTestId("kpi-renda")
     fireEvent.click(screen.getByRole("tab", { name: "🏠 Casa financiada" }))
-    expect(await screen.findByRole("heading", { name: "Casa financiada" })).toBeInTheDocument()
+    expect(await screen.findByRole("region", { name: "Casa financiada" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Casa financiada" })).not.toBeInTheDocument()
     expect(window.location.hash).toContain("aba=casa_financiada")
   })
 
   it("salvar um lançamento relê a Casa financiada sem sair da aba", async () => {
     window.location.hash = "#/controle_financeiro?aba=casa_financiada"
     const { lidos } = mockarGravacao({ base: baseFixture, opcoes: opcoesLancamentoSintetica,
-      "casa-financiada": { aviso: "", avisos: [], casas: [] } })
+      "casa-financiada": { avisos: [], casas: [] } })
     const leituras = () => lidos.filter((c) => c === "/api/casa-financiada").length
     render(<TelaControleFinanceiro />)
     fireEvent.click(await screen.findByRole("button", { name: "➕ Novo lançamento" }))
