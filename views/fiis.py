@@ -1835,8 +1835,9 @@ def _carteira_integrada(preferences: dict):
     show = _enrich_portfolio_view(show, specific_metrics)
     table_slot = st.empty()
     _render_portfolio_table(table_slot, show)
-    from core.fii_presentation import pvp_da_carteira
-    weighted_pvp = pvp_da_carteira((item.get("pvp"), item.get("weight")) for item in items)
+    from core.fii_presentation import pvp_da_carteira, ressalva_pvp
+    posicoes_pvp = [(item.get("pvp"), item.get("weight")) for item in items]
+    weighted_pvp = pvp_da_carteira(posicoes_pvp)
     average_confidence = sum(float(item["confidence"]) * float(item["weight"])
                              for item in items) / allocated_weight
     k1, k2, k3 = st.columns(3)
@@ -1847,6 +1848,7 @@ def _carteira_integrada(preferences: dict):
     k2.markdown(_card_de_renda_recorrente(result), unsafe_allow_html=True)
     k3.markdown(_kpi_html("P/VP ponderado",
                           f"{weighted_pvp:.2f}" if weighted_pvp is not None else "—",
+                          sub=ressalva_pvp(posicoes_pvp) or None, sub_color="#F6C90E",
                           accent="#B084F6"), unsafe_allow_html=True)
     k4, k5, k6 = st.columns(3)
     k4.markdown(_kpi_html("Número efetivo", f"{result['effective_assets']:.1f}",

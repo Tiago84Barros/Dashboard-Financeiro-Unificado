@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { Chat } from "@/kit/Chat"
@@ -24,12 +25,21 @@ const tomDoDelta = (cor: boolean | null): Tom => (cor === true ? "positivo" : co
 export function AbaAvaliacaoB3() {
   return (
     <CarregaDados buscar={buscarAvaliacaoB3} chave="avaliacao-b3">
-      {(d) => <Avaliacao d={d} />}
+      {(d) => (
+        <CorpoAvaliacao d={d}>
+          <PainelAnaliseLlm />
+          <ChatPortfolioB3 />
+        </CorpoAvaliacao>
+      )}
     </CarregaDados>
   )
 }
 
-function Avaliacao({ d }: { d: AvaliacaoB3 }) {
+/** O corpo da aba, também usado na Seleção de FIIs. `children` (a análise por LLM e o
+ * chat) só aparece com uma carteira salva válida. */
+export function CorpoAvaliacao({ d, rotuloItens = "Empresas da carteira", children }: {
+  d: AvaliacaoB3; rotuloItens?: string; children?: ReactNode
+}) {
   return (
     <div className="space-y-6 pt-4">
       <header>
@@ -43,7 +53,7 @@ function Avaliacao({ d }: { d: AvaliacaoB3 }) {
         </div>
       )}
       <Avisos avisos={d.avisos} />
-      {d.carteira && <Carteira c={d.carteira} />}
+      {d.carteira && <Carteira c={d.carteira} rotuloItens={rotuloItens} />}
       {d.portao && (
         <details open={d.portao.aberto} className="rounded-lg border p-3" style={caixa}>
           <summary className="cursor-pointer font-semibold">{d.portao.titulo}</summary>
@@ -58,8 +68,7 @@ function Avaliacao({ d }: { d: AvaliacaoB3 }) {
       )}
       {d.macro && <Macro m={d.macro} />}
       <DetalhesTecnicos detalhes={d.detalhes} />
-      {d.estado === "ok" && <PainelAnaliseLlm />}
-      {d.estado === "ok" && <ChatPortfolioB3 />}
+      {d.estado === "ok" && children}
     </div>
   )
 }
@@ -68,7 +77,7 @@ function Avaliacao({ d }: { d: AvaliacaoB3 }) {
  * que a IA pede ficam no Streamlit; aqui vai só o texto. */
 function ChatPortfolioB3() {
   return (
-    <CarregaDados buscar={buscarChatPortfolioB3} chave="chat-portfolio-b3">
+    <CarregaDados discreto buscar={buscarChatPortfolioB3} chave="chat-portfolio-b3">
       {(info) => (
         <Chat info={info}
           enviar={(pergunta) => enviarChatPortfolioB3(pergunta)}
@@ -78,7 +87,7 @@ function ChatPortfolioB3() {
   )
 }
 
-function Carteira({ c }: { c: NonNullable<AvaliacaoB3["carteira"]> }) {
+function Carteira({ c, rotuloItens }: { c: NonNullable<AvaliacaoB3["carteira"]>; rotuloItens: string }) {
   return (
     <section aria-label={c.nome} className="space-y-3">
       <h3 className="text-lg font-semibold">📂 {c.nome}</h3>
@@ -88,7 +97,7 @@ function Carteira({ c }: { c: NonNullable<AvaliacaoB3["carteira"]> }) {
                    tom={TOM_DA_FAIXA[k.mod] ?? "texto"} />
         ))}
       </div>
-      <ul aria-label="Empresas da carteira" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <ul aria-label={rotuloItens} className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {c.itens.map((it) => <Item key={it.ticker} it={it} />)}
       </ul>
     </section>

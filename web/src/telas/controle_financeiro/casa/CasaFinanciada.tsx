@@ -3,7 +3,6 @@ import { Avisos } from "@/kit/Avisos"
 import { CarregaDados, Carregando, FalhaAoCarregar } from "@/kit/CarregaDados"
 import { Cartao } from "@/kit/Cartao"
 import { Chat } from "@/kit/Chat"
-import { Secao } from "@/kit/Secao"
 import { areaM2 } from "@/lib/format"
 import { estiloSuave } from "@/telas/configuracoes/estilos"
 import { textoDaCompra } from "@/telas/investimentos/imoveis/ImoveisDividas"
@@ -26,18 +25,18 @@ function BlocoCasa({ casa }: { casa: Casa }) {
 function ChatCasa() {
   return (
     <div className="mt-6">
-      <CarregaDados buscar={buscarChatCasa} chave="chat-casa">
+      <CarregaDados discreto buscar={buscarChatCasa} chave="chat-casa">
         {(info) => <Chat info={info} rotulo="Conversa sobre o financiamento da casa" enviar={enviarChatCasa} limpar={limparChatCasa} />}
       </CarregaDados>
     </div>
   )
 }
 
-/** Só leitura: os números saem do banco a cada abertura. */
+/** Só leitura: os números saem do banco a cada abertura. A aba já dá o nome: sem título nem introdução. */
 export function CasaFinanciada() {
   const { estado, recarregar } = useDados(buscarCasa)
   return (
-    <Secao titulo="Casa financiada" subtitulo={estado.tipo === "ok" ? estado.dados.aviso : undefined}>
+    <section className="entrada mt-8" aria-label="Casa financiada">
       {estado.tipo === "carregando" && <Carregando />}
       {estado.tipo === "erro" && <FalhaAoCarregar mensagem={estado.mensagem} recarregar={recarregar} />}
       {estado.tipo === "ok" && (
@@ -48,6 +47,6 @@ export function CasaFinanciada() {
           {estado.dados.casas.length > 0 && <ChatCasa />}
         </>
       )}
-    </Secao>
+    </section>
   )
 }

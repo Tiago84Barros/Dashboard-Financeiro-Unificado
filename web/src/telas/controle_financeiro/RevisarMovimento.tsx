@@ -151,7 +151,7 @@ function Painel({ linhas, o, aoGravar }: { linhas: Movimento[]; o: OpcoesExtrato
 export function RevisarMovimento({ linhas, aoGravar }: { linhas: LinhaExtrato[]; aoGravar: (mensagem: string) => void }) {
   const comId = linhas.filter((l): l is Movimento => l.id !== null && l.id !== "")
   return (
-    <CarregaDados chave="opcoes-extrato" buscar={buscarOpcoesExtrato}>
+    <CarregaDados discreto chave="opcoes-extrato" buscar={buscarOpcoesExtrato}>
       {(o) => {
         if (!o.disponivel) return <p className="text-sm" style={estiloSuave}>{o.aviso ?? "A edição não está disponível no momento."}</p>
         if (comId.length === 0) return <p className="text-sm" style={estiloSuave}>{MSG_SEM_MOVIMENTO}</p>

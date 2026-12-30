@@ -46,7 +46,7 @@ __all__ = [
 ]
 
 TITULO = "Seleção de FIIs"
-SUBTITULO = ("Universo disponível, busca de ativo, carteira-modelo e retrospectiva "
+SUBTITULO = ("Universo disponível, busca de ativo, carteira-modelo e avaliação de portfólio "
              "de fundos imobiliários.")
 TEXTO_APROVADO = ("Cobertura, confiança e validação atendidas — "
                   "apta à publicação como Carteira Modelo.")

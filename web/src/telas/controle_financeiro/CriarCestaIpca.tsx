@@ -71,7 +71,7 @@ export function CriarCestaIpca({ aoGravar }: { aoGravar: () => void }) {
       </button>
       {aberto && (
         <div className="mt-3">
-          <CarregaDados chave="grupos-cesta-ipca" buscar={buscarGruposCestaIpca}>
+          <CarregaDados discreto chave="grupos-cesta-ipca" buscar={buscarGruposCestaIpca}>
             {(g) => <Formulario g={g} aoGravar={aoGravar} />}
           </CarregaDados>
         </div>

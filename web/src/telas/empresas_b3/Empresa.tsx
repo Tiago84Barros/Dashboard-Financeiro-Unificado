@@ -276,7 +276,7 @@ function Analise({ d, aoAbrir }: { d: AnaliseEmpresaB3; aoAbrir: (ticker: string
 /** O chat do ativo fecha a análise, como no Streamlit; uma conversa por empresa. */
 function ChatAtivo({ ticker }: { ticker: string }) {
   return (
-    <CarregaDados buscar={() => buscarChatAtivoB3(ticker)} chave={`chat-ativo-b3-${ticker}`}>
+    <CarregaDados discreto buscar={() => buscarChatAtivoB3(ticker)} chave={`chat-ativo-b3-${ticker}`}>
       {(info) => (
         <Chat
           info={info}

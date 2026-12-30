@@ -71,8 +71,9 @@ export const enviarChatPortfolioEua = (pergunta: string, cenario: Record<string,
   postarJson<RespostaChat>(`${CHAT_PORTFOLIO}/mensagem`, { pergunta, cenario })
 export const limparChatPortfolioEua = () => postarJson<{ ok: boolean }>(`${CHAT_PORTFOLIO}/limpar`)
 /** 🚀 Executar Análise LLM: chama a LLM paga uma vez por empresa e mais uma no consolidado. */
+// A chave deixa repetir o pedido na espera longa sem pagar a LLM de novo.
 export const executarAnaliseLlmEua = (cenario: Record<string, number>) =>
-  postarJson<AnaliseLlmEua>(`${CHAT_PORTFOLIO}/analise`, { cenario })
+  postarJson<AnaliseLlmEua>(`${CHAT_PORTFOLIO}/analise`, { cenario, acompanhamento: crypto.randomUUID() })
 
 // Chat "💬 Converse sobre {ticker}" da análise da empresa: uma conversa por
 // ativo, guardada no servidor; a escrita é só o histórico, com o token.

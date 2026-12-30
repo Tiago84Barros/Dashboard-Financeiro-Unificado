@@ -168,7 +168,7 @@ function Painel({ d, ticker }: { d: BuscaFii; ticker: string }) {
 /** O chat do FII fecha a Busca, como no Streamlit; uma conversa por fundo. */
 function ChatAtivo({ ticker }: { ticker: string }) {
   return (
-    <CarregaDados buscar={() => buscarChatAtivoFii(ticker)} chave={`chat-ativo-fii-${ticker}`}>
+    <CarregaDados discreto buscar={() => buscarChatAtivoFii(ticker)} chave={`chat-ativo-fii-${ticker}`}>
       {(info) => (
         <Chat
           info={info}

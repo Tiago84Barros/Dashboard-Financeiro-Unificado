@@ -1,6 +1,7 @@
 import { type FormEvent, useId, useState } from "react"
 import { useDados } from "@/hooks/useDados"
 import { Avisos } from "@/kit/Avisos"
+import { Carregando } from "@/kit/CarregaDados"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { classeBotao, classeCampo, estiloBotao, estiloCampo, estiloPrimario, estiloSuave } from "@/telas/configuracoes/estilos"
 import { MostraRecado, type Recado } from "@/telas/configuracoes/ui"
@@ -377,7 +378,7 @@ export function Estrategia({ aoConcluir }: { aoConcluir?: (texto: string) => voi
         </div>
       )
     }
-    return <p role="status" className="text-sm" style={estiloSuave}>Carregando…</p>
+    return <Carregando />
   }
 
   return (

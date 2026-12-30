@@ -33,8 +33,6 @@ from core.user_context import require_user
 
 _log = logging.getLogger("api")
 
-AVISO = ("Acompanha o financiamento da casa onde você mora. Ela não entra nos investimentos, e "
-         "estes valores não se somam às outras contas do app.")
 AVISO_SEM_TR = ("A TR, o índice que corrige a dívida, não pôde ser lida agora. "
                 "O saldo mostrado não tem essa correção.")
 AVISO_OUTROS = "Seguro e tarifa são o que sobra do valor pago depois do abatimento e dos juros."
@@ -173,6 +171,6 @@ def _casa(registro: qd.RegistroImovel, casa: cf.CasaFinanciada) -> dict[str, Any
 def montar(hoje: date) -> dict[str, Any]:
     def bloco() -> dict[str, Any]:
         lido = ler(hoje)
-        return {"aviso": AVISO, "avisos": list(lido.avisos),
+        return {"avisos": list(lido.avisos),
                 "casas": [_casa(r, cf.montar_casa(r, lido.tr, hoje)) for r in lido.registros]}
     return _sem_detalhe(bloco, MSG_LEITURA)

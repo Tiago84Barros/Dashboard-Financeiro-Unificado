@@ -137,6 +137,7 @@ def test_restaura_como_o_dono_e_devolve_a_frase_do_streamlit(dubles, classe):
     ("b3", "api.empresas_b3_avaliacao", "_cache"),
     ("us", "api.empresas_americanas_avaliacao", "_cache"),
     ("fii", "api.fiis_carteira_integrada", "_resultado_cache"),
+    ("fii", "api.fiis_avaliacao", "_cache"),
 ])
 def test_restaurar_esvazia_o_cache_da_api_que_guarda_a_carteira_ativa(dubles, classe, modulo, cache):
     """A Avaliação (e o chat dela) e a Seleção integrada não servem a versão anterior."""
@@ -518,15 +519,18 @@ def test_fii_guardado_e_copia_que_o_chamador_nao_altera(gravacoes_fii):
     assert fiis_gravacao.ler(execucao)["port"] == PORT_FII
 
 
-def test_fii_salvar_esvazia_o_cache_da_selecao_integrada(gravacoes_fii):
-    import api.fiis_carteira_integrada as integrada
-    integrada._resultado_cache[("modelo",)] = (0.0, {"items": []})
+@pytest.mark.parametrize(("modulo", "cache"), [
+    ("api.fiis_carteira_integrada", "_resultado_cache"), ("api.fiis_avaliacao", "_cache")])
+def test_fii_salvar_esvazia_os_caches_da_carteira_ativa(gravacoes_fii, modulo, cache):
+    import importlib
+    guardado = getattr(importlib.import_module(modulo), cache)
+    guardado[("modelo",)] = (0.0, {"items": []})
     execucao = fiis_gravacao.guardar(PORT_FII, PARAMS_FII, METRICS_FII, [])
     try:
         assert _salvar_fii({"execucao": execucao}).status_code == 200
-        assert ("modelo",) not in integrada._resultado_cache
+        assert ("modelo",) not in guardado
     finally:
-        integrada._resultado_cache.pop(("modelo",), None)
+        guardado.pop(("modelo",), None)
 
 
 def test_fii_salvar_exige_o_token(gravacoes_fii):

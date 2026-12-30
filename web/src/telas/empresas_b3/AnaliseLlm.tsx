@@ -31,13 +31,20 @@ interface PropsPainel {
   textoFontes?: string | null
   textoConvite?: string
   tituloAlocacao?: string
+  textoEspera?: string
+  /** O que cada relatório cobre: "empresa" nas ações, "fundo" nos FIIs. */
+  relatorios?: { rotulo: string; titulo: string }
 }
+
+const RELATORIOS = { rotulo: "Relatórios por empresa", titulo: "🏢 Relatórios por Empresa" }
 
 export function PainelAnaliseLlm({
   executar: chamar = executarAnaliseLlmB3,
   textoFontes = TEXTO_FONTES,
   textoConvite = TEXTO_CONVITE,
   tituloAlocacao = "🎯 Alocação do Modelo (Quanti + Quali + Web)",
+  textoEspera = TEXTO_ESPERA,
+  relatorios = RELATORIOS,
 }: PropsPainel = {}) {
   const [rodando, setRodando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -72,17 +79,19 @@ export function PainelAnaliseLlm({
           </button>
         )}
       </div>
-      {rodando && <p role="status" className="text-sm" style={suave}>⏳ {TEXTO_ESPERA}</p>}
+      {rodando && <p role="status" className="text-sm" style={suave}>⏳ {textoEspera}</p>}
       {erro && <p role="alert" className="text-sm" style={{ color: "var(--cor-alerta)" }}>{erro}</p>}
       {!res && !rodando && !erro && (
         <div className="rounded-lg border p-3 text-sm" style={caixa}><TextoSimples texto={textoConvite} /></div>
       )}
-      {res && <Resultado r={res} tituloAlocacao={tituloAlocacao} />}
+      {res && <Resultado r={res} tituloAlocacao={tituloAlocacao} relatorios={relatorios} />}
     </section>
   )
 }
 
-function Resultado({ r, tituloAlocacao }: { r: AnaliseLlmB3; tituloAlocacao: string }) {
+function Resultado({ r, tituloAlocacao, relatorios }: {
+  r: AnaliseLlmB3; tituloAlocacao: string; relatorios: { rotulo: string; titulo: string }
+}) {
   return (
     <div className="space-y-6">
       {r.falha && <p role="alert" className="text-sm" style={{ color: "var(--cor-alerta)" }}>{r.falha}</p>}
@@ -90,8 +99,8 @@ function Resultado({ r, tituloAlocacao }: { r: AnaliseLlmB3; tituloAlocacao: str
       {r.consolidado && <Consolidado c={r.consolidado} />}
       {r.alocacao && r.alocacao.cards.length > 0 && <Alocacao a={r.alocacao} titulo={tituloAlocacao} />}
       {r.empresas.length > 0 && (
-        <section aria-label="Relatórios por empresa" className="space-y-2">
-          <h3 className="text-lg font-semibold">🏢 Relatórios por Empresa</h3>
+        <section aria-label={relatorios.rotulo} className="space-y-2">
+          <h3 className="text-lg font-semibold">{relatorios.titulo}</h3>
           {r.empresas.map((e) => <Empresa key={e.ticker} e={e} />)}
         </section>
       )}

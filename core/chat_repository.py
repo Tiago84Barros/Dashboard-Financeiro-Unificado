@@ -83,7 +83,8 @@ SECOES: tuple[Secao, ...] = (
     Secao("Portfólio Global", "portfolio_global", ("portfolio_global_chat_historico",)),
     Secao("Ativo individual (B3, EUA e FIIs)", "chat_ativo", ("chat_ativo_",)),
     Secao("Carteira por classe", "chat_carteira", ("chat_carteira_",)),
-    # Só existe na web: não há chave de sessão do Streamlit para limpar.
+    # Só existem na web: não há chave de sessão do Streamlit para limpar.
+    Secao("Análise de Portfólio de FIIs", "apfii", ()),
     Secao("Imóveis e dívidas", "imoveis_dividas", ()),
     Secao("Casa financiada", "casa_financiada", ()),
 )

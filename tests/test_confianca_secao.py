@@ -43,6 +43,20 @@ def test_secoes_com_chat_do_ativo_declaram_o_detalhe_do_armazem():
         assert NOTA_DETALHE_DO_CHAT in secao(engine=_EngineFora()).notas, secao.__name__
 
 
+def test_secoes_com_macro_na_avaliacao_declaram_a_fonte():
+    """A aba Avaliação de Portfólio mostra cards macro que nenhum componente
+    mede: as três seções dizem que a fonte existe e fica fora da nota."""
+    from core.confianca_secao import (
+        NOTA_MACRO_AVALIACAO,
+        confianca_b3,
+        confianca_fii,
+        confianca_us,
+    )
+
+    for secao in (confianca_b3, confianca_fii, confianca_us):
+        assert NOTA_MACRO_AVALIACAO in secao(engine=_EngineFora()).notas, secao.__name__
+
+
 def test_secoes_com_quanto_de_bolsa_no_chat_declaram_a_fonte():
     """Desde 23/12/2026 os chats do Portfolio Global e da Visao Geral de
     Investimentos citam a estrategia salva e a carteira de verdade (quanto de

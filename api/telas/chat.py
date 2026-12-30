@@ -1,8 +1,9 @@
 """Rotas dos chats da web (etapa 8). Toda escrita exige o token de partida."""
 from datetime import date
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from api import chat_ativo as ativo
@@ -12,6 +13,7 @@ from api import chat_controle_financeiro as controle_financeiro
 from api import chat_imoveis as imoveis
 from api import chat_portfolio_b3 as portfolio_b3
 from api import chat_portfolio_eua as portfolio_eua
+from api import chat_portfolio_fii as portfolio_fii
 from api import chat_portfolio_global as portfolio_global
 from api.chat_payload import (
     Classe,
@@ -22,6 +24,7 @@ from api.chat_payload import (
     responder,
 )
 from api.seguranca_escrita import exigir_token
+from api.tarefa_longa import executar
 from api.telas.controle_financeiro import _inteiro_ou_padrao
 from api.telas.fiis import CriteriosIntegrada, preferencias_integrada
 
@@ -85,20 +88,53 @@ def portfolio_b3_mensagem(corpo: PerguntaPortfolio) -> dict:
 
 
 class PedidoAnaliseB3(BaseModel):
-    """Sem campos: a análise roda sobre a carteira B3 salva."""
+    """A análise roda sobre a carteira B3 salva; só a chave da espera longa."""
     model_config = ConfigDict(extra="forbid")
+
+    acompanhamento: UUID | None = None
 
 
 @router.post("/portfolio-b3/analise", dependencies=[Depends(exigir_token)])
-def portfolio_b3_analise(corpo: PedidoAnaliseB3) -> dict:
+def portfolio_b3_analise(request: Request, corpo: PedidoAnaliseB3) -> dict:
     """Análise qualitativa da carteira salva: chama a LLM paga, uma de cada vez."""
     from api.empresas_b3_analise_llm import executar_analise
-    return executar_analise()
+    # Repetir com a mesma chave entra na mesma rodada: a IA paga roda uma vez só.
+    return executar(request, corpo.acompanhamento, executar_analise)
 
 
 @router.post("/portfolio-b3/limpar", dependencies=[Depends(exigir_token)])
 def portfolio_b3_limpar() -> dict:
     return portfolio_b3.limpar()
+
+
+@router.get("/portfolio-fii")
+def portfolio_fii_chat() -> dict:
+    return portfolio_fii.montar_chat()
+
+
+@router.post("/portfolio-fii/mensagem", dependencies=[Depends(exigir_token)])
+def portfolio_fii_mensagem(corpo: PerguntaPortfolio) -> dict:
+    return portfolio_fii.responder(corpo.pergunta)
+
+
+class PedidoAnaliseFii(BaseModel):
+    """A análise roda sobre a Carteira-modelo de FIIs salva; só a chave da espera longa."""
+    model_config = ConfigDict(extra="forbid")
+
+    acompanhamento: UUID | None = None
+
+
+@router.post("/portfolio-fii/analise", dependencies=[Depends(exigir_token)])
+def portfolio_fii_analise(request: Request, corpo: PedidoAnaliseFii) -> dict:
+    """Análise qualitativa da carteira salva: chama a LLM paga, uma de cada vez."""
+    from api.fiis_analise_llm import executar_analise
+    # Repetir com a mesma chave entra na mesma rodada: a IA paga roda uma vez só.
+    return executar(request, corpo.acompanhamento, executar_analise)
+
+
+@router.post("/portfolio-fii/limpar", dependencies=[Depends(exigir_token)])
+def portfolio_fii_limpar() -> dict:
+    return portfolio_fii.limpar()
 
 
 class PerguntaPortfolioEua(PerguntaPortfolio):
@@ -125,14 +161,17 @@ class PedidoAnaliseEua(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     cenario: dict[str, float] = {}
+    acompanhamento: UUID | None = None
 
 
 @router.post("/portfolio-eua/analise", dependencies=[Depends(exigir_token)])
-def portfolio_eua_analise(corpo: PedidoAnaliseEua) -> dict:
+def portfolio_eua_analise(request: Request, corpo: PedidoAnaliseEua) -> dict:
     """Análise qualitativa da carteira americana salva: LLM paga, uma de cada vez."""
     from api.empresas_americanas_analise_llm import executar_analise
     try:
-        return executar_analise(corpo.cenario)
+        # Repetir com a mesma chave entra na mesma rodada: a IA paga roda uma vez só.
+        return executar(request, corpo.acompanhamento,
+                        lambda: executar_analise(corpo.cenario), corpo.cenario)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 

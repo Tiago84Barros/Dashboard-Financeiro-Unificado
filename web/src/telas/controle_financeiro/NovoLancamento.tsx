@@ -96,7 +96,7 @@ export function NovoLancamento({ ano, mes, aoGravar }: { ano: number; mes: numbe
       </button>
       {aberto && (
         <div className="mt-3">
-          <CarregaDados chave={`${ano}-${mes}`} buscar={() => buscarOpcoesLancamento(ano, mes)}>
+          <CarregaDados discreto chave={`${ano}-${mes}`} buscar={() => buscarOpcoesLancamento(ano, mes)}>
             {(o) => <Formulario key={o.data_padrao} o={o} aoGravar={aoGravar} />}
           </CarregaDados>
         </div>

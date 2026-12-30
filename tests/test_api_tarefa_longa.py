@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from api import tarefa_longa as tl
 from api.main import app
+from api.seguranca_escrita import CABECALHO, TOKEN
 
 cliente = TestClient(app, base_url="http://127.0.0.1")
 CHAVE = UUID(int=7)
@@ -140,6 +141,30 @@ def test_rotas_de_criacao_respondem_202_e_depois_o_resultado(alvo, url, lenta, m
     assert (segunda.status_code, segunda.json()) == (200, {"ok": True})
     assert len(lenta.vezes) == 1
     assert "acompanhamento" not in str(lenta.vezes)
+
+
+@pytest.mark.parametrize(("rota", "modulo", "corpo", "args"), [
+    ("b3", "api.empresas_b3_analise_llm", {}, ()),
+    ("fii", "api.fiis_analise_llm", {}, ()),
+    ("eua", "api.empresas_americanas_analise_llm",
+     {"cenario": {"fed_funds": 6.5}}, ({"fed_funds": 6.5},)),
+])
+def test_analise_da_carteira_repetida_nao_paga_duas_vezes(lenta, monkeypatch, rota, modulo,
+                                                          corpo, args):
+    monkeypatch.setattr(f"{modulo}.executar_analise", lenta.funcao)
+    alarme = threading.Timer(1, lenta.solta.set)
+    alarme.start()
+
+    def pedir():
+        return cliente.post(f"/api/chat/portfolio-{rota}/analise", headers={CABECALHO: TOKEN},
+                            json={**corpo, "acompanhamento": str(CHAVE)})
+    assert pedir().status_code == 202
+    assert pedir().status_code == 202
+    alarme.cancel()
+    lenta.solta.set()
+    monkeypatch.setattr(tl, "ESPERA_S", 5)
+    assert pedir().json() == {"ok": True}
+    assert lenta.vezes == [args]
 
 
 def test_controle_invalido_segue_422(monkeypatch):

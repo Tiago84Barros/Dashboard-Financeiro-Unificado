@@ -387,3 +387,20 @@ def test_payload_da_carteira_nao_diz_mais_que_o_chat_fica_no_streamlit():
     assert "chat" not in integrada.NOTA_FORA_DA_WEB.lower()
     # O download da revisão também veio para a web: a nota não pode mais mandá-lo ao Streamlit.
     assert "download" not in integrada.NOTA_FORA_DA_WEB.lower()
+
+
+def test_contexto_pede_noticia_de_cada_fundo_da_selecao_e_do_citado(monkeypatch):
+    """Só ``tickers_movimento`` trazia o pregão e nunca o noticiário do fundo."""
+    import core.contexto_mercado as cm
+    visto: dict = {}
+    monkeypatch.setattr(fluxo_fii, "build_fii_chat_context", lambda **k: "SELECAO")
+    monkeypatch.setattr(fluxo_fii, "get_warehouse_detail_context", lambda tks: "")
+    monkeypatch.setattr(cm, "bloco_contexto_mercado",
+                        lambda ativos, **k: visto.update(ativos) or "MERCADO")
+    monkeypatch.setattr(fluxo_fii.veredito, "anexar", lambda txt, ativos, mercado: (txt, {}))
+    itens = [{"ticker": "TEST11", "segmento": "Logística", "weight": 1.0}]
+    texto, _ = fluxo_fii.contexto(
+        "E o FORA11?", items=itens, scored=[{"ticker": "FORA11", "segmento": "Papel"}],
+        methodology_rows=[], result={}, scenario=None, reports=[], prices=None)
+    assert "MERCADO" in texto
+    assert visto == {"fii": {"TEST11": "Logística", "FORA11": "Papel"}}

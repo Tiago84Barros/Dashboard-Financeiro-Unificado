@@ -99,7 +99,7 @@ export function AnaliseDesempenho({ subaba }: { subaba?: SubabaClasse } = {}) {
           </button>
         ))}
       </div>
-      <CarregaDados buscar={buscar} chave={periodo}>{(d) => <Conteudo d={d} />}</CarregaDados>
+      <CarregaDados discreto buscar={buscar} chave={periodo}>{(d) => <Conteudo d={d} />}</CarregaDados>
     </Secao>
   )
 }

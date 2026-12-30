@@ -75,5 +75,5 @@ function Conteudo({ c }: { c: CorrelacaoDados }) {
 
 /** Seção "Correlação entre ativos" da aba Dashboard: cartões, mapa de calor e pares. */
 export function Correlacao() {
-  return <CarregaDados buscar={buscarCorrelacao}>{(c) => <Conteudo c={c} />}</CarregaDados>
+  return <CarregaDados discreto buscar={buscarCorrelacao}>{(c) => <Conteudo c={c} />}</CarregaDados>
 }

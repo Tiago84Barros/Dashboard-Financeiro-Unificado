@@ -153,7 +153,7 @@ export function SecaoRelatorioAnalista({ buscar, chave }: { buscar: () => Promis
   return (
     <section aria-label="Relatório do analista" className="entrada mt-8">
       <h2 className="mb-3 text-lg font-semibold">🧭 Relatório do analista</h2>
-      <CarregaDados buscar={buscar} chave={chave}>{(r) => <ConteudoRelatorio r={r} />}</CarregaDados>
+      <CarregaDados discreto buscar={buscar} chave={chave}>{(r) => <ConteudoRelatorio r={r} />}</CarregaDados>
     </section>
   )
 }

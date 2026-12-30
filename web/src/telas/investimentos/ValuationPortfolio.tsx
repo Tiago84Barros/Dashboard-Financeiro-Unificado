@@ -29,7 +29,7 @@ function Conteudo({ p }: { p: ValuationPortfolioPayload }) {
 export function ValuationPortfolio() {
   return (
     <div className="mt-8" aria-label="Valuation médio do portfólio">
-      <CarregaDados buscar={buscarValuationPortfolio}>{(p) => <Conteudo p={p} />}</CarregaDados>
+      <CarregaDados discreto buscar={buscarValuationPortfolio}>{(p) => <Conteudo p={p} />}</CarregaDados>
     </div>
   )
 }

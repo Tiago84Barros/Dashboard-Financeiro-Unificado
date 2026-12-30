@@ -974,14 +974,15 @@ def ativos_da_carteira(classe: str, itens: Iterable[Mapping]) -> dict[str, dict[
     """Itens de UMA carteira de classe única no formato de :func:`bloco_contexto_mercado`.
 
     As carteiras B3 e EUA guardam o ticker em ``ticker`` (a americana às
-    vezes em ``symbol``) e o setor em ``setor``. Sem ativo, devolve ``{}`` e o
+    vezes em ``symbol``) e o setor em ``setor``; a de FIIs guarda
+    ``segmento``. Sem ativo, devolve ``{}`` e o
     bloco sai só com macro e manchetes gerais.
     """
     mapa: dict[str, str] = {}
     for it in itens or ():
         tk = str(it.get("ticker") or it.get("symbol") or "").strip().upper()
         if tk:
-            mapa[tk] = str(it.get("setor") or "")
+            mapa[tk] = str(it.get("setor") or it.get("segmento") or "")
     return {classe: mapa} if mapa else {}
 
 
@@ -1082,7 +1083,7 @@ def conjuntura_da_empresa(classe: str, ticker: str, setor: str | None,
 
 def conjuntura_da_carteira(classe: str, itens: Iterable[Mapping], *,
                            as_of: datetime | None = None) -> str:
-    """Bloco de mercado de uma carteira B3 ou EUA: macro, manchetes gerais e
+    """Bloco de mercado de uma carteira B3, FII ou EUA: macro, manchetes gerais e
     o noticiário de CADA ativo dela.
 
     O teto de itens cresce com a carteira: com teto fixo, uma carteira de 15

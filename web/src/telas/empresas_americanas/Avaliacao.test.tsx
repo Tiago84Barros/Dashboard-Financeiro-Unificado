@@ -233,7 +233,9 @@ describe("AbaAvaliacao — 🚀 Executar Análise LLM", () => {
     expect(await screen.findByRole("heading", { name: "🎯 Alocação do Modelo (Quanti + Quali)" })).toBeTruthy()
     expect(posts).toHaveLength(1)
     expect(posts[0].caminho).toBe("/api/chat/portfolio-eua/analise")
-    expect(posts[0].corpo).toEqual({ cenario: { fed_funds: 6.5 } })
+    expect(posts[0].corpo).toEqual({
+      cenario: { fed_funds: 6.5 }, acompanhamento: expect.stringMatching(/^[a-f0-9-]{36}$/),
+    })
     expect(posts[0].cabecalhos["X-Token"]).toBe("t")
     expect(screen.getByTestId("balanco-USBB").textContent).toContain("patrimônio líquido negativo")
   })

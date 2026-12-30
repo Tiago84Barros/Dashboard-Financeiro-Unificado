@@ -30,6 +30,7 @@ import statistics
 from datetime import date, timedelta
 from pathlib import Path
 
+from core.fii_renda_recorrente import dy_divulgado
 from core.inteligencia_ativos import arquivo_publicado
 from core.inteligencia_ativos import pares as p
 from core.inteligencia_ativos import valuation as v
@@ -364,7 +365,7 @@ def candidatos_fii(linhas: list[dict], art_fii: dict | None = None
         risco = abs(queda) * 100.0 if queda is not None and queda != 0 else None
         porte = _positivo(r.get("patrimonio_liquido"))
         metricas = {
-            "p_vp": _positivo(r.get("pvp")), "dividend_yield": _pct(r.get("dy_12m")),
+            "p_vp": _positivo(r.get("pvp")), "dividend_yield": _pct(dy_divulgado(r)),
             "cap_rate": _pct(r.get("implied_cap_rate")),
             "alavancagem": _pct(r.get("leverage")), "max_drawdown": risco,
             "liquidez_diaria": _num(r.get("liquidez_diaria")), "porte": porte,
@@ -398,7 +399,7 @@ def entradas_fii(linha: dict | None, art: dict | None) -> dict[str, v.Entrada]:
     saida = {
         "p_vp": (v.Entrada(excluida="patrimonio_negativo")
                  if pvp is not None and pvp <= 0 else entrada("p_vp", pvp)),
-        "dividend_yield": entrada("dividend_yield", _pct(linha.get("dy_12m"))),
+        "dividend_yield": entrada("dividend_yield", _pct(dy_divulgado(linha))),
     }
     tipo = _txt(linha.get("tipo"))
     # tipo desconhecido não prova que o fundo não é de tijolo

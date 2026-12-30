@@ -105,7 +105,7 @@ export function AbaCriacaoB3() {
       <h2 className="text-xl font-semibold">{spec?.titulo ?? TITULO}</h2>
       <Avisos avisos={spec?.avisos ?? []} />
       {spec && <NotaDivisao mercado="b3" />}
-      {carga.tipo === "carregando" && <div className="mt-4"><Carregando /></div>}
+      {carga.tipo === "carregando" && <div className="mt-4"><Carregando discreto /></div>}
       {carga.tipo === "erro" && <div className="mt-4"><FalhaAoCarregar mensagem={carga.mensagem} recarregar={recarregar} /></div>}
       {spec && (
         <AcoesPortfolio gerar={rodar} vazio={!!spec.vazio} bloqueado={execucao.tipo === "rodando"}
