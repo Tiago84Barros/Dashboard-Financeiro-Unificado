@@ -111,7 +111,8 @@ def itens_rota_valor(estado: dict | None, resultados: list[dict],
 
     pesos = {_norm(t): p for t, p in pesos.items()}
     exibir = exibir.assign(Ticker=exibir["Ticker"].map(_norm)).drop_duplicates("Ticker")
-    ordem = [t for t in exibir["Ticker"] if t in pesos]
+    # A lista do estudo traz a ordem pronta; a rota inteira segue a tabela.
+    ordem = [t for t in (estado.get("ordem") or exibir["Ticker"]) if t in pesos]
     ordem += sorted(t for t in pesos if t not in set(ordem))
     itens = itens_da_revisao(
         {"items": [{"ticker": t, "weight": pesos[t]} for t in ordem]},

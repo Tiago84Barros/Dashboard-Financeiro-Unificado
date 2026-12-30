@@ -12,6 +12,7 @@ qualitativa já executada), a camada ampla de ``core.llm_context_us``
 """
 from __future__ import annotations
 
+from core import us_lista_estudo
 from core.chat_memory import conversation_key
 from core.inteligencia_ativos import veredito
 from core.llm_b3 import chat_coerente
@@ -55,7 +56,10 @@ def contexto_base(model: dict, state: dict, macro: dict,
     linhas = ["PORTFÓLIO AMERICANO ATUALMENTE AVALIADO:"]
     linhas.append(f"  Nome: {model.get('name') or 'Carteira modelo EUA'}"
                   + (f" | Ano de compra: {model['ano_compra']}" if model.get("ano_compra") else ""))
-    linhas.append(f"  Nº de empresas: {len(items)}")
+    fundos = us_lista_estudo.e_do_estudo(model)
+    linhas.append(f"  Nº de {'fundos de índice' if fundos else 'empresas'}: {len(items)}")
+    if fundos:
+        linhas.append(f"  {us_lista_estudo.AVISO_IA}")
 
     setores: dict[str, float] = {}
     industrias: dict[str, float] = {}
@@ -72,7 +76,7 @@ def contexto_base(model: dict, state: dict, macro: dict,
     linhas.append("  Portão da Inteligência dos Ativos na criação (vetos e substituições):")
     linhas.extend(veredito.log_para_texto(veredito.log_do_payload(model.get("params_json"))))
 
-    linhas.append("\nEMPRESAS DA CARTEIRA (dados gravados na Criação de Portfólio):")
+    linhas.append(f"\n{'FUNDOS' if fundos else 'EMPRESAS'} DA CARTEIRA (dados gravados na Criação de Portfólio):")
     for it in por_peso:
         tk = str(it.get("ticker") or "").upper()
         meta = [f"peso={pesos.get(tk, 0.0)*100:.1f}%"]

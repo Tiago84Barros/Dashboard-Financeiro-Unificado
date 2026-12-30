@@ -11,18 +11,18 @@ import { GraficoPizza } from "@/kit/GraficoPizza"
 import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { Tabela } from "@/kit/Tabela"
-import type { Coluna } from "@/kit/Tabela"
+import type { Coluna, Valor } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { percentualDeFracao } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
-import { salvarCarteiraPadraoUS } from "@/telas/configuracoes/carteiraPadraoApi"
+import { salvarCarteiraEstudoUS, salvarCarteiraPadraoUS } from "@/telas/configuracoes/carteiraPadraoApi"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
 import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
 import { NotaDivisao } from "@/telas/investimentos/NotaDivisao"
 import { buscarCriacao, buscarPerfil, rodarCriacao } from "./api"
 import type {
-  CriacaoResultado, CriacaoSpec, DadosAlocacao, EstadoPerfil, KpiCriacao, ParametroCriacao, ValorControle,
+  CarteiraEstudoUS, CriacaoResultado, CriacaoSpec, DadosAlocacao, EstadoPerfil, FundoEstudoUS, KpiCriacao, ParametroCriacao, ValorControle,
 } from "./tipos"
 import { TrajetoriaMacro } from "./TrajetoriaMacro"
 import { ValidacaoHistoricaEua } from "./ValidacaoHistorica"
@@ -108,6 +108,7 @@ export function AbaCriacao() {
       <h2 className="text-xl font-semibold">{spec?.titulo ?? TITULO}</h2>
       <Avisos avisos={spec?.avisos ?? []} />
       {spec && <NotaDivisao mercado="us" />}
+      {spec && <SecaoCarteiraEstudo s={spec.estudo} aoSalvar={() => setSalvas((n) => n + 1)} />}
       {estado.tipo === "carregando" && <div className="mt-4"><Carregando /></div>}
       {estado.tipo === "erro" && <div className="mt-4"><FalhaAoCarregar mensagem={estado.mensagem} recarregar={recarregar} /></div>}
       {spec && (
@@ -439,5 +440,41 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
       )}
 
     </div>
+  )
+}
+
+const pctInteiro = (v: Valor) => `${Number(v).toFixed(0)}%`
+
+/** Os três fundos de índice do estudo, prontos para salvar. Fica antes da criação com
+ *  empresas e não muda nada nela. */
+function SecaoCarteiraEstudo({ s, aoSalvar }: { s: CarteiraEstudoUS; aoSalvar: () => void }) {
+  const salvar = useAcaoEditor(aoSalvar)
+  const colunas: Coluna<FundoEstudoUS>[] = [
+    { chave: "ticker", rotulo: s.colunas.ticker, valor: (l) => l.ticker },
+    { chave: "nome", rotulo: s.colunas.nome, valor: (l) => l.nome },
+    { chave: "carteira_pct", rotulo: s.colunas.carteira_pct, valor: (l) => l.carteira_pct, formatar: pctInteiro },
+    { chave: "patrimonio_pct", rotulo: s.colunas.patrimonio_pct, valor: (l) => l.patrimonio_pct, formatar: pctInteiro },
+  ]
+  return (
+    <section className="mt-6" aria-label={s.titulo}>
+      <h3 className="text-sm font-bold">{s.titulo}</h3>
+      <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
+      <div className="mt-2">
+        <Tabela rotulo={s.titulo} colunas={colunas} linhas={s.tabela} idLinha={(l) => l.ticker} />
+      </div>
+      <ul className="mt-2 list-disc rounded-md border p-2 pl-6 text-sm" style={caixa}>
+        {s.limites.map((l) => <li key={l}>{l}</li>)}
+      </ul>
+      <div className="mt-3 space-y-2">
+        <button type="button" title={s.salvar.ajuda} disabled={salvar.ocupado}
+                onClick={() => void salvar.rodar(salvarCarteiraEstudoUS)}
+                className="rounded-md px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
+          {salvar.ocupado ? "Salvando…" : s.salvar.botao}
+        </button>
+        <p className="text-xs" style={suave}>{s.salvar.ajuda}</p>
+        <RecadoDoEditor recado={salvar.recado} />
+      </div>
+    </section>
   )
 }

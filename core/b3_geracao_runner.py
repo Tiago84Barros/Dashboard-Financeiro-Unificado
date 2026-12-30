@@ -91,6 +91,8 @@ class UniversoB3:
     saidas_ult: dict[str, pd.Timestamp] = field(default_factory=dict)
     elegib_pit: dict[int, dict] | None = None
     parados_hoje: set[str] = field(default_factory=set)
+    #: Volume diário típico por ticker; vazio com o piso de liquidez desligado.
+    adtvs: dict[str, float] = field(default_factory=dict)
     taxa_selic_aa: float = 0.1075
     selic_hist: dict = field(default_factory=dict)
     interrupcao: Interrupcao | None = None
@@ -251,6 +253,7 @@ def preparar_universo(
                 "sem esse piso — trate os nomes finais como não verificados quanto "
                 "à negociabilidade.",
                 codigo="tela.portfolio_b3.filtro_liquidez_sem_volume")
+        u.adtvs = _adtvs
         if _adtvs:
             # Cobertura medida em quem passou no tamanho, como antes: o volume
             # das micro-caps falta mais, e contá-las desligaria o piso.

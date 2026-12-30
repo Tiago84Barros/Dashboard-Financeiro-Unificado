@@ -156,14 +156,16 @@ def _texto_do_mercado(mercado: str, pct: float) -> str:
     if mercado == "b3":
         cada = numero(round(cr.fatia_media(pct, cr.EMPRESAS_B3_MAX), 2))
         return (f"O estudo usou a rota de valor, com até {cr.EMPRESAS_B3_MAX} empresas (perto de "
-                f"{cada}% do patrimônio em cada) e a lista refeita todo abril.")
+                f"{cada}% do patrimônio em cada) e a lista refeita todo abril. Ela está na estratégia "
+                "Rota de valor desta tela e pode ser salva.")
     if mercado == "fii":
         cada = numero(round(cr.fatia_media(pct, cr.FUNDOS), 2))
         return (f"O estudo usou {cr.FUNDOS} fundos, perto de {cada}% do patrimônio em cada. "
+                f"A lista está no método \"Lista do estudo ({cr.FUNDOS} fundos)\" desta tela. "
                 "Com mais fundos na lista, a parte de cada um diminui.")
     return ("O estudo preencheu esta parte com três fundos de índice (ETFs), não com empresas "
-            "americanas escolhidas uma a uma. Esta tela escolhe empresas: o resultado do estudo "
-            "não vale para ela.")
+            "americanas escolhidas uma a uma. Os três podem ser salvos nesta tela. O resultado "
+            "do estudo não vale para as empresas escolhidas aqui.")
 
 
 def nota_de_criacao(mercado: str, politica: dict | None, motivo: str = "") -> dict[str, Any]:

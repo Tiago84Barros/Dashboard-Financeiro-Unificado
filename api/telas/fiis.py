@@ -89,6 +89,20 @@ def fiis_carteira_liquidez_montar(
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
+@router.get("/fiis/carteira/estudo/montar")
+def fiis_carteira_estudo_montar(request: Request, acompanhamento: UUID | None = None) -> dict:
+    """Monta a lista do estudo (10 fundos) com a vitrine de agora. Não grava."""
+
+    def criar() -> dict:
+        with acompanhar(acompanhamento, "estudo", "Carregando os dados dos FIIs") as progresso:
+            resultado = carteira.montar_estudo()
+            if resultado.get("gravacao"):
+                progresso.concluir()
+            return resultado
+
+    return executar(request, acompanhamento, criar)
+
+
 @router.get("/fiis/carteira/liquidez/aporte")
 def fiis_carteira_liquidez_aporte(
     tickers: Annotated[str, Query(max_length=900)],

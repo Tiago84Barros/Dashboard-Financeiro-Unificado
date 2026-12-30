@@ -26,18 +26,20 @@ from api.investimentos_payload import _json_seguro
 from api.progresso_portfolio import etapa
 from core import fii_carteira_gravacao as _fgr
 from core import fii_carteira_liquidez as _fcl
+from core import fii_lista_estudo as _fle
 from core import fii_metodo_liquidez as _fml
 
 _log = logging.getLogger("api")
 proteger_logger(_log)
 
-NOTA = ("Na web, a Carteira-modelo monta e salva os dois modos: Seleção integrada "
-        "e Diversificada por liquidez.")
+NOTA = ("Na web, a Carteira-modelo monta e salva os três modos: Seleção integrada, "
+        "Diversificada por liquidez e Lista do estudo.")
 NOTA_INTEGRADA = ("Na Seleção integrada, o download da revisão segue no modo legado "
                   "(Streamlit), na aba 💼 Carteira-modelo da Seleção de FIIs.")
 NOTA_SALVAR = ("A lista fica fixa enquanto a página estiver aberta. Salve a "
                "carteira-modelo para guardá-la até a revisão.")
 AVISO_FALHA_INESPERADA = "A carteira por liquidez não pôde ser montada agora."
+AVISO_FALHA_ESTUDO = "A lista do estudo não pôde ser montada agora."
 MODO_INTEGRADO = "Seleção integrada"
 
 #: Limites das entradas, os mesmos dos ``number_input`` do Streamlit.
@@ -55,9 +57,12 @@ def montar_spec() -> dict[str, Any]:
     padrao = _fml.RegraDiversificada()
     return {
         "nota": NOTA, "nota_integrada": NOTA_INTEGRADA,
-        "modos": [MODO_INTEGRADO, _fml.METODO_NOME], "modo_padrao": MODO_INTEGRADO,
+        "modos": [MODO_INTEGRADO, _fml.METODO_NOME, _fle.METODO_NOME],
+        "modo_padrao": MODO_INTEGRADO,
         "metodo_nome": _fml.METODO_NOME, "texto_metodo": _fcl.TEXTO_METODO,
         "o_que_nao_faz": _fcl.O_QUE_A_REGRA_NAO_FAZ,
+        "estudo": {"metodo_nome": _fle.METODO_NOME, "subtitulo": _fle.SUBTITULO,
+                   "texto_metodo": _fle.TEXTO_METODO, "limites": list(_fle.LIMITES)},
         "padrao": {
             "n_alvo": padrao.n_alvo,
             "liquidez_mi": padrao.liquidez_minima / 1e6,
@@ -118,13 +123,8 @@ def _textos_resultado(resultado: dict, formacao: date, snapshot_as_of: str) -> d
     return out
 
 
-def montar_liquidez(*, n_alvo: int, liquidez_mi: float, historico: int,
-                    tetos: dict[str, int], hoje: date | None = None) -> dict[str, Any]:
-    """Monta a carteira por liquidez com a vitrine de agora. Só lê.
-
-    ``ValueError`` quando a regra recusa um parâmetro (a rota devolve 422).
-    """
-    regra = _regra(n_alvo, liquidez_mi, historico, tetos)
+def _abrir_vitrine(aviso: str) -> tuple[dict[str, Any], Any]:
+    """O envelope da resposta e o quadro da vitrine; ``None`` quando não leu."""
     out: dict[str, Any] = {"falha": None, "detalhes": [], "avisos": [],
                            "resultado": None, "textos": None, "nota_salvar": NOTA_SALVAR,
                            "gravacao": None}
@@ -132,18 +132,31 @@ def montar_liquidez(*, n_alvo: int, liquidez_mi: float, historico: int,
         inputs = _mr.load_fii_methodology_inputs()
     except Exception as exc:  # noqa: BLE001 - a tela diz que falhou, não some
         _log.warning("Falha ao ler a vitrine de FIIs para a carteira", exc_info=True)
-        out["avisos"].append(AVISO_FALHA_INESPERADA)
+        out["avisos"].append(aviso)
         out["detalhes"].append(f"Leitura da vitrine de FIIs: {type(exc).__name__}.")
-        return out
+        return out, None
     falha = _fcl.falha_de_leitura(inputs.attrs, inputs.empty)
     if falha is not None:
         out["falha"] = {"titulo": falha["titulo"], "texto": falha["texto"]}
         out["detalhes"].append(f"A seleção não rodou porque {falha['causa_tecnica']}."
                                f"{falha['detalhe']} {falha['saida_tecnica']}")
-        return out
+        return out, None
     idade = _fcl.texto_idade_vitrine(inputs.attrs)
     if idade:
         out["detalhes"].append(idade)
+    return out, inputs
+
+
+def montar_liquidez(*, n_alvo: int, liquidez_mi: float, historico: int,
+                    tetos: dict[str, int], hoje: date | None = None) -> dict[str, Any]:
+    """Monta a carteira por liquidez com a vitrine de agora. Só lê.
+
+    ``ValueError`` quando a regra recusa um parâmetro (a rota devolve 422).
+    """
+    regra = _regra(n_alvo, liquidez_mi, historico, tetos)
+    out, inputs = _abrir_vitrine(AVISO_FALHA_INESPERADA)
+    if inputs is None:
+        return out
     formacao = hoje or date.today()
     snapshot_as_of = str(inputs.attrs.get("snapshot_as_of") or "")
     try:
@@ -168,6 +181,37 @@ def montar_liquidez(*, n_alvo: int, liquidez_mi: float, historico: int,
         *_fgr.payload_liquidez(resultado, snapshot_as_of=snapshot_as_of,
                                data_formacao=formacao.isoformat()),
         _fgr.motivos_liquidez(resultado))
+    return _json_seguro(out)
+
+
+def montar_estudo(*, hoje: date | None = None) -> dict[str, Any]:
+    """Monta a lista do estudo (10 fundos) com a vitrine de agora. Só lê."""
+    out, inputs = _abrir_vitrine(AVISO_FALHA_ESTUDO)
+    if inputs is None:
+        return out
+    formacao = hoje or date.today()
+    snapshot_as_of = str(inputs.attrs.get("snapshot_as_of") or "")
+    etapa("Conferindo quem pagou todo mês e formando a lista")
+    try:
+        resultado = _fle.montar_da_vitrine(
+            inputs.to_dict("records"), _mr.load_fii_rendimentos, formacao)
+    except _fle.RendimentosIndisponiveis:
+        falha = _fle.FALHA_RENDIMENTOS
+        out["falha"] = {"titulo": falha["titulo"], "texto": falha["texto"]}
+        out["detalhes"].append(falha["detalhe"])
+        return out
+    except Exception as exc:  # noqa: BLE001 - a tela diz que falhou, não some
+        _log.warning("Falha ao montar a lista do estudo", exc_info=True)
+        out["avisos"].append(AVISO_FALHA_ESTUDO)
+        out["detalhes"].append(f"Montagem da lista do estudo: {type(exc).__name__}.")
+        return out
+    out.update(data_formacao=formacao.isoformat(), snapshot_as_of=snapshot_as_of,
+               resultado=resultado,
+               textos=_fle.textos_resultado(resultado, formacao, snapshot_as_of))
+    out["gravacao"] = _gravacao.bloco(
+        *_fgr.payload_estudo(resultado, snapshot_as_of=snapshot_as_of,
+                             data_formacao=formacao.isoformat()),
+        _fgr.motivos_estudo(resultado))
     return _json_seguro(out)
 
 

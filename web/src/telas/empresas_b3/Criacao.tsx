@@ -24,7 +24,7 @@ import {
 } from "./api"
 import type {
   CartaoRotaB3, CelulaB3, ComparacaoB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, LiderB3, NotaFatoresB3,
-  ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SalvarLiderB3, ValorControleB3,
+  ListaEstudoB3, ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SalvarLiderB3, ValorControleB3,
 } from "./tipos"
 
 // Aba 🚀 Criação de Portfólio de Empresas B3 (etapas 6c1 e 3b). Monta a
@@ -347,6 +347,9 @@ function Resultado({ r, textos, comparacao, estrategia, escolher, aoSalvar }: {
       {(r.rota_valor || r.nota_fatores || r.lider) && comparacao && <Comparacao c={comparacao} />}
       {salvar && !r.erro && !r.vazio && <SalvarCarteira key={salvar.execucao} s={salvar} aoSalvar={aoSalvar} />}
       {estrategia === "rota_valor" && r.rota_valor && <SecaoRotaValor s={r.rota_valor} />}
+      {estrategia === "rota_valor" && r.rota_valor?.estudo && (
+        <SecaoListaEstudo s={r.rota_valor.estudo} aoSalvar={aoSalvar} />
+      )}
       {estrategia === "nota_fatores" && r.nota_fatores && <SecaoNotaFatores s={r.nota_fatores} />}
       {estrategia === "lider" && r.lider && <SecaoLider s={r.lider} />}
       {estrategia === "rota_valor" && r.rota_valor?.painel && <Paineis p={r.rota_valor.painel} rota />}
@@ -647,6 +650,28 @@ function SecaoNotaFatores({ s }: { s: NotaFatoresB3 }) {
                   idLinha={(l) => String(l["Ticker"] ?? Object.values(l)[0])} />
         </div>
       )}
+    </section>
+  )
+}
+
+/** As até 20 empresas do estudo, com botão de salvar próprio: a rota inteira continua acima. */
+function SecaoListaEstudo({ s, aoSalvar }: { s: ListaEstudoB3; aoSalvar: () => void }) {
+  return (
+    <section className="mt-6" aria-label={s.titulo}>
+      <h3 className="text-sm font-bold">{s.titulo}</h3>
+      <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
+      <p className="mt-2 text-sm"><TextoSimples texto={s.lista} /></p>
+      {s.tabela && s.tabela.linhas.length > 0 && (
+        <div className="mt-2">
+          <Tabela rotulo={s.titulo} colunas={colunasDaSecao(s.tabela)} linhas={s.tabela.linhas}
+                  idLinha={(l) => String(l["Ticker"])} />
+        </div>
+      )}
+      {s.sem_volume && <p className="mt-2 text-xs" style={suave}>{s.sem_volume}</p>}
+      <ul className="mt-2 list-disc rounded-md border p-2 pl-6 text-sm" style={caixa}>
+        {s.limites.map((l) => <li key={l}>{l}</li>)}
+      </ul>
+      {s.salvar && <SalvarCarteira key={s.salvar.execucao} s={s.salvar} aoSalvar={aoSalvar} />}
     </section>
   )
 }

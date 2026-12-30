@@ -6,7 +6,7 @@ import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
 import type { GravacaoFii } from "./tipos"
 
 // 💾 Salvar carteira-modelo da Seleção de FIIs (`_render_save_portfolio` do Streamlit), nos
-// dois modos. A API manda os textos, os motivos de publicação e o id da carteira que ela
+// três modos. A API manda os textos, os motivos de publicação e o id da carteira que ela
 // guardou ao montar; o botão devolve só esse id e a caixa de ciência. Nenhuma regra mora aqui:
 // com motivos, a API também recusa a gravação sem a ciência. A lista de motivos não aparece
 // (pedido do usuário de 29/12/2026); eles só ligam a caixa de ciência.

@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import streamlit as st
 
+from core import b3_lista_estudo as le
+
 # A lógica sem tela mora em core/b3_rota_valor.py desde a migração da Criação
 # B3 para a web: a API e esta tela leem as mesmas funções e os mesmos textos.
 from core.b3_rota_valor import (  # noqa: F401 -- nomes reexportados
@@ -104,6 +106,24 @@ def _render_evidencia(dados: dict) -> None:
     st.caption(rodape_evidencia(dados))
     detalhe_tecnico(
         detalhe_medicao(dados), codigo="portfolio_b3.rota_valor_medicao")
+
+
+def render_lista_estudo(estudo: dict | None) -> None:
+    """As até 20 empresas do estudo, logo abaixo da rota inteira."""
+    if not estudo:
+        return
+    st.markdown(
+        '<div style="font-size:0.75rem;font-weight:700;color:var(--app-text);'
+        f'margin:18px 0 8px;">{le.TITULO}</div>',
+        unsafe_allow_html=True)
+    st.caption(le.LEGENDA)
+    st.caption(le.texto_lista(estudo))
+    st.dataframe(le.tabela_para_exibicao(estudo), width="stretch", hide_index=True,
+                 column_config=_column_config())
+    sem_volume = le.texto_sem_volume(estudo)
+    if sem_volume:
+        st.caption(sem_volume)
+    st.info("\n".join(f"- {t}" for t in le.LIMITES), icon="ℹ️")
 
 
 def render_rota_valor(perfil_ativo: str | None = None) -> None:

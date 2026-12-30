@@ -25,8 +25,17 @@ function Formulario({ dados, acao }: { dados: EditorAlocacaoPayload; acao: AcaoE
   const rfNum = lido(rf, dados.limites.renda_fixa)
   const totalNum = lido(total, null)
   const valido = Object.values(numeros).every((n) => n !== null) && rfNum !== null && totalNum !== null
+  const usarDivisaoDoEstudo = () => {
+    setPesos(Object.fromEntries(dados.classes.map((c) => [c.id, texto(dados.estudo.classes[c.id] ?? 0)])))
+    setRf(texto(dados.estudo.renda_fixa))
+  }
   return (
     <>
+      <p className="mt-3 text-xs" style={{ color: "var(--texto-suave)" }}>{dados.estudo.texto}</p>
+      <button type="button" className={`${classeBotao} mt-2`} style={estiloCampo} disabled={acao.ocupado}
+              onClick={usarDivisaoDoEstudo}>
+        {dados.estudo.botao}
+      </button>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         {dados.classes.map((c) => (
           <label key={c.id} className="flex flex-col gap-1 text-sm">

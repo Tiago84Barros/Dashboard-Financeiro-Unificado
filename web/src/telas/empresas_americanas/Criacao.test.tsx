@@ -15,6 +15,14 @@ const perfilPadrao: EstadoPerfil = { ativo: "Equilibrado", selo: "Equilibrado", 
 vi.mock("@/kit/globo/GloboCena", () => ({ default: () => <div data-testid="globo-de-teste" /> }))
 
 const spec: CriacaoSpec = {
+  estudo: {
+    titulo: "📚 Carteira do estudo (teste)", legenda: "Legenda do estudo.",
+    colunas: { ticker: "Fundo", nome: "O que reúne", carteira_pct: "Parte da carteira", patrimonio_pct: "Parte do patrimônio total" },
+    tabela: [{ ticker: "FND1", nome: "Fundo de teste um", carteira_pct: 70, patrimonio_pct: 28 },
+             { ticker: "FND2", nome: "Fundo de teste dois", carteira_pct: 30, patrimonio_pct: 12 }],
+    limites: ["Regra não provada (teste)."],
+    salvar: { botao: "💾 Salvar os fundos do estudo", ajuda: "Grava os fundos do estudo." },
+  },
   titulo: "🚀 Criação de Portfólio — EUA",
   metadados: [{ rotulo: "Universo", valor: "Vitrine EUA" }],
   avisos: ["Vitrine com lacuna de teste."],
@@ -216,6 +224,17 @@ describe("AbaCriacao", () => {
       await waitFor(() => expect(versoesLidas).toBeGreaterThan(lidasAntes))
     })
 
+    it("mostra a carteira do estudo e a salva sem rodar a criação", async () => {
+      rotas["/api/configuracoes/carteira-padrao/us/salvar-estudo"] = { ok: true, corpo: { id: NOVA, mensagem: "Fundos salvos (teste).", carteira_salva: SALVA_AGORA } }
+      render(<AbaCriacao />)
+      const secao = await screen.findByRole("region", { name: spec.estudo.titulo })
+      expect(within(secao).getByRole("row", { name: /FND1.*70%.*28%/ })).toBeInTheDocument()
+      expect(within(secao).getByText("Regra não provada (teste).")).toBeInTheDocument()
+      fireEvent.click(within(secao).getByRole("button", { name: spec.estudo.salvar.botao }))
+      expect(await within(secao).findByRole("status")).toHaveTextContent("Fundos salvos (teste).")
+      expect(corpos).toEqual([{}])
+    })
+
     it("não aparece antes de rodar e fica travado com a publicação bloqueada", async () => {
       rotas["/api/empresas-americanas/criacao/rodar"] = { ok: true, corpo: resultado }
       render(<AbaCriacao />)
@@ -272,7 +291,7 @@ describe("AbaCriacao", () => {
     // Depende de "Usar teto" (desligado): fica escondido. Histórico indisponível: desabilitado.
     expect(screen.queryByLabelText("Teto por empresa")).not.toBeInTheDocument()
     expect(screen.getByLabelText("Usar histórico")).toBeDisabled()
-    expect(screen.queryByRole("button", { name: /salvar/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Salvar como carteira padrão/ })).not.toBeInTheDocument()
   })
 
   it("mostra o controle dependente quando o pai liga", async () => {

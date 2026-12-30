@@ -10,6 +10,8 @@ import unicodedata
 
 import pandas as pd
 
+from core.us_lista_estudo import SETOR as SETOR_FUNDO
+
 US_SECTOR_LABELS = {
     "Basic Materials": "Materiais Básicos",
     "Materials": "Materiais Básicos",
@@ -291,6 +293,8 @@ def translate_us_industry(value) -> str:
 def translate_us_sector(sector, industry=None) -> str:
     """Consolida classificações SEC/SIC nos setores macro usados pela interface."""
     raw_sector = _text(sector)
+    if raw_sector == SETOR_FUNDO:
+        return raw_sector  # fundo da carteira do estudo: não é setor de empresa
     for source, translated in US_SECTOR_LABELS.items():
         if raw_sector.casefold() == source.casefold():
             return translated

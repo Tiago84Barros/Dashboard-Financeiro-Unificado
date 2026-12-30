@@ -61,9 +61,9 @@ from sqlalchemy import create_engine, text  # noqa: E402
 from core.fii_integrated_model import (  # noqa: E402
     ColunasDeElegibilidadeAusentes,
     IntegratedEligibilityPolicy,
-    _number,
     apply_integrated_eligibility,
 )
+from core.fii_lista_estudo import universo_leve  # noqa: E402
 from core.fii_piso_renda import (  # noqa: E402
     PisoPelaSelic,
     descricao_do_piso,
@@ -99,38 +99,11 @@ from scripts.publish_fii_selection_from_local import _warehouse_url  # noqa: E40
 
 CAMINHO = ROOT / "data" / "fii_safras_carteira.json"
 
-#: Universo leve da hipótese 2 (regra registrada em 29/11/2026, antes de medir).
-LEVE_LIQUIDEZ_MIN = 300_000.0
-LEVE_HISTORICO_MIN = 24
-
 #: Variante principal da hipótese 2, fixada antes de medir.
 HIPOTESE2_PRINCIPAL = {"portao": "ifix", "thr_ifix": 0.0, "nomes_por_tipo": 4,
                        "min_fundos_grupo": 5, "primeira_safra_contada": 2019}
 HIPOTESE2_ROTULO = "universo=leve|portao=ifix|thr_ifix=0|nomes_por_tipo=4|min_fundos_grupo=5"
 UNIVERSOS = ("estrito", "leve")
-
-
-def universo_leve(linhas) -> list[dict]:
-    """Fundos do snapshot de 31/03/N no universo leve da hipótese 2.
-
-    Liquidez diária >= R$ 300 mil, histórico >= 24 meses, DY 12m > 0 e P/VP
-    > 0, de tipo válido. Sem os portões de proteção da elegibilidade integrada
-    (concentração, vencimentos, drawdown, renda recorrente mínima). Valor
-    ausente ou não finito reprova: dado ausente não vira aprovação.
-    """
-    out: list[dict] = []
-    for row in linhas or []:
-        if chave_do_segmento(row) is None:
-            continue
-        liq = _number(row.get("liquidez_diaria"))
-        hist = _number(row.get("history_months"))
-        dy = _number(row.get("dy_12m"))
-        pvp = _number(row.get("pvp"))
-        if (liq is not None and liq >= LEVE_LIQUIDEZ_MIN
-                and hist is not None and hist >= LEVE_HISTORICO_MIN
-                and dy is not None and dy > 0 and pvp is not None and pvp > 0):
-            out.append(row)
-    return out
 
 
 def _selic_mensal(conn) -> pd.Series:

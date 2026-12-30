@@ -22,6 +22,7 @@ import core.b3_data as _db  # facade c/ feature flag MARKET_READ_SOURCE (default
 import core.b3_geracao_carga as _carga
 import core.b3_geracao_runner as _runner
 import core.b3_lider_selecao as _lider
+import core.b3_lista_estudo as _lista_estudo
 import core.b3_troca_codigo as _troca
 import core.carteira_padrao_versoes as _versoes
 import core.criacao_portfolio_b3 as _criacao
@@ -1928,9 +1929,13 @@ def render(show_header: bool = True) -> None:
                 resultados, df_mult_todos,
                 selic=_rota_valor.selic_da_safra(selic_macro, _ano_rv, taxa_selic_aa),
                 perfil=_perfil_rodada or "")
+            st.session_state[_lista_estudo.CHAVE_ESTADO] = _lista_estudo.estado_do_estudo(
+                st.session_state[_rota_valor.CHAVE_ESTADO],
+                _universo.adtvs, _universo.parados_hoje)
         except Exception as exc:  # noqa: BLE001 -- seção opcional, nomeada na tela
             logger.warning("carteira rota de valor indisponivel (%s)", exc)
             st.session_state.pop(_rota_valor.CHAVE_ESTADO, None)
+            st.session_state.pop(_lista_estudo.CHAVE_ESTADO, None)
         st.session_state["pb3_quality_summary"] = quality_summary
         st.session_state["pb3_quality_audit"]   = audit_recon
         st.session_state["pb3_hist_audit"]      = hist_audit
@@ -2012,7 +2017,7 @@ def render(show_header: bool = True) -> None:
             "pb3_resultados", "pb3_df_set", "pb3_precos_all",
             "pb3_quality_summary", "pb3_quality_audit", "pb3_hist_audit",
             "pb3_entry_guard", "pb3_entry_guard_df", "pb3_nota_fatores",
-            "pb3_rota_valor", "pb3_fonte_reserva",
+            "pb3_rota_valor", "pb3_lista_estudo", "pb3_fonte_reserva",
         ):
             st.session_state.pop(_k, None)
         st.info(
@@ -2971,7 +2976,7 @@ def _selic_mensal() -> dict[tuple[int, int], float]:
 
 
 def _render_salvar_pesos_iguais(itens: list[dict], estado: dict,
-                                estrategia: str) -> None:
+                                estrategia: str, *, historico: bool = True) -> None:
     """Botão de salvar da rota de valor e da nota + fatores, como na web.
 
     Grava no ``on_click``, pelo mesmo motivo do botão da líder."""
@@ -2984,7 +2989,7 @@ def _render_salvar_pesos_iguais(itens: list[dict], estado: dict,
     st.caption(modelo["legenda"])
     chave = f"pb3_save_{estrategia}"
     st.button(
-        _b3_grav.ROTULO_SALVAR, type="primary", key=chave,
+        modelo["rotulo"], type="primary", key=chave,
         on_click=_gravacao.ao_clicar_gravar(
             chave,
             lambda: save_b3_portfolio_model(
@@ -2994,7 +2999,9 @@ def _render_salvar_pesos_iguais(itens: list[dict], estado: dict,
         ),
     )
     _gravacao.mostrar_resultado(chave)
-    _render_b3_portfolio_version_history(chave)
+    # Uma vez por tela: o histórico é o mesmo para as duas listas da rota.
+    if historico:
+        _render_b3_portfolio_version_history(chave)
 
 
 def _rota_rota_valor(
@@ -3021,6 +3028,11 @@ def _rota_rota_valor(
     _rota_valor.render_rota_valor(perfil_ativo=_estado_rv.get("perfil") or None)
     _res = resultados if resultados is not None else base_safras
     _set = df_set if df_set is not None else pd.DataFrame()
+    _estudo = st.session_state.get(_lista_estudo.CHAVE_ESTADO)
+    if _estudo and _estado_rv:
+        _rota_valor.render_lista_estudo(_estudo)
+        _render_salvar_pesos_iguais(_itens_rota_valor(_estudo, _res, _set), _estudo,
+                                    _lista_estudo.ESTRATEGIA, historico=False)
     itens_rv = _itens_rota_valor(_estado_rv, _res, _set)
     if itens_rv:
         st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",

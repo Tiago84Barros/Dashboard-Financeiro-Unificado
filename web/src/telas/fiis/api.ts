@@ -2,7 +2,7 @@ import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import type { RelatorioAnalista } from "@/kit/RelatorioAnalista"
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
-  AporteLiquidez, BuscaFii, CarteiraSpec, DisponiveisFii, MontagemIntegrada, MontagemLiquidez, RetrospectivaFii,
+  AporteLiquidez, BuscaFii, CarteiraSpec, DisponiveisFii, MontagemEstudo, MontagemIntegrada, MontagemLiquidez, RetrospectivaFii,
   SpecIntegrada, ValidacaoFii,
 } from "./tipos"
 
@@ -45,6 +45,11 @@ export const limparChatAtivoFii = (ticker: string) => postarJson<{ ok: boolean }
 
 /** Aba 💼 Carteira-modelo: textos, padrões e limites dos controles (não lê dado). */
 export const buscarCarteiraSpec = () => buscarJson<CarteiraSpec>("/api/fiis/carteira/liquidez")
+
+/** Monta a lista do estudo (10 fundos) com a vitrine de agora. Não grava. */
+export function montarListaEstudo(acompanhamento: string) {
+  return buscarJson<MontagemEstudo>(`/api/fiis/carteira/estudo/montar?${new URLSearchParams({ acompanhamento })}`)
+}
 
 /** Monta a carteira por liquidez com a vitrine de agora. Não grava: devolve em `gravacao` o id do botão de salvar. */
 export function montarCarteiraLiquidez(valores: Record<string, number>, acompanhamento: string) {

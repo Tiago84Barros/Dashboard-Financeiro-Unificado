@@ -110,6 +110,7 @@ logger = logging.getLogger(__name__)
 # Chave de session_state que carrega a confirmacao de "alocacao salva" atraves
 # do st.rerun() disparado logo apos salvar (ver _editor_de_alocacao).
 _FLAG_ALOCACAO_SALVA = "portfolio_global_alocacao_salva"
+_VEZ_DIVISAO_ESTUDO = "_vez_divisao_estudo_alocacao"
 
 
 def carregar_snapshots(*, engine=None, owner_id=None) -> dict[str, dict[str, dict]]:
@@ -145,6 +146,10 @@ def _renda_fixa_do_formulario(percentual: float | None) -> float | None:
     return tela.renda_fixa_do_formulario(percentual)
 
 
+def _preencher_divisao_do_estudo() -> None:
+    st.session_state[_VEZ_DIVISAO_ESTUDO] = st.session_state.get(_VEZ_DIVISAO_ESTUDO, 0) + 1
+
+
 def _editor_de_alocacao(alvos: dict, total_brl: float | None = None,
                         renda_fixa: float | None = None) -> None:
     """Formulario da alocacao-alvo por classe."""
@@ -155,6 +160,17 @@ def _editor_de_alocacao(alvos: dict, total_brl: float | None = None,
     if st.session_state.pop(_FLAG_ALOCACAO_SALVA, False):
         st.success(tela.MSG_ALOCACAO_SALVA)
     with st.expander(tela.TITULO_EDITOR_ALOCACAO, expanded=not alvos):
+        estudo = tela.divisao_do_estudo()
+        st.caption(estudo["texto"])
+        st.button(estudo["botao"], key="alocacao_divisao_estudo",
+                  on_click=_preencher_divisao_do_estudo)
+        # Cada clique troca a chave dos campos: eles renascem com os valores do
+        # estudo, sem o aviso do Streamlit de valor definido em dois lugares.
+        vez = st.session_state.get(_VEZ_DIVISAO_ESTUDO, 0)
+        sufixo = f"_estudo{vez}" if vez else ""
+        if vez:
+            alvos = {c: p / 100.0 for c, p in estudo["classes"].items()}
+            renda_fixa = estudo["renda_fixa"] / 100.0
         with st.form("form_alocacao_global"):
             entradas: dict[str, float] = {}
             colunas = st.columns(len(asset_classes()))
@@ -164,13 +180,13 @@ def _editor_de_alocacao(alvos: dict, total_brl: float | None = None,
                         get_spec(classe).label,
                         min_value=0.0, max_value=tela.PESO_MAX_PCT, step=1.0,
                         value=float(alvos.get(classe, 0.0) * 100.0),
-                        key=f"alvo_{classe}",
+                        key=f"alvo_{classe}{sufixo}",
                     )
             rf_pct = st.number_input(
                 tela.ROTULO_RENDA_FIXA,
                 min_value=0.0, max_value=tela.RENDA_FIXA_MAX_PCT, step=1.0,
                 value=float((renda_fixa or 0.0) * 100.0),
-                key="alvo_renda_fixa",
+                key=f"alvo_renda_fixa{sufixo}",
                 help=tela.AJUDA_RENDA_FIXA,
             )
             total = st.number_input(
@@ -186,6 +202,7 @@ def _editor_de_alocacao(alvos: dict, total_brl: float | None = None,
                         renda_fixa=_renda_fixa_do_formulario(rf_pct),
                     )
                     st.session_state[_FLAG_ALOCACAO_SALVA] = True
+                    st.session_state.pop(_VEZ_DIVISAO_ESTUDO, None)
                     st.rerun()
                 except (ValueError, KeyError) as exc:
                     st.error(f"Não foi possível salvar: {exc}")
