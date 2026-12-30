@@ -40,9 +40,13 @@ export interface RespostaSalvarUS { id: string; mensagem: string; carteira_salva
 export const salvarCarteiraPadraoUS = (controles: Record<string, string>, execucao: string) =>
   postarJson<RespostaSalvarUS>(`${BASE}/us/salvar`, { controles, execucao })
 
+/** 💾 Salvar os três fundos de índice do estudo: a composição é fixa e mora na API. */
+export const salvarCarteiraEstudoUS = () =>
+  postarJson<RespostaSalvarUS>(`${BASE}/us/salvar-estudo`, {})
+
 export interface RespostaSalvarFII { id: string; mensagem: string }
 
-/** 💾 Salvar carteira-modelo (FIIs, os dois modos): o id que a montagem devolveu em
+/** 💾 Salvar carteira-modelo (FIIs, os três modos): o id que a montagem devolveu em
  *  `gravacao` e a caixa de ciência dos motivos de publicação. A API grava a carteira que ela
  *  mesma guardou daquela montagem; nada da carteira sai daqui. */
 export const salvarCarteiraPadraoFII = (execucao: string, ciente: boolean) =>

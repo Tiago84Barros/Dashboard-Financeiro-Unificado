@@ -25,6 +25,7 @@ from sqlalchemy.exc import SQLAlchemyError
 import core.carteira_padrao_versoes as _versoes
 import core.criacao_portfolio_eua as _criacao
 import core.us_data as us
+import core.us_lista_estudo as _lista_estudo
 import core.validacao_historica_eua as _validacao
 from core.analise_empresa_eua import (
     MSG_SEM_BUSCA,
@@ -1156,10 +1157,48 @@ def _salvar_carteira_padrao_us(result: dict) -> str:
 
     O que se grava sai de ``core.criacao_portfolio_eua.payload_carteira_padrao``,
     o mesmo que a rota web ``/api/configuracoes/carteira-padrao/us/salvar`` usa."""
+    return _gravar_carteira_us(_criacao.payload_carteira_padrao(result))
+
+
+def _gravar_carteira_us(gravar: dict) -> str:
     from core.us_portfolio_model import save_us_portfolio_model
-    gravar = _criacao.payload_carteira_padrao(result)
     return save_us_portfolio_model(gravar["items"], params=gravar["params"],
                                    metrics=gravar["metrics"], name=gravar["name"])
+
+
+def _mostrar_carteira_us_salva(simbolos) -> None:
+    """Diz qual é a carteira padrão salva e se é a que está na tela."""
+    try:
+        from core.us_portfolio_model import load_active_us_portfolio_model
+        st.markdown(_gravacao.resumo_da_carteira_salva(
+            load_active_us_portfolio_model(), simbolos))
+    except (RuntimeError, ValueError, SQLAlchemyError) as exc:
+        logging.getLogger(__name__).warning("carteira EUA ativa ilegível: %s", exc)
+
+
+def _render_carteira_estudo_us() -> None:
+    """Os três fundos de índice do estudo, prontos para salvar.
+
+    Fica antes da criação com empresas e não muda nada nela."""
+    bloco = _lista_estudo.secao()
+    st.markdown(
+        '<div style="font-size:0.75rem;font-weight:700;color:var(--app-text);'
+        f'margin:18px 0 8px;">{bloco["titulo"]}</div>', unsafe_allow_html=True)
+    st.caption(bloco["legenda"])
+    pct = st.column_config.NumberColumn(format="%.0f%%")
+    st.dataframe(
+        pd.DataFrame(bloco["tabela"]).rename(columns=_lista_estudo.COLUNAS),
+        width="stretch", hide_index=True,
+        column_config={_lista_estudo.COLUNAS["carteira_pct"]: pct,
+                       _lista_estudo.COLUNAS["patrimonio_pct"]: pct})
+    st.info("\n".join(f"- {t}" for t in bloco["limites"]), icon="ℹ️")
+    st.button(
+        bloco["salvar"]["botao"], key="us_estudo_salvar", help=bloco["salvar"]["ajuda"],
+        on_click=_gravacao.ao_clicar_gravar(
+            "us_estudo_salvar", lambda: _gravar_carteira_us(_lista_estudo.payload()),
+            sucesso=_criacao.SALVAR_SUCESSO, falha=_criacao.SALVAR_FALHA))
+    _gravacao.mostrar_resultado("us_estudo_salvar")
+    _mostrar_carteira_us_salva([linha["ticker"] for linha in bloco["tabela"]])
 
 
 def _render_graficos_alocacao_us(holdings: pd.DataFrame) -> None:
@@ -1202,6 +1241,7 @@ def _tab_criacao_portfolio(status: dict) -> None:
         return
     scored = us.scored_universe()
     if scored is None or scored.empty:
+        _render_carteira_estudo_us()
         estado_vazio("Sem empresas com pontuação elegível.", "🚀")
         return
 
@@ -1225,6 +1265,7 @@ def _tab_criacao_portfolio(status: dict) -> None:
         "empresas: filtro institucional vetorizado e revisão apenas dos líderes por "
         "indústria.", codigo="eua.criacao_duas_etapas")
     estrategia_referencia.nota("us")
+    _render_carteira_estudo_us()
     st.caption(
         "O universo é de **ações**: REITs, fundos, SPACs, preferenciais "
         "e units ficam de fora, e financeiras usam pesos setoriais próprios."
@@ -1718,13 +1759,7 @@ def _tab_criacao_portfolio(status: dict) -> None:
         _gravacao.mostrar_resultado("us_create_persist_model")
         _render_us_portfolio_version_history("us_create_persist_model")
     with info_col:
-        try:
-            from core.us_portfolio_model import load_active_us_portfolio_model
-            st.markdown(_gravacao.resumo_da_carteira_salva(
-                load_active_us_portfolio_model(), holdings["symbol"].astype(str)))
-        except (RuntimeError, ValueError, SQLAlchemyError) as exc:
-            logging.getLogger(__name__).warning(
-                "carteira EUA ativa ilegível: %s", exc)
+        _mostrar_carteira_us_salva(holdings["symbol"].astype(str))
         st.info(_criacao.texto_info(len(holdings), metrics))
 
     _render_graficos_alocacao_us(holdings)

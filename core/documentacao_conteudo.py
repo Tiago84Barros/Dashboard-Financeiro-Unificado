@@ -58,7 +58,8 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         "Subaba Criação de Portfólio de Empresas B3: setores, subsetores e segmentos "
         "entram no motor; o app testa desempenho e mostra a estratégia escolhida no "
         "seletor: rota de valor (padrão), nota + fatores ou a líder de cada "
-        "segmento. As três podem ser salvas como carteira modelo."
+        "segmento. As três, e a lista de 20 empresas do estudo dentro da rota, podem "
+        "ser salvas como carteira modelo."
     ),
     tela="Empresas B3",
     abas=("Criação de Portfólio",),
@@ -261,8 +262,12 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "conhecida dão \"aceitável, não provada\", nunca prova. A tela avisa quando a medição é de outra versão ou "
             "de outro perfil. A nota 🧩 Onde este portfólio entra no seu patrimônio diz "
             "quanto do patrimônio a estratégia (ou, sem ela, o estudo: 30%) reserva para "
-            "ações da B3 (views/estrategia_referencia.py).",
+            "ações da B3 (views/estrategia_referencia.py). Desde 30/12/2026, a rota traz "
+            "também a Lista do estudo: as 20 primeiras empresas, em partes iguais, uma "
+            "ação por empresa (a mais negociada). Ela tem o próprio botão de salvar e "
+            "não tem limite por setor; é aceitável, não provada.",
             ("core/b3_estrategias_fundamentalistas.py: carteira_rota_valor, a regra da medição",
+             "core/b3_lista_estudo.py: a lista de 20 empresas do estudo 30/20/40/10",
              "core/b3_value_route.py: rank_value_opportunities",
              "data/oos_comparacao_estrategias_b3.json (scripts/comparar_estrategias_b3.py)",
              "Sem guarda de entrada, piso de qualidade, portão de LLM nem tetos de setor",
@@ -1126,7 +1131,7 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ("Métricas", ("renda_fii", "valuation_fii", "risco_fii", "governanca_fii")),
         ("Score", ("percentil_fii", "cobertura_fii", "confianca_fii")),
         ("Validação", ("pit_fii", "gate_fii")),
-        ("Carteira", ("preferencias_fii", "otimizacao_fii", "liquidez_fii", "monitor_fii")),
+        ("Carteira", ("preferencias_fii", "otimizacao_fii", "liquidez_fii", "estudo_fii", "monitor_fii")),
         ("Consulta", ("disponiveis_fii", "busca_fii")),
     ),
     default="vitrine_fii",
@@ -1371,6 +1376,24 @@ FLOW_SELECAO_FIIS = FlowSpec(
             "diversifica entre os fundos mais negociados, e diz o que não conseguiu "
             "controlar.",
         ),
+        "estudo_fii": _node(
+            "estudo_fii", "Modo Lista do estudo (10 fundos)", "Carteira",
+            "Terceiro método de criação da Carteira-modelo, desde 30/12/2026. Escolhe até "
+            "10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo "
+            "3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses, "
+            "custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo acima "
+            "de uma vez e meia a mediana fica de fora. Revisão anual.",
+            (
+                "core.fii_lista_estudo: a única cópia da regra, igual no Streamlit e na web",
+                "Rendimentos de 12 meses lidos de market.dividends "
+                "(core.market_read.load_fii_rendimentos)",
+                "A renda do mês é comparada com o preço de hoje; o estudo usou o de cada mês",
+                "Menos de 10 fundos: a tela diz que o estudo pôs o resto num fundo do IFIX",
+                "Gravação com ciência: a escolha é aceitável, não provada",
+            ),
+            "É a parte de FIIs do estudo da divisão 30/20/40/10. A regra foi escolhida depois "
+            "de olhar o passado, e preferir quem paga mais costuma trazer mais risco.",
+        ),
         "monitor_fii": _node(
             "monitor_fii", "Acompanhamento", "Carteira",
             "Depois de montada, a carteira é reavaliada a cada nova safra: o que caiu de "
@@ -1431,9 +1454,11 @@ FLOW_SELECAO_FIIS = FlowSpec(
         "A Retrospectiva da seleção vs. mercado e o gráfico Risco × número de fundos também estão na tela web, com a mesma conta da tela legada.",
         "Carteira-Modelo e Lista de Diligência não são sinônimos: a primeira passou no "
         "portão de publicação, a segunda não — e a tela diz qual das duas você está vendo.",
-        "A Carteira-modelo tem dois métodos de criação: Seleção integrada (padrão, com "
-        "score, otimização e portão) e Diversificada por liquidez (fila de liquidez com "
-        "pesos iguais e tetos). O segundo nunca passa pelo portão de validação: a tela "
+        "A Carteira-modelo tem três métodos de criação: Seleção integrada (padrão, com "
+        "score, otimização e portão), Diversificada por liquidez (fila de liquidez com "
+        "pesos iguais e tetos) e Lista do estudo (até 10 fundos, do maior dividendo para "
+        "o menor). O terceiro também não passa pelo portão e pede ciência de que é "
+        "aceitável, não provado. O segundo nunca passa pelo portão de validação: a tela "
         "pede ciência de que ele foi medido contra o IFIX e perdeu (−2,4 p.p. por ano "
         "nas safras de 2020 a 2025).",
     ),
@@ -1651,7 +1676,11 @@ FLOW_EMPRESAS_EUA = FlowSpec(
             "dela vêm os mesmos gráficos de alocação por ativo e por setor da "
             "carteira normal, com essa sobra como \"Não alocado\". O site mostra só "
             "a alocação por setor e não traz a Auditoria por Indústria, os filtros "
-            "do universo nem a Travessia de Recessão, que seguem no Streamlit.",
+            "do universo nem a Travessia de Recessão, que seguem no Streamlit. Desde "
+            "30/12/2026, a aba oferece também a Carteira do estudo: 60% SPY, 20% IEFA e "
+            "20% IEMG, três fundos de índice que podem ser salvos sem rodar a criação "
+            "(core/us_lista_estudo.py). Eles não têm nota nem balanço, e IEFA e IEMG "
+            "ainda não têm preço mensal no banco.",
             (
                 "Limites por setor e por ativo",
                 "Piso de liquidez",
@@ -1732,6 +1761,7 @@ FLOW_PORTFOLIO_GLOBAL = FlowSpec(
             "Investimentos e avisa quando existe alvo sem nenhuma posição correspondente.",
             (
                 "Editor de alvo por classe e fatia de renda fixa",
+                "Botão Usar a divisão do estudo: preenche 30/20/40/10 e não grava nada",
                 "Desvio entre alvo e carteira real (Investimentos)",
                 "Aviso de classe com alvo e sem posição",
             ),

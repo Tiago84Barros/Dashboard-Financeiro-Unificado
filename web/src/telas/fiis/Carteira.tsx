@@ -15,15 +15,15 @@ import { buscarAporteLiquidez, buscarCarteiraSpec, buscarSpecIntegrada } from ".
 import { PainelIntegrada, ResultadoIntegrada, type PainelFii } from "./CarteiraIntegrada"
 import { Entrada } from "./Entrada"
 import { SalvarCarteiraFii } from "./SalvarCarteiraFii"
-import type { Campo, MemoriaCarteiraFii } from "./memoriaCarteira"
-import { assinatura, comandoIntegrada, comandoLiquidez, mensagemDe, temVazio, type Comando } from "./montagemCarteira"
+import type { Campo, MemoriaAporte, MemoriaCarteiraFii } from "./memoriaCarteira"
+import { assinatura, comandoEstudo, comandoIntegrada, comandoLiquidez, mensagemDe, temVazio, type Comando } from "./montagemCarteira"
 import type {
   AporteLiquidez, CarteiraSpec, CompraAporte, ControleCarteira, ExcluidoCarteira, FundoCarteira,
-  MontagemLiquidez, PuladoPorTeto,
+  FundoEstudo, MontagemEstudo, MontagemLiquidez, PuladoPorTeto,
 } from "./tipos"
 
 // Aba 💼 Carteira-modelo: seletor "Método de criação" e o modo "Diversificada por liquidez"
-// (etapa 7c1); o modo "Seleção integrada" (7c2) mora em CarteiraIntegrada.tsx. Os critérios
+// (etapa 7c1) e o modo "Lista do estudo (10 fundos)", sem critério para ajustar; o modo "Seleção integrada" (7c2) mora em CarteiraIntegrada.tsx. Os critérios
 // vão na URL de um GET, a API monta com a mesma regra do Streamlit e devolve tudo pronto,
 // inclusive o id da carteira guardada para o 💾 Salvar carteira-modelo (SalvarCarteiraFii.tsx),
 // o único POST desta aba além do histórico de versões.
@@ -102,6 +102,26 @@ function PainelLiquidez({ spec, mem, opcoes }: PainelFii & { spec: CarteiraSpec 
   )
 }
 
+function PainelEstudo({ spec, opcoes }: { spec: CarteiraSpec; opcoes: boolean }) {
+  if (!opcoes) return null
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border p-4" style={{ ...caixa, borderLeft: "4px solid #00C896" }}>
+        <h3 className="mb-2 font-semibold">{spec.estudo.metodo_nome}</h3>
+        <p className="mb-2 text-sm font-medium">{spec.estudo.subtitulo}</p>
+        <TextoSimples texto={spec.estudo.texto_metodo} />
+      </div>
+      <LimitesEstudo limites={spec.estudo.limites} />
+    </div>
+  )
+}
+
+const LimitesEstudo = ({ limites }: { limites: string[] }) => (
+  <ul className="list-disc rounded-lg border p-3 pl-8 text-sm" style={{ ...caixa, color: "var(--cor-info)" }}>
+    {limites.map((x) => <li key={x}>{x}</li>)}
+  </ul>
+)
+
 const colunasCarteira: Coluna<FundoCarteira>[] = [
   { chave: "posicao", rotulo: "Posição na fila", valor: (l) => l.posicao, formatar: (v) => String(v) },
   { chave: "ticker", rotulo: "Ticker", valor: (l) => l.ticker },
@@ -137,11 +157,22 @@ const colunasExcluidos: Coluna<ExcluidoCarteira>[] = [
   { chave: "motivo", rotulo: "Motivo", valor: (l) => l.motivo },
 ]
 
-function Resultado({ m, mem, aoSalvar }: { m: MontagemLiquidez; mem: MemoriaCarteiraFii; aoSalvar: () => void }) {
-  const r = m.resultado
-  const t = m.textos
+const colunasEstudo: Coluna<FundoEstudo>[] = [
+  { chave: "posicao", rotulo: "Ordem", valor: (l) => l.posicao, formatar: (v) => String(v) },
+  { chave: "ticker", rotulo: "Ticker", valor: (l) => l.ticker },
+  { chave: "nome", rotulo: "Nome", valor: (l) => l.nome || "—" },
+  { chave: "tipo", rotulo: "Tipo", valor: (l) => l.tipo },
+  { chave: "segmento", rotulo: "Segmento", valor: (l) => l.segmento || "sem dado" },
+  { chave: "dy", rotulo: "Dividendo 12 meses", valor: (l) => l.dy_12m, formatar: (v) => pct1(typeof v === "number" ? v : null) },
+  { chave: "pvp", rotulo: "P/VP", valor: (l) => l.pvp, formatar: (v) => (typeof v === "number" ? casasFixas(v, 2) : "N/D") },
+  { chave: "meses", rotulo: "Meses com renda", valor: (l) => l.meses_com_renda, formatar: (v) => String(v) },
+  { chave: "peso", rotulo: "Peso-alvo (%)", valor: (l) => l.peso, formatar: (v) => pct1(typeof v === "number" ? v : null) },
+]
+
+/** O topo comum dos modos com lista-alvo: falha de leitura, avisos e o vazio. */
+function Situacao({ m }: { m: MontagemLiquidez | MontagemEstudo }) {
   return (
-    <div className="space-y-4">
+    <>
       {m.falha && (
         <div role="alert" className="rounded-lg border p-3" style={{ ...caixa, color: "var(--cor-negativo)" }}>
           <p className="font-semibold">{m.falha.titulo}</p>
@@ -152,20 +183,66 @@ function Resultado({ m, mem, aoSalvar }: { m: MontagemLiquidez; mem: MemoriaCart
       {!m.resultado && !m.falha && m.avisos.length === 0 && (
         <p role="status" className="text-sm" style={suave}>Sem dados para mostrar agora.</p>
       )}
+    </>
+  )
+}
+
+/** O cartão com a borda da cor da situação: completa, incompleta ou inviável. */
+function CartaoStatus({ t, rodape }: { t: NonNullable<MontagemEstudo["textos"]>; rodape?: string | null }) {
+  return (
+    <div className="rounded-lg border p-3 text-sm" data-testid="status-carteira"
+         style={{ ...caixa, borderLeft: `4px solid ${COR_STATUS[t.status] ?? "var(--borda)"}` }}>
+      <p><strong style={{ color: COR_STATUS[t.status] }}>{t.rotulo_status}</strong>
+        {t.texto_status && <>{t.status === "completa" ? ": " : ". "}{t.texto_status}</>}</p>
+      {t.lista_status.length > 0 && (
+        <ul className="mt-2 list-disc pl-5">{t.lista_status.map((x, i) => <li key={i}>{x}</li>)}</ul>
+      )}
+      {rodape && <p className="mt-2">{rodape}</p>}
+    </div>
+  )
+}
+
+function ResultadoEstudo({ m, limites, mem, aoSalvar }: {
+  m: MontagemEstudo; limites: string[]; mem: MemoriaAporte; aoSalvar: () => void
+}) {
+  const { resultado: r, textos: t } = m
+  return (
+    <div className="space-y-4">
+      <Situacao m={m} />
+      {r && t && (
+        <>
+          <h3 className="text-lg font-semibold">Resultado</h3>
+          <div style={suave}><TextoSimples texto={t.cabecalho} /></div>
+          <CartaoStatus t={t} />
+          <LimitesEstudo limites={limites} />
+          {m.gravacao && <SalvarCarteiraFii key={m.gravacao.execucao} g={m.gravacao} aoSalvar={aoSalvar} />}
+          {r.carteira.length > 0 && (
+            <>
+              <Tabela rotulo="Lista do estudo" colunas={colunasEstudo} linhas={r.carteira} idLinha={(l) => l.ticker} />
+              {t.revisao && <div style={suave}><TextoSimples texto={t.revisao} /></div>}
+              <p className="text-xs" style={suave}>{m.nota_salvar}</p>
+              <Aporte pesos={r.pesos} mem={mem} />
+            </>
+          )}
+        </>
+      )}
+      <DetalhesTecnicos detalhes={m.detalhes} />
+    </div>
+  )
+}
+
+function Resultado({ m, mem, aoSalvar }: { m: MontagemLiquidez; mem: MemoriaCarteiraFii; aoSalvar: () => void }) {
+  const r = m.resultado
+  const t = m.textos
+  return (
+    <div className="space-y-4">
+      <Situacao m={m} />
       {r && t && (
         <>
           <h3 className="text-lg font-semibold">Resultado</h3>
           <div style={suave}><TextoSimples texto={t.cabecalho} /></div>
           {t.aviso_medida && <p className="text-sm" style={{ color: "var(--cor-alerta)" }}>⚠️ {t.aviso_medida}</p>}
-          <div className="rounded-lg border p-3 text-sm" data-testid="status-carteira"
-               style={{ ...caixa, borderLeft: `4px solid ${COR_STATUS[t.status] ?? "var(--borda)"}` }}>
-            <p><strong style={{ color: COR_STATUS[t.status] }}>{t.rotulo_status}</strong>
-              {t.texto_status && <>{t.status === "completa" ? ": " : ". "}{t.texto_status}</>}</p>
-            {t.lista_status.length > 0 && (
-              <ul className="mt-2 list-disc pl-5">{t.lista_status.map((x, i) => <li key={i}>{x}</li>)}</ul>
-            )}
-            {t.rodape_status && <p className="mt-2">{t.rodape_status}</p>}
-          </div>
+          <CartaoStatus t={t} rodape={t.rodape_status} />
           <Avisos avisos={t.outros_avisos} />
           {m.gravacao && <SalvarCarteiraFii key={m.gravacao.execucao} g={m.gravacao} aoSalvar={aoSalvar} />}
           {r.carteira.length > 0 && (
@@ -219,7 +296,7 @@ const colunasAporte: Coluna<CompraAporte>[] = [
 ]
 
 /** Sugestão de aporte para a lista-alvo desta montagem: só compras, nada é vendido. */
-function Aporte({ pesos, mem }: { pesos: Record<string, number>; mem: MemoriaCarteiraFii }) {
+function Aporte({ pesos, mem }: { pesos: Record<string, number>; mem: MemoriaAporte }) {
   const { valorAporte: valor, setValorAporte: setValor, aporte: estado, setAporte: setEstado } = mem
   const sugerir = () => {
     if (valor === "") return
@@ -275,7 +352,7 @@ function ResultadoAporte({ a }: { a: AporteLiquidez }) {
  * padrão da API, os critérios do modo e a carteira montada.
  *
  * O título, os botões e o globo aparecem na hora: só os critérios esperam as duas respostas, que
- * são pedidas juntas. O globo é um só para os dois modos; trocar de modo não o recarrega.
+ * são pedidas juntas. O globo é um só para os três modos; trocar de modo não o recarrega.
  */
 export function AbaCarteiraFii({ mem }: { mem: MemoriaCarteiraFii }) {
   const { estado: base, recarregar: recarregarBase } = useDados(buscarCarteiraSpec, "carteira")
@@ -287,8 +364,9 @@ export function AbaCarteiraFii({ mem }: { mem: MemoriaCarteiraFii }) {
 
   const spec = base.tipo === "ok" ? base.dados : null
   const modo = mem.modo ?? spec?.modo_padrao
-  const integrada = !!spec && modo !== spec.metodo_nome
-  const liquidez = !!spec && !integrada
+  const liquidez = !!spec && modo === spec.metodo_nome
+  const estudo = !!spec && modo === spec.estudo.metodo_nome
+  const integrada = !!spec && !liquidez && !estudo
   const metodo = spec && (
     <>
       <fieldset className="flex flex-wrap gap-4 text-sm">
@@ -314,6 +392,9 @@ export function AbaCarteiraFii({ mem }: { mem: MemoriaCarteiraFii }) {
   } else if (liquidez) {
     comando = comandoLiquidez(spec, mem)
     painel = <PainelLiquidez spec={spec} mem={mem} opcoes={opcoes} />
+  } else if (estudo) {
+    comando = comandoEstudo(mem)
+    painel = <PainelEstudo spec={spec} opcoes={opcoes} />
   } else if (!spec || criterios.tipo === "carregando") {
     painel = <Carregando />
   } else if (criterios.tipo === "erro") {
@@ -326,9 +407,10 @@ export function AbaCarteiraFii({ mem }: { mem: MemoriaCarteiraFii }) {
   }
 
   // Antes de saber o modo, o globo fica parado: não há resultado para mostrar.
-  const execucao = liquidez ? mem.execucao : integrada ? mem.execucaoIntegrada : { tipo: "ocioso" as const }
+  const execucao = liquidez ? mem.execucao : estudo ? mem.estudo.execucao : integrada ? mem.execucaoIntegrada : { tipo: "ocioso" as const }
   let selecionadas
   if (liquidez && mem.execucao.tipo === "pronto") selecionadas = mem.execucao.m.resultado?.carteira
+  if (estudo && mem.estudo.execucao.tipo === "pronto") selecionadas = mem.estudo.execucao.m.resultado?.carteira
   if (integrada && mem.execucaoIntegrada.tipo === "pronto") selecionadas = mem.execucaoIntegrada.m.selecao ?? undefined
 
   return (
@@ -344,6 +426,9 @@ export function AbaCarteiraFii({ mem }: { mem: MemoriaCarteiraFii }) {
         <GloboEmpresas mercado="fiis" fase={execucao.tipo} selecionadas={selecionadas} />
         {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
         {liquidez && mem.execucao.tipo === "pronto" && <Resultado m={mem.execucao.m} mem={mem} aoSalvar={aoSalvar} />}
+        {estudo && mem.estudo.execucao.tipo === "pronto" && (
+          <ResultadoEstudo m={mem.estudo.execucao.m} limites={spec.estudo.limites} mem={mem.estudo} aoSalvar={aoSalvar} />
+        )}
         {integrada && mem.execucaoIntegrada.tipo === "pronto" && (
           <ResultadoIntegrada m={mem.execucaoIntegrada.m} enviados={mem.execucaoIntegrada.enviados} aoSalvar={aoSalvar} />
         )}

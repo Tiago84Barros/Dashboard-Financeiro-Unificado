@@ -49,6 +49,7 @@ import core.us_data as us
 from api.empresas_americanas_payload import MERCADO, _selo
 from api.investimentos_payload import _guardar_no_cache, _json_seguro
 from api.progresso_portfolio import etapa
+from core import us_lista_estudo
 from core.carteira_salva_resumo import resumo_da_carteira_salva
 from core.market_companies import translate_us_industry, us_logo_url
 from core.us_portfolio_creation import params_to_dict
@@ -188,6 +189,7 @@ def montar_spec() -> dict[str, Any]:
         "parametros": list(cr.PARAMETROS), "perfis": cr.perfis(),
         "valores": valores, "perfil": cr.estado_perfil(valores),
         "historico_disponivel": False, "textos": _textos(),
+        "estudo": us_lista_estudo.secao(),
     }
     _selo(out)
     if _offline():

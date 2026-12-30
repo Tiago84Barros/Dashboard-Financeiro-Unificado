@@ -89,7 +89,7 @@
     {
       "nome": "Carteira-modelo",
       "resumo": "Monta automaticamente uma carteira de FIIs",
-      "explicacao": "No topo, a escolha do método de criação: Seleção integrada (o padrão) ou Diversificada por liquidez. Na seleção integrada, você define suas preferências e clica em Rodar seleção de FIIs para o app montar uma carteira diversificada de fundos. Antes do clique, a aba mostra só os ajustes. Mostra por que cada fundo entrou ou saiu, riscos, desempenho passado e um chat, e permite salvar a carteira.",
+      "explicacao": "No topo, a escolha do método de criação: Seleção integrada (o padrão), Diversificada por liquidez ou Lista do estudo (10 fundos). Na seleção integrada, você define suas preferências e clica em Rodar seleção de FIIs para o app montar uma carteira diversificada de fundos. Antes do clique, a aba mostra só os ajustes. Mostra por que cada fundo entrou ou saiu, riscos, desempenho passado e um chat, e permite salvar a carteira.",
       "so_admin": false,
       "fonte": "views/fiis.py:2042 (botão em :2094, montagem em :2108)",
       "filhos": [
@@ -110,8 +110,8 @@
         },
         {
           "nome": "Método de criação",
-          "resumo": "Seleção integrada ou Diversificada por liquidez",
-          "explicacao": "Botões de escolha no topo da aba. Seleção integrada é o padrão e mostra tudo o que vem abaixo. Diversificada por liquidez troca a aba por uma regra simples, descrita no item seguinte.",
+          "resumo": "Seleção integrada, Diversificada por liquidez ou Lista do estudo",
+          "explicacao": "Botões de escolha no topo da aba. Seleção integrada é o padrão e mostra tudo o que vem abaixo. Diversificada por liquidez e Lista do estudo (10 fundos) trocam a aba por regras simples, descritas nos dois itens seguintes.",
           "so_admin": false,
           "fonte": "views/fiis.py:2047"
         },
@@ -165,6 +165,13 @@
               "fonte": "views/fiis.py:2307"
             }
           ]
+        },
+        {
+          "nome": "Lista do estudo (10 fundos)",
+          "resumo": "Até 10 fundos que pagaram todo mês, do maior dividendo para o menor",
+          "explicacao": "É a parte de fundos imobiliários do estudo da divisão 30/20/40/10. O app escolhe até 10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo 3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses, custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo muito acima dos outros fica de fora. Quando faltam fundos, a tela diz que o estudo pôs o resto num fundo de índice do IFIX. A lista pode ser salva depois de marcar que você sabe que a regra é aceitável, não provada. É revista uma vez por ano.",
+          "so_admin": false,
+          "fonte": "views/fiis.py (regra em core/fii_lista_estudo.py)"
         },
         {
           "nome": "Preferências da seleção",

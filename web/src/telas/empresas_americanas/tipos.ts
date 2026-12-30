@@ -137,8 +137,21 @@ export interface EstadoPerfil {
   personalizado: string | null
 }
 
+/** A carteira do estudo para fora do Brasil: três fundos de índice, de composição fixa. */
+export interface CarteiraEstudoUS {
+  titulo: string
+  legenda: string
+  colunas: Record<keyof FundoEstudoUS, string>
+  tabela: FundoEstudoUS[]
+  limites: string[]
+  salvar: { botao: string; ajuda: string }
+}
+
+export interface FundoEstudoUS { ticker: string; nome: string; carteira_pct: number; patrimonio_pct: number }
+
 export interface CriacaoSpec {
   titulo: string
+  estudo: CarteiraEstudoUS
   metadados: { rotulo: string; valor: string }[]
   avisos: string[]
   detalhes: string[]

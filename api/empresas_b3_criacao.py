@@ -51,6 +51,7 @@ import pandas as pd
 
 import core.b3_geracao_carga as carga
 import core.b3_geracao_runner as runner
+import core.b3_lista_estudo as le
 import core.b3_nota_fatores as nf
 import core.b3_nota_fatores_tela as nft
 import core.b3_rota_valor as rv
@@ -189,6 +190,21 @@ def _coletor(destino: list[str]):
     return _anotar
 
 
+def _lista_estudo(estado: dict, resultados: list[dict], universo: runner.UniversoB3,
+                  df_set=None) -> dict[str, Any] | None:
+    """As até 20 empresas do estudo, com gravação própria (``render_lista_estudo``)."""
+    estudo = le.estado_do_estudo(estado, universo.adtvs, universo.parados_hoje)
+    if estudo is None:
+        return None
+    itens = b3_paineis.itens_rota_valor(estudo, resultados, df_set)
+    return {
+        "titulo": le.TITULO, "legenda": le.LEGENDA, "limites": list(le.LIMITES),
+        "lista": le.texto_lista(estudo), "sem_volume": le.texto_sem_volume(estudo),
+        "tabela": _tabela(le.tabela_para_exibicao(estudo), _COLUNAS_ROTA, rv.AJUDA),
+        "salvar": _b3_gravacao.bloco_pesos_iguais(itens, estudo, le.ESTRATEGIA),
+    }
+
+
 def _rota_valor(resultados: list[dict], universo: runner.UniversoB3,
                 perfil: str, out: dict[str, Any], df_set=None) -> dict[str, Any]:
     """A seção "Carteira padrão: rota de valor", como ``render_rota_valor``."""
@@ -200,7 +216,7 @@ def _rota_valor(resultados: list[dict], universo: runner.UniversoB3,
         "titulo": rv.TITULO, "legenda": rv.LEGENDA, "avisos": [],
         "cartoes": [], "leitura": None, "ressalva": None, "renda": [],
         "rodape": None, "previa": None, "safra": None, "tabela": None,
-        "vazio": None,
+        "vazio": None, "estudo": None,
     }
     dados = oos.carregar(rv.CAMINHO_MEDICAO)
     secao["avisos"] = rv.avisos_da_medicao(dados, perfil or None, SCORE_VERSION,
@@ -238,6 +254,7 @@ def _rota_valor(resultados: list[dict], universo: runner.UniversoB3,
     itens = b3_paineis.itens_rota_valor(estado, resultados, df_set)
     secao["painel"] = paineis.painel(itens, resultados, estado.get("safra"), rota=True)
     secao["salvar"] = _b3_gravacao.bloco_pesos_iguais(itens, estado, "rota_valor")
+    secao["estudo"] = _lista_estudo(estado, resultados, universo, df_set)
     out["detalhes"].append(rv.texto_cobertura(estado))
     return secao
 

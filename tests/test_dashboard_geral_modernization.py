@@ -214,6 +214,42 @@ def test_model_company_list_is_not_silently_truncated(monkeypatch):
     assert f"{dashboard._MAX_PESOS_VISIVEIS} maiores pesos de {total} empresas." in html
 
 
+def _render_modelo_us(monkeypatch, modelo) -> str:
+    rendered = _capture_markdown(monkeypatch)
+    monkeypatch.setattr(dashboard.st, "button", lambda *a, **k: False)
+    monkeypatch.setattr(
+        dashboard.st, "columns",
+        lambda spec, **k: [contextlib.nullcontext()] * (
+            spec if isinstance(spec, int) else len(spec)),
+    )
+    dashboard._secao_portfolio_modelo_us(modelo)
+    return "\n".join(rendered)
+
+
+def test_carteira_do_estudo_aparece_como_fundos_e_nao_como_empresas(monkeypatch):
+    """Fundo de índice não é empresa: sem nota de entrada nem 'líderes de indústria'."""
+    from core import us_lista_estudo
+
+    p = us_lista_estudo.payload()
+    html = _render_modelo_us(monkeypatch, {
+        "items": [{**i, "nome": i["name"], "setor": i["sector_group"]} for i in p["items"]],
+        "params_json": p["params"], "metrics_json": p["metrics"],
+        "ano_compra": 2026, "created_at": datetime(2026, 7, 1)})
+    assert "SPY" in html and "Fundos selecionados" in html
+    assert us_lista_estudo.NOTA_CARTAO in html
+    for proibido in ("Empresas selecionadas", "Score de entrada", "líderes de indústria"):
+        assert proibido not in html
+
+
+def test_carteira_de_empresas_dos_eua_continua_igual(monkeypatch):
+    html = _render_modelo_us(monkeypatch, {
+        "items": [{"symbol": "AAA", "nome": "Empresa", "setor": "Tecnologia", "weight": 1.0}],
+        "params_json": {}, "metrics_json": {"entry_score": 71.0},
+        "ano_compra": 2026, "created_at": datetime(2026, 7, 1)})
+    for esperado in ("Empresas selecionadas", "Score de entrada", "71.0", "líderes de indústria"):
+        assert esperado in html
+
+
 def test_executive_summary_cards_are_gone():
     """Os quadros da "Visão executiva" repetiam o grid de KPIs e os cards de
     Controle Financeiro/Investimentos do "Resumo por área"; foram removidos."""

@@ -202,7 +202,7 @@
     {
       "nome": "Criação de Portfólio",
       "resumo": "Monta a carteira americana com regras claras",
-      "explicacao": "Aplica a regra de seleção a todo o mercado americano, escolhe as melhores empresas de cada indústria e monta uma carteira com limites de concentração. A nota de cada empresa também olha o momento dos últimos 12 meses e quanto ela investe em pesquisa e desenvolvimento, os dois estilos que mais renderam nos EUA ao longo de décadas. No fim você pode salvar essa carteira como a sua carteira padrão.",
+      "explicacao": "Aplica a regra de seleção a todo o mercado americano, escolhe as melhores empresas de cada indústria e monta uma carteira com limites de concentração. A nota de cada empresa também olha o momento dos últimos 12 meses e quanto ela investe em pesquisa e desenvolvimento, os dois estilos que mais renderam nos EUA ao longo de décadas. No fim você pode salvar essa carteira como a sua carteira padrão. Antes disso, a aba oferece os três fundos de índice do estudo, que podem ser salvos sem rodar a criação.",
       "so_admin": false,
       "fonte": "views/empresas_americanas.py:1519",
       "filhos": [
@@ -220,6 +220,13 @@
           "so_admin": false,
           "fonte": "views/estrategia_referencia.py; na web, web/src/telas/investimentos/NotaDivisao.tsx",
           "filhos": []
+        },
+        {
+          "nome": "Carteira do estudo: três fundos de índice",
+          "resumo": "60% SPY, 20% IEFA e 20% IEMG, no lugar de empresas",
+          "explicacao": "Mostra os três fundos de índice (ETFs) que o estudo da divisão 30/20/40/10 usou para a parte do exterior, com a parte de cada um na carteira e no patrimônio total. Um botão salva os três como a sua carteira de Empresas Americanas, sem rodar a criação. A tela avisa que os fundos são em dólar, que a escolha é aceitável, não provada, e que o resultado não vale para as empresas escolhidas mais abaixo.",
+          "so_admin": false,
+          "fonte": "views/empresas_americanas.py (regra em core/us_lista_estudo.py)"
         },
         {
           "nome": "Perfil de configuração",

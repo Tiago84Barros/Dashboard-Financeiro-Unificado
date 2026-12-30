@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 import pandas as pd
 
 import core.us_data as us
+from core import us_lista_estudo
 from core.analise_portfolio_b3_llm import (
     TEXTO_CONSOLIDADO,
     TEXTO_INICIO,
@@ -76,6 +77,19 @@ def _lista_da_linha(linha, coluna: str) -> list:
     return list(bruto) if bruto is not None else []
 
 
+def contexto_da_carteira(items: list[dict]) -> str:
+    """A frase que apresenta a carteira à IA: empresas ou fundos do estudo."""
+    final = "Benchmark de referência: S&P 500. Custo de oportunidade: Treasury."
+    if items and all(it.get("setor") == us_lista_estudo.SETOR for it in items):
+        return (f"Portfólio americano com {len(items)} fundos de índice. "
+                f"{us_lista_estudo.AVISO_IA} {final}")
+    return (
+        f"Portfólio americano com {len(items)} empresas. "
+        + texto_nota("Score de entrada médio:", media_das_notas(items, "entry_score"))
+        + ". " + final
+    )
+
+
 def executar(
     items: list[dict],
     macro: dict,
@@ -92,11 +106,7 @@ def executar(
     progresso = progresso or _sem_progresso
     ao_falhar = ao_falhar or _so_log
 
-    contexto_carteira = (
-        f"Portfólio americano com {len(items)} empresas. "
-        + texto_nota("Score de entrada médio:", media_das_notas(items, "entry_score"))
-        + ". Benchmark de referência: S&P 500. Custo de oportunidade: Treasury."
-    )
+    contexto_carteira = contexto_da_carteira(items)
 
     items_analisados: list[dict] = []
     erros: list[str] = []

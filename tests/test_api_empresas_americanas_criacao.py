@@ -490,3 +490,9 @@ def test_avaliacao_guarda_uma_travessia_inteira(monkeypatch):
         for tk in tickers:
             assert eac._avaliar(tk) == {"tk": tk}
     assert len(chamadas) == len(tickers)
+
+
+def test_spec_leva_a_carteira_do_estudo_mesmo_sem_dado(monkeypatch):
+    from core import us_lista_estudo as le
+    monkeypatch.setattr(eac, "_offline", lambda: True)
+    assert eac.montar_spec()["estudo"] == le.secao()

@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 import api.fiis_carteira_payload as fc
 from api.main import app
 from core import fii_carteira_liquidez as fcl
+from core import fii_lista_estudo as fle
 from core import fii_metodo_liquidez as fml
 from tests.fii_liquidez_preview import carteira_sintetica, linhas_do_cenario
 from tests.test_api_investimentos_payload_analise import _sem_escrita_de_lacuna
@@ -64,7 +65,7 @@ def test_spec_traz_padroes_da_regra_e_textos_da_tela():
     assert [t["campo"] for t in spec["tetos"]] == [c for c, _ in fcl.CAMPOS_TETO]
     assert spec["texto_metodo"] == fcl.TEXTO_METODO
     assert spec["o_que_nao_faz"] == fcl.O_QUE_A_REGRA_NAO_FAZ
-    assert spec["modos"] == [fc.MODO_INTEGRADO, fml.METODO_NOME]
+    assert spec["modos"] == [fc.MODO_INTEGRADO, fml.METODO_NOME, fle.METODO_NOME]
 
 
 def test_montar_igual_a_regra_do_streamlit():

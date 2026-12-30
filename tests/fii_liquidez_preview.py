@@ -22,7 +22,7 @@ def linha_sintetica(i: int, **extra) -> dict:
         "liquidez_diaria": 2e6 + i * 1e3,
         "liquidez_media_12m": 9e6 - i * 1e5,
         "liquidez_origem": "declarada" if i % 5 == 0 else "fita_b3",
-        "dy_12m": round(.08 + i * .001, 4), "pvp": .95,
+        "dy_12m": round(.08 + i * .001, 4), "pvp": .95, "price": 100.0,
     }
     if linha["tipo"] == "tijolo":
         linha["tenants"] = {"Inquilino Sintético": .5, f"Outro {i}": .5}
@@ -49,6 +49,20 @@ def linhas_do_cenario(cenario: str) -> pd.DataFrame:
     tabela = pd.DataFrame(linhas)
     tabela.attrs["snapshot_as_of"] = "2026-11-28"
     return tabela
+
+
+def rendimentos_sinteticos(tickers, inicio, fim) -> pd.DataFrame:
+    """Um rendimento por mês para cada fundo pedido, na janela pedida."""
+    meses = pd.date_range(inicio, fim, freq="ME")
+    return pd.DataFrame([{"ticker": t, "event_date": m, "amount": 0.9}
+                         for t in tickers for m in meses],
+                        columns=["ticker", "event_date", "amount"])
+
+
+def _sem_rendimentos(*_args) -> pd.DataFrame:
+    vazio = pd.DataFrame()
+    vazio.attrs["load_error"] = "query_failed"
+    return vazio
 
 
 def carteira_sintetica(fonte: str = "real") -> dict:
@@ -83,6 +97,9 @@ def render_liquidez_preview(cenario: str = "normal", fonte_carteira: str = "real
 
         mocked("views.fiis._mr.load_fii_methodology_inputs",
                return_value=linhas_do_cenario(cenario))
+        mocked("views.fiis._mr.load_fii_rendimentos",
+               side_effect=_sem_rendimentos if cenario == "sem_rendimentos"
+               else rendimentos_sinteticos)
         mocked("core.investimentos.get_carteira",
                return_value=carteira_sintetica(fonte_carteira))
         mocked("core.fii_portfolio_model.load_active_fii_portfolio_model",

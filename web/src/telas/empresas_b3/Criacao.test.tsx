@@ -392,6 +392,26 @@ describe("AbaCriacaoB3 — Gerar portfólio", () => {
     expect(screen.getByRole("button", { name: "Salvar portfólio padrão" })).toBeEnabled()
   })
 
+  it("mostra a lista do estudo com botão de salvar próprio, só na rota de valor", async () => {
+    const estudo = {
+      titulo: "Lista do estudo", legenda: "Legenda do estudo.", lista: "Safra 2026: **2** empresas.",
+      limites: ["Aceitável, não provada."], sem_volume: null,
+      tabela: { colunas: [{ chave: "Ticker", rotulo: "Ticker", casas: null, ajuda: null }],
+                linhas: [{ Ticker: "ZZZZ3" }, { Ticker: "YYYY4" }] },
+      salvar: { ...lider.salvar!, execucao: "e".repeat(32), titulo: "Salvar estudo", rotulo: "Salvar a lista do estudo", cartoes: [] },
+    }
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: {
+      ...resultado, rota_valor: { ...rotaValor, estudo } } }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
+    const secao = await screen.findByRole("region", { name: "Lista do estudo" })
+    expect(within(secao).getByText("ZZZZ3")).toBeInTheDocument()
+    expect(within(secao).getByText("Aceitável, não provada.")).toBeInTheDocument()
+    expect(within(secao).getByRole("button", { name: "Salvar a lista do estudo" })).toBeEnabled()
+    fireEvent.click(screen.getByRole("radio", { name: "Nota e fatores" }))
+    expect(screen.queryByRole("region", { name: "Lista do estudo" })).toBeNull()
+  })
+
   it("mostra as estratégias lado a lado depois do seletor, e some sem medição", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     const { unmount } = render(<AbaCriacaoB3 />)

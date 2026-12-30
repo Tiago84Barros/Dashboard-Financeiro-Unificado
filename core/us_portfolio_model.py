@@ -24,6 +24,7 @@ from sqlalchemy import text
 from core.config import settings
 from core.database import get_engine
 from core.portfolio_staleness import marcar_defasagem
+from core.us_lista_estudo import SETOR as SETOR_FUNDO
 from core.us_methodology import US_FUNDAMENTAL_SCORE_VERSION, US_SCHEMA_VERSION
 from core.user_context import user_cache_data
 
@@ -62,6 +63,19 @@ def _safe_json(value: Any, default: Any) -> str:
         return json.dumps(cleaned, ensure_ascii=False, allow_nan=False, default=str)
     except Exception:
         return json.dumps(default, ensure_ascii=False)
+
+
+def _sem_nota_nos_fundos(items: list[dict]) -> list[dict]:
+    """Fundo de índice não tem nota: o zero do banco volta a ser ausência.
+
+    A gravação põe 0 quando a nota falta. Numa empresa é o comportamento antigo;
+    num fundo, zero viraria "nota péssima" na tela e no contexto da IA.
+    """
+    for item in items:
+        if item.get("setor") == SETOR_FUNDO:
+            for campo in ("entry_score", "fundamental_score", "coverage"):
+                item[campo] = None
+    return items
 
 
 def _num(value: Any, default: float | None = 0.0) -> float | None:
@@ -451,6 +465,7 @@ def load_active_us_portfolio_model() -> dict:
 
     model = dict(header)
     model["items"] = items
+    _sem_nota_nos_fundos(items)
     model["num_items"] = len(items)
     params = model.get("params_json") or {}
     marcar_defasagem(

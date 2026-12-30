@@ -14,6 +14,7 @@ from typing import Any
 
 import pandas as pd
 
+from core import us_lista_estudo
 from core.b3_methodology import media_scores_comparaveis
 from core.market_companies import translate_us_industry, translate_us_sector
 from core.portfolio_report_us import CAMBIO_VELHO_DIAS, idade_do_cambio
@@ -119,6 +120,13 @@ def nome_da_carteira(model: Mapping[str, Any]) -> str:
 def cards_carteira(model: Mapping[str, Any]) -> list[dict[str, str]]:
     """Os quatro cards da carteira salva: empresas, ano-base, entrada, setores."""
     items = list(model.get("items") or [])
+    if us_lista_estudo.e_do_estudo(model):
+        return [
+            _card("Fundos de índice", str(len(items)), "na carteira"),
+            _card("Ano-base", str(model.get("ano_compra") or "—"), "ciclo de referência"),
+            _card("Score de entrada", "—", "não se aplica a fundo"),
+            _card("Setores", "—", "cada fundo reúne vários"),
+        ]
     entrada = metricas_salvas(model).get("entry_score")
     if entrada is None and items:
         entrada = media_scores_comparaveis(items, "entry_score")

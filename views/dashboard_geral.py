@@ -30,6 +30,7 @@ from zoneinfo import ZoneInfo
 import plotly.graph_objects as go
 import streamlit as st
 
+from core import us_lista_estudo
 from core.b3_portfolio_model import load_active_b3_portfolio_model
 from core.config import settings
 from core.controle import get_gastos_categoria_anual, get_historico_anual
@@ -1289,6 +1290,7 @@ def _secao_carteira_modelo(
     nota: str,
     chave: str,
     invalidar_cache,
+    itens_nome: str = "empresas",
 ) -> None:
     """Renderiza uma carteira-modelo salva (B3 ou EUA) no mesmo layout.
 
@@ -1329,7 +1331,7 @@ def _secao_carteira_modelo(
         detalhe_tecnico(
             f"Fonte: carteira salva em {origem}"
             + (f" · atualizada em {criado_txt}{idade_txt}" if criado_txt else "")
-            + f" · {len(items)} empresas",
+            + f" · {len(items)} {itens_nome}",
             codigo="dashboard.carteira_fonte",
         )
     with col_acao:
@@ -1359,7 +1361,7 @@ def _secao_carteira_modelo(
     c1, c2 = st.columns([1.2, 0.8], gap="medium")
     with c1:
         st.markdown(
-            _card_lista_html("Empresas selecionadas", _COR_PATRIMONIO, lista_html, nota),
+            _card_lista_html(f"{itens_nome.capitalize()} selecionad{'o' if itens_nome == 'fundos' else 'a'}s", _COR_PATRIMONIO, lista_html, nota),
             unsafe_allow_html=True,
         )
     with c2:
@@ -1371,7 +1373,7 @@ def _secao_carteira_modelo(
                 f"{float(item.get('weight') or 0) * 100:.1f}%",
                 _COR_FLUXO,
             )
-        rodape = (f"{_MAX_PESOS_VISIVEIS} maiores pesos de {len(items)} empresas."
+        rodape = (f"{_MAX_PESOS_VISIVEIS} maiores pesos de {len(items)} {itens_nome}."
                   if len(items) > _MAX_PESOS_VISIVEIS else "")
         st.markdown(
             _card_lista_html("Pesos sugeridos", _COR_FLUXO, rows, rodape),
@@ -1434,6 +1436,29 @@ def _secao_portfolio_modelo_us(modelo: dict) -> None:
     if entrada is None:
         entrada = _media_ponderada(items, "entry_score")
     criado_txt, _ = _idade_modelo(modelo)
+    criado = ("Criado", criado_txt or "Ativo", "Modelo salvo no banco", _COR_INVEST)
+
+    if us_lista_estudo.e_do_estudo(modelo):
+        maior = max(items, key=lambda i: float(i.get("weight") or 0))
+        _secao_carteira_modelo(
+            modelo,
+            icone="🌎",
+            titulo="Portfólio EUA padrão",
+            subtitulo="Fundos de índice do estudo, salvos na seção Empresas Americanas",
+            cor=_COR_INVEST,
+            origem="Empresas Americanas",
+            metricas=[
+                ("Fundos", str(len(items)), f"Para compra em {ano}", _COR_PATRIMONIO),
+                ("Maior fundo", f"{float(maior.get('weight') or 0) * 100:.0f}%",
+                 str(maior.get("symbol") or maior.get("ticker") or ""), _COR_FLUXO),
+                criado,
+            ],
+            nota=us_lista_estudo.NOTA_CARTAO,
+            chave="us",
+            invalidar_cache=load_active_us_portfolio_model.clear,
+            itens_nome="fundos",
+        )
+        return
 
     _secao_carteira_modelo(
         modelo,
@@ -1448,7 +1473,7 @@ def _secao_portfolio_modelo_us(modelo: dict) -> None:
              f"{float(entrada):.1f}" if entrada is not None else "N/D",
              "Média ponderada pelo peso", _COR_FLUXO),
             ("Setor líder", f"{top_setor[1] * 100:.1f}%", str(top_setor[0])[:34], _COR_ALERTA),
-            ("Criado", criado_txt or "Ativo", "Modelo salvo no banco", _COR_INVEST),
+            criado,
         ],
         nota="Seleção SEC/US GAAP por líderes de indústria, com tetos por ativo, "
              "indústria e setor.",

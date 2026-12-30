@@ -583,3 +583,32 @@ def test_fii_bloco_sem_carteira_e_none_e_com_carteira_traz_id_e_textos():
     assert bloco["textos"]["botao"] == fgr.ROTULO_SALVAR
     assert fiis_gravacao.ler(bloco["execucao"])["port"] == PORT_FII
     fiis_gravacao.limpar()
+
+
+# ── A carteira do estudo (três fundos de índice) ─────────────────────────────
+
+def _salvar_estudo(cabecalhos=COM_TOKEN):
+    return cliente.post(f"{BASE}/us/salvar-estudo", headers=cabecalhos)
+
+
+def test_salva_os_fundos_do_estudo_como_o_dono(gravacoes):
+    from core import us_lista_estudo as le
+    r = _salvar_estudo()
+    assert r.status_code == 200
+    assert r.json() == {"id": NOVA, "mensagem": cr.SALVAR_SUCESSO.format(id=NOVA[:8]),
+                        "carteira_salva": RESUMO_SALVA}
+    esperado = le.payload()
+    feita = gravacoes[0]
+    assert feita["dono"] == DONO
+    assert {k: feita[k] for k in ("items", "params", "metrics", "name")} == esperado
+
+
+def test_salvar_os_fundos_exige_o_token(gravacoes):
+    assert _salvar_estudo({}).status_code in (401, 403)
+    assert gravacoes == []
+
+
+def test_salvar_os_fundos_sem_fonte_nao_grava(gravacoes, monkeypatch):
+    monkeypatch.setattr(criacao, "_offline", lambda: True)
+    assert _salvar_estudo().status_code == 503
+    assert gravacoes == []
