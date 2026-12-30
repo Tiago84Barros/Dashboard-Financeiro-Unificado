@@ -22,7 +22,7 @@ from core.analise_portfolio_b3_llm import (
 )
 from core.avaliacao_portfolio_fii import score_medio
 from core.data_quality import to_float
-from core.fii_renda_recorrente import dy_recorrente
+from core.fii_renda_recorrente import dy_divulgado, dy_recorrente
 from core.inteligencia_ativos import veredito
 from core.llm_b3 import _fallback_empresa, _fallback_portfolio, redistribuir_pesos
 from core.llm_falha import motivo_falha_llm
@@ -105,7 +105,7 @@ def executar(
                 f"Peso atual na carteira: {peso_pct:.1f}% | "
                 + texto_nota("score quantitativo", score)
                 + f" | DY recorrente {_num(dy_recorrente(row or {}), pct=True)}"
-                + f" | DY divulgado {_num(it.get('dy_12m'), pct=True)}"
+                + f" | DY divulgado {_num(dy_divulgado(it), pct=True)}"
                 + f" | P/VP {_num(it.get('pvp'))}."
                 + veredito.regra_relatorio(av_regras, tk)
             )

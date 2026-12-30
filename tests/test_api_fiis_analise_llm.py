@@ -17,7 +17,12 @@ from api.empresas_b3_analise_llm import montar_resultado
 from api.main import app
 from api.seguranca_escrita import CABECALHO, TOKEN
 from core.fii_tela import fii_logo_url
-from core.portfolio_report_fii import MAX_PARES, pares_do_fundo
+from core.portfolio_report_fii import (
+    MAX_PARES,
+    dossie_do_fundo,
+    pares_do_fundo,
+    texto_pares,
+)
 from tests.test_api_investimentos_payload_analise import _sem_escrita_de_lacuna
 
 cliente = TestClient(app, base_url="http://127.0.0.1")
@@ -242,3 +247,29 @@ def test_pares_sao_do_mesmo_tipo_com_a_carteira_primeiro():
     assert pares[:2] == ["SINT11", "PAR1111"]
     assert len(pares) == MAX_PARES and "PAPL11" not in pares and "TEST11" not in pares
     assert pares_do_fundo("FORA11", linhas) == []
+
+
+# ── DY divulgado: a vitrine grava ora 0,11, ora 11,0 ─────────────────────────
+
+@pytest.mark.parametrize("gravado", [0.11, 11.0])
+def test_dy_divulgado_e_o_mesmo_nas_duas_unidades(llm_falsa, gravado):
+    row = {"ticker": "TEST11", "tipo": "Tijolo", "dy_12m": gravado}
+    dossie = dossie_do_fundo(row)
+    assert dossie["dy_12m"] == pytest.approx(0.11)
+    cartoes = {k["rotulo"]: k["valor"] for k in fal._kpis_fundo(dossie)}
+    assert cartoes["DY divulgado"] == "11,0%"
+    pares, esperado = texto_pares([row]), texto_pares([{**row, "dy_12m": 0.11}])
+    assert "DY divulgado=11" in pares and pares == esperado
+    analise.executar([{**ITENS[0], "dy_12m": gravado}], {}, {"TEST11": row})
+    contexto = llm_falsa["fundos"]["TEST11"]["portfolio_context"]
+    assert "DY divulgado 11" in contexto and "DY divulgado 1100" not in contexto
+
+
+@pytest.mark.parametrize("gravado", [0.11, 11.0])
+def test_dy_da_inteligencia_dos_ativos_nas_duas_unidades(gravado):
+    from core.inteligencia_ativos import fontes_fundamentos, fontes_valuation
+    row = {"ticker": "TEST11", "tipo": "Tijolo", "dy_12m": gravado}
+    assert fontes_fundamentos.dados_fii(row)["dividend_yield"].valor == pytest.approx(11.0)
+    assert fontes_valuation.entradas_fii(row, None)["dividend_yield"].atual.valor == pytest.approx(11.0)
+    candidato = fontes_valuation.candidatos_fii([row])["TEST11"]
+    assert candidato.metricas["dividend_yield"] == pytest.approx(11.0)

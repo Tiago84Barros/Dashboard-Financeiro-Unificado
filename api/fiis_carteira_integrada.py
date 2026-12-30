@@ -66,7 +66,7 @@ from core.fii_portfolio_v4 import (
     PortfolioPolicy,
 )
 from core.fii_presentation import enrich_review_presentation, pvp_da_carteira
-from core.fii_renda_recorrente import dy_recorrente
+from core.fii_renda_recorrente import dy_divulgado, dy_recorrente
 from core.fii_selection_explanations import build_selection_reports
 from core.fii_tela import fii_logo_url, snapshot_as_of
 from core.fii_validation import validation_supports_strategy
@@ -414,7 +414,7 @@ def _tabela(items: list[dict], inputs: pd.DataFrame) -> dict:
         "Ajuste macro": item.get("macro_score_adjustment"),
         "Impacto macro": item.get("macro_impact"),
         "Cobertura": item["coverage"], "DY recorrente": dy_recorrente(item),
-        "DY divulgado": item.get("dy_12m"),
+        "DY divulgado": dy_divulgado(item),
         "P/VP": item.get("pvp"), "Liquidez/dia": item.get("liquidez_diaria"),
         "Status": item["publication_status"],
     } for item in items])

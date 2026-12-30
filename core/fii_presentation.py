@@ -7,6 +7,8 @@ from dataclasses import asdict
 
 import numpy as np
 
+from core.fii_renda_recorrente import dy_divulgado
+
 
 def pvp_da_carteira(posicoes: Iterable[tuple[object, object]]) -> float | None:
     """P/VP agregado da carteira: média HARMÔNICA ponderada pelo peso.
@@ -58,7 +60,7 @@ def dy_da_carteira(posicoes: Iterable[tuple[object, object]]) -> float | None:
             continue
         if not (math.isfinite(d) and math.isfinite(w)) or w <= 0 or d < 0:
             continue
-        medidos.append((d / 100 if d > 1 else d, w))
+        medidos.append((dy_divulgado({"dy_12m": d}), w))
     if not medidos:
         return None
     return sum(d * w for d, w in medidos) / sum(w for _, w in medidos)
@@ -81,9 +83,7 @@ def enrich_review_presentation(proposal, policy, correlation_matrix=None):
     # Os pesos executáveis, no contrato de saída, continuam sobre o capital total.
     income_summary = _resumo_de_renda([
         {**row, "weight": float(weight)} for row, weight in zip(items, relative)])
-    dy = np.array([row.get("dy_12m") if row.get("dy_12m") is not None else np.nan
-                   for row in items], dtype=float)
-    dy = np.where(dy > 1, dy/100, dy)
+    dy = np.array([dy_divulgado(row) for row in items], dtype=float)
     income = float(relative @ dy) if np.isfinite(dy).all() else None
     _, correlation_info = _correlation_risk_matrix(items, correlation_matrix)
     return {**proposal, **income_summary, "items": items, "is_partial_review": True,

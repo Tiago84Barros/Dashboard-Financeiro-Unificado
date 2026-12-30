@@ -14,7 +14,7 @@ from typing import Any
 
 from core.contexto_mercado import REGRA_CONTEXTO_MERCADO
 from core.data_quality import to_float
-from core.fii_renda_recorrente import dy_recorrente
+from core.fii_renda_recorrente import dy_divulgado, dy_recorrente
 from core.llm_b3 import _call_llm, _parse_json, _report_model
 from core.llm_context_fii import _fund_block
 from core.llm_falha import motivo_falha_llm
@@ -174,7 +174,7 @@ def texto_pares(pares: list[dict]) -> str:
     return "\n".join(
         f"- {p['ticker']} ({p.get('segmento') or 'segmento N/D'}): "
         f"DY recorrente={_num(dy_recorrente(p), pct=True)}; "
-        f"DY divulgado={_num(p.get('dy_12m'), pct=True)}; P/VP={_num(p.get('pvp'))}; "
+        f"DY divulgado={_num(dy_divulgado(p), pct=True)}; P/VP={_num(p.get('pvp'))}; "
         f"liquidez diária=R$ {_num(p.get('liquidez_diaria'), casas=0)}"
         for p in pares)
 
@@ -182,7 +182,7 @@ def texto_pares(pares: list[dict]) -> str:
 def dossie_do_fundo(row: Mapping[str, Any]) -> dict[str, Any]:
     """Os números do fundo que a tela mostra ao lado do relatório."""
     return {"tipo": row.get("tipo"), "segmento": row.get("segmento"),
-            "dy_recorrente": dy_recorrente(row), "dy_12m": to_float(row.get("dy_12m")),
+            "dy_recorrente": dy_recorrente(row), "dy_12m": dy_divulgado(row),
             "pvp": to_float(row.get("pvp")),
             "liquidez_diaria": to_float(row.get("liquidez_diaria"))}
 

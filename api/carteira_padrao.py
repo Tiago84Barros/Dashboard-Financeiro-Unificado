@@ -74,18 +74,19 @@ CLASSES = tuple(_MODULOS)
 
 #: Caches da própria API que guardam a carteira ATIVA da classe. O core limpa os
 #: dele ao restaurar; estes (TTL de 60 s ou mais) continuariam servindo a versão
-#: anterior à Avaliação de Portfólio e ao chat dela (B3, EUA) e à montagem da
+#: anterior à Avaliação de Portfólio e ao chat dela (B3, EUA, FII) e à montagem da
 #: Seleção integrada, que parte dos pesos da carteira ativa (FII).
 _CACHES_DA_API = {
-    "b3": ("api.empresas_b3_avaliacao", "_limpar_cache_avaliacao"),
-    "us": ("api.empresas_americanas_avaliacao", "_limpar_cache_avaliacao"),
-    "fii": ("api.fiis_carteira_integrada", "_limpar_cache_integrada"),
+    "b3": (("api.empresas_b3_avaliacao", "_limpar_cache_avaliacao"),),
+    "us": (("api.empresas_americanas_avaliacao", "_limpar_cache_avaliacao"),),
+    "fii": (("api.fiis_carteira_integrada", "_limpar_cache_integrada"),
+            ("api.fiis_avaliacao", "_limpar_cache_avaliacao")),
 }
 
 
 def _limpar_caches_da_api(classe: str) -> None:
-    modulo, funcao = _CACHES_DA_API[classe]
-    getattr(importlib.import_module(modulo), funcao)()
+    for modulo, funcao in _CACHES_DA_API[classe]:
+        getattr(importlib.import_module(modulo), funcao)()
 
 
 def _classe(classe: str) -> dict[str, str]:

@@ -101,4 +101,6 @@ export const enviarChatPortfolioFii = (pergunta: string) =>
   postarJson<RespostaChat>(`${CHAT_PORTFOLIO}/mensagem`, { pergunta })
 export const limparChatPortfolioFii = () => postarJson<{ ok: boolean }>(`${CHAT_PORTFOLIO}/limpar`)
 /** 🚀 Executar Análise LLM: chama a LLM paga uma vez por fundo e mais uma na carteira. */
-export const executarAnaliseLlmFii = () => postarJson<AnaliseLlmB3>(`${CHAT_PORTFOLIO}/analise`)
+// A chave deixa repetir o pedido na espera longa sem pagar a LLM de novo.
+export const executarAnaliseLlmFii = () =>
+  postarJson<AnaliseLlmB3>(`${CHAT_PORTFOLIO}/analise`, { acompanhamento: crypto.randomUUID() })

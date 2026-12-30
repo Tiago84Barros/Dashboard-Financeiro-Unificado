@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { AbaAvaliacaoFii } from "./Avaliacao"
 import type { AvaliacaoB3 } from "@/telas/empresas_b3/tipos"
@@ -52,6 +52,10 @@ function mockar(corpo: unknown, status = 200) {
     if (caminho === "/api/chat/portfolio-fii/mensagem") {
       return new Response(JSON.stringify({ resposta: "Resposta sintética.", aviso_ancoragem: null,
                                            aviso_memoria: null, lembradas: 2 }))
+    }
+    // O relatório em si é testado na aba da B3; aqui só o pedido importa.
+    if (caminho === "/api/chat/portfolio-fii/analise") {
+      return new Response(JSON.stringify({ detail: "Ocupada (sintético)." }), { status: 503 })
     }
     if (caminho.startsWith("/api/chat/")) return new Response(JSON.stringify(chat))
     return new Response(JSON.stringify(corpo), { status })
@@ -110,6 +114,18 @@ describe("AbaAvaliacaoFii", () => {
     const post = fn.mock.calls.find((c) => new URL(c[0]).pathname === "/api/chat/portfolio-fii/mensagem")!
     expect(JSON.parse(String(post[1]!.body))).toEqual({ pergunta: "Qual o DY médio?" })
     expect((post[1]!.headers as Record<string, string>)["X-Token"]).toBe("t")
+  })
+
+  it("a análise manda a chave que evita pagar a LLM duas vezes", async () => {
+    const fn = mockar(ok)
+    render(<AbaAvaliacaoFii />)
+    fireEvent.click(await screen.findByRole("button", { name: "🚀 Executar Análise LLM" }))
+    const analise = () => fn.mock.calls.find((c) => new URL(c[0]).pathname === "/api/chat/portfolio-fii/analise")
+    await waitFor(() => expect(analise()).toBeTruthy())
+    expect(JSON.parse(String(analise()![1]!.body))).toEqual({
+      acompanhamento: expect.stringMatching(/^[a-f0-9-]{36}$/),
+    })
+    expect(await screen.findByText(/Ocupada \(sintético\)/)).toBeTruthy()
   })
 
   it("sem carteira mostra só a mensagem", async () => {

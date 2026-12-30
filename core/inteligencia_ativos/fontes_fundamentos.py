@@ -20,6 +20,7 @@ import math
 import re
 from pathlib import Path
 
+from core.fii_renda_recorrente import dy_divulgado
 from core.inteligencia_ativos.fundamentos import Dado
 
 logger = logging.getLogger(__name__)
@@ -117,7 +118,7 @@ def dados_fii(linha: dict) -> dict[str, Dado]:
         quando = f"de {str(dia_preco)[:10]}" if dia_preco else "de data desconhecida"
         nota_pvp = (f"preço {quando} ÷ VPA da CVM de {str(comp_vpa)[:7]}")
     dado("p_vp", _num(linha.get("pvp")), nota_pvp)
-    dado("dividend_yield", _pct(linha.get("dy_12m")))
+    dado("dividend_yield", _pct(dy_divulgado(linha)))
     vac = _pct(linha.get("vacancia_fisica"))
     if vac is not None:
         dado("ocupacao", 100.0 - vac, "calculada como 100% − vacância física")
