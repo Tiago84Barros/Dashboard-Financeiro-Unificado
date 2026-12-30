@@ -7,7 +7,7 @@ export default function App() {
   const { estado, ler, entrou, sair } = useSessao()
   if (estado.fase === "carregando" || estado.fase === "saindo") {
     return (
-      <div className="flex min-h-screen flex-col justify-center p-6">
+      <div className="px-6 pt-6">
         <AnimacaoCarregamento texto={estado.fase === "saindo" ? "Saindo…" : "Carregando…"} />
       </div>
     )

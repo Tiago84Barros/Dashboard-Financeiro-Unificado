@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useMenosMovimento } from "@/hooks/useMenosMovimento"
-import { ACHATADO, ALTURA, ESPESSURA, PRONTO, letrasDaMoeda, quadro, type Moeda } from "./moedas"
+import { ACHATADO, ESPESSURA, PRONTO, enquadrar, letrasDaMoeda, quadro, type Moeda } from "./moedas"
 import "./carregamento.css"
 
 // As cores do globo: letras verdes sobre a cor do cartão e ligações azuis.
@@ -67,15 +67,17 @@ function pintarMoeda(
 
 function pintar(tela: HTMLCanvasElement, cores: Cores, s: number) {
   const ctx = tela.getContext("2d")
-  const largura = tela.clientWidth
-  if (!ctx || !largura) return
+  const { clientWidth, clientHeight } = tela
+  if (!ctx || !clientWidth || !clientHeight) return
   const densidade = Math.min(2, window.devicePixelRatio || 1)
-  const w = Math.round(largura * densidade)
-  const h = Math.round(ALTURA * densidade)
+  const w = Math.round(clientWidth * densidade)
+  const h = Math.round(clientHeight * densidade)
   if (tela.width !== w) tela.width = w
   if (tela.height !== h) tela.height = h
-  ctx.setTransform(densidade, 0, 0, densidade, 0, 0)
-  ctx.clearRect(0, 0, largura, ALTURA)
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, w, h)
+  const { escala, largura, topo } = enquadrar(clientWidth, clientHeight)
+  ctx.setTransform(densidade * escala, 0, 0, densidade * escala, 0, topo * densidade)
 
   const { opacidade, chao, moedas, linha } = quadro(largura, s)
   ctx.globalAlpha = opacidade
@@ -144,18 +146,23 @@ function Tela() {
 /** Espera de tela em branco: moedas de letras, como o globo, que caem, viram pilhas e puxam uma linha de alta. */
 export function AnimacaoCarregamento({ texto = "Carregando…" }: { texto?: string }) {
   const [eu] = useState(() => Symbol("carregamento"))
-  const [anima, setAnima] = useState(false)
+  const caixa = useRef<HTMLDivElement>(null)
+  // Onde a espera começa na página; `null` enquanto outra parte da tela é que anima.
+  const [inicioNaPagina, setInicioNaPagina] = useState<number | null>(null)
+  const anima = inicioNaPagina !== null
 
   // Antes da primeira pintura, para o texto não aparecer num lugar e pular para outro.
   useLayoutEffect(() => {
     if (dono !== null) return
     dono = eu
-    setAnima(true)
+    setInicioNaPagina(Math.round((caixa.current?.getBoundingClientRect().top ?? 0) + window.scrollY))
     return () => { dono = null }
   }, [eu])
 
   return (
-    <div className={anima ? "flex flex-col items-center gap-3 py-6" : undefined}>
+    // Ocupa o que sobra da janela abaixo do que já está na tela, com o desenho no meio.
+    <div ref={caixa} className={anima ? "espera-carregamento" : undefined}
+         style={anima ? { minHeight: `calc(100dvh - ${inicioNaPagina}px - 1.5rem)` } : undefined}>
       {anima && <Tela />}
       <p role="status" className="text-sm" style={{ color: "var(--texto-suave)" }}>{texto}</p>
     </div>

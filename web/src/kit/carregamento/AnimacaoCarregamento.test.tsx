@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { Carregando } from "@/kit/CarregaDados"
 import { AnimacaoCarregamento } from "./AnimacaoCarregamento"
-import { ALTURA, CICLO, ESPESSURA, PILHAS, PRONTO, letrasDaMoeda, quadro } from "./moedas"
+import { ALTURA, CICLO, ESPESSURA, PILHAS, PRONTO, enquadrar, letrasDaMoeda, quadro } from "./moedas"
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
@@ -33,6 +33,13 @@ describe("animação de carregamento", () => {
     const cancela = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {})
     render(<AnimacaoCarregamento />).unmount()
     expect(cancela).toHaveBeenCalledWith(77)
+  })
+
+  it("ocupa o que sobra da janela abaixo do que já está na tela, mesmo com a página rolada", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 120 } as DOMRect)
+    vi.stubGlobal("scrollY", 80)
+    render(<AnimacaoCarregamento />)
+    expect(screen.getByRole("status").parentElement!.style.minHeight).toContain("200px")
   })
 
   it("não se mexe para quem pediu menos movimento", () => {
@@ -70,7 +77,7 @@ describe("moedas que viram patrimônio", () => {
   })
 
   it("cabe na tela, também no celular, e as pilhas não se tocam", () => {
-    for (const largura of [260, 320, 560]) {
+    for (const largura of [250, 320, 560]) {
       for (let s = 0; s < CICLO; s += 0.1) {
         for (const m of quadro(largura, s).moedas) {
           expect(m.x - m.raio).toBeGreaterThanOrEqual(0)
@@ -80,6 +87,19 @@ describe("moedas que viram patrimônio", () => {
       }
       const { moedas } = quadro(largura, PRONTO)
       expect(moedas[PILHAS[0]].x - moedas[0].x).toBeGreaterThan(moedas[0].raio * 2)
+    }
+  })
+
+  it("amplia para encher a tela, com o chão embaixo e as pilhas inteiras", () => {
+    for (const [w, h] of [[960, 400], [343, 281], [260, 281], [800, 210]]) {
+      const { escala, largura, topo } = enquadrar(w, h)
+      expect(escala).toBeGreaterThanOrEqual(1)
+      expect(topo).toBeGreaterThanOrEqual(0)
+      expect(topo + ALTURA * escala).toBeCloseTo(h)
+      for (const m of quadro(largura, PRONTO).moedas) {
+        expect((m.x - m.raio) * escala).toBeGreaterThanOrEqual(0)
+        expect((m.x + m.raio) * escala).toBeLessThanOrEqual(w)
+      }
     }
   })
 

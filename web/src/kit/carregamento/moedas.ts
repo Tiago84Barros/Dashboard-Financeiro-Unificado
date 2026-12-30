@@ -6,8 +6,10 @@
  * Tudo é função do tempo: quem desenha só passa os segundos e recebe onde cada coisa está.
  */
 
-/** Altura do desenho, em pixels. A largura se adapta à tela. */
+/** Altura do desenho nas medidas dele; `enquadrar` diz quanto ampliar para encher a tela. */
 export const ALTURA = 210
+/** Menor largura, nas medidas do desenho, em que as pilhas cabem sem se apertar. */
+const LARGURA_MINIMA = 250
 /** Segundos de uma volta: as pilhas sobem, a linha passa, tudo some e recomeça. */
 export const CICLO = 7
 /** Instante em que o desenho está completo; é o que vê quem pediu menos movimento. */
@@ -70,7 +72,14 @@ export function letrasDaMoeda({ x, y, raio }: Moeda, semente: number, s: number)
   return letras
 }
 
-/** O desenho aos `s` segundos, para uma tela com `largura` pixels. */
+/** Quanto ampliar o desenho para encher uma tela de `largura` por `altura` pixels, a largura que
+ *  sobra nas medidas dele e o respiro em cima (o chão fica sempre embaixo). */
+export function enquadrar(largura: number, altura: number) {
+  const escala = Math.min(altura / ALTURA, largura / LARGURA_MINIMA)
+  return { escala, largura: largura / escala, topo: altura - ALTURA * escala }
+}
+
+/** O desenho aos `s` segundos, para uma tela com `largura` (nas medidas do desenho). */
 export function quadro(largura: number, s: number): Quadro {
   const t = s % CICLO
   const util = Math.min(largura - 40, 520)
