@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api import fiis_carteira_integrada as integrada
 from api import fiis_carteira_payload as carteira
-from api import fiis_retrospectiva as retrospectiva
+from api.fiis_avaliacao import montar_avaliacao
 from api.fiis_payload import montar_busca, montar_disponiveis
 from api.progresso_portfolio import acompanhar, consultar
 from api.relatorio_analista import montar as montar_relatorio
@@ -172,20 +172,7 @@ def fiis_carteira_integrada_montar(
     return executar(request, criterios.acompanhamento, criar)
 
 
-@router.get("/fiis/retrospectiva")
-def fiis_retrospectiva() -> dict:
-    """Aba Retrospectiva: a validação point-in-time da metodologia."""
-    return retrospectiva.montar_validacao()
-
-
-@router.get("/fiis/retrospectiva/selecao")
-def fiis_retrospectiva_selecao(
-    tickers: Annotated[str, Query(max_length=900)],
-    pesos: Annotated[str, Query(max_length=1500)],
-) -> dict:
-    """Retrospectiva buy-and-hold da seleção da última montagem. Só lê."""
-    try:
-        selecao = retrospectiva.ler_selecao(tickers, pesos)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from None
-    return retrospectiva.montar_retrospectiva(selecao)
+@router.get("/fiis/avaliacao")
+def fiis_avaliacao() -> dict:
+    """Aba Avaliação de Portfólio: a Carteira-modelo salva. Só lê."""
+    return montar_avaliacao()

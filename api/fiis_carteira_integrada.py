@@ -825,8 +825,8 @@ def _montar_integrada(preferences: dict, out: dict,
         out["diagnosticos"] = _diagnosticos(items, mapa["returns"])
 
     weights = {item["ticker"]: item["weight"] for item in items}
-    # O ``st.session_state["fii_port"]`` da tela: a seleção que a aba
-    # Retrospectiva mede. A web o devolve para a própria tela reenviar.
+    # O ``st.session_state["fii_port"]`` da tela: a seleção que o
+    # globo da tela destaca.
     out["selecao"] = [{"ticker": t, "peso": float(w)} for t, w in weights.items()] or None
     # A conversa do chat sobre esta seleção: a web a reenvia e o chat confere que a
     # remontagem ainda dá a seleção mostrada (``api.chat_carteira_fii``).

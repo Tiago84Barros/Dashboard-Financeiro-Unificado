@@ -13,6 +13,7 @@ from api import chat_controle_financeiro as controle_financeiro
 from api import chat_imoveis as imoveis
 from api import chat_portfolio_b3 as portfolio_b3
 from api import chat_portfolio_eua as portfolio_eua
+from api import chat_portfolio_fii as portfolio_fii
 from api import chat_portfolio_global as portfolio_global
 from api.chat_payload import (
     Classe,
@@ -128,6 +129,33 @@ def empresas_b3_criacao_rodar_com_portao(request: Request,
 @router.post("/portfolio-b3/limpar", dependencies=[Depends(exigir_token)])
 def portfolio_b3_limpar() -> dict:
     return portfolio_b3.limpar()
+
+
+@router.get("/portfolio-fii")
+def portfolio_fii_chat() -> dict:
+    return portfolio_fii.montar_chat()
+
+
+@router.post("/portfolio-fii/mensagem", dependencies=[Depends(exigir_token)])
+def portfolio_fii_mensagem(corpo: PerguntaPortfolio) -> dict:
+    return portfolio_fii.responder(corpo.pergunta)
+
+
+class PedidoAnaliseFii(BaseModel):
+    """Sem campos: a análise roda sobre a Carteira-modelo de FIIs salva."""
+    model_config = ConfigDict(extra="forbid")
+
+
+@router.post("/portfolio-fii/analise", dependencies=[Depends(exigir_token)])
+def portfolio_fii_analise(corpo: PedidoAnaliseFii) -> dict:
+    """Análise qualitativa da carteira salva: chama a LLM paga, uma de cada vez."""
+    from api.fiis_analise_llm import executar_analise
+    return executar_analise()
+
+
+@router.post("/portfolio-fii/limpar", dependencies=[Depends(exigir_token)])
+def portfolio_fii_limpar() -> dict:
+    return portfolio_fii.limpar()
 
 
 class PerguntaPortfolioEua(PerguntaPortfolio):

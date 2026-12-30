@@ -2736,7 +2736,7 @@
     {
       "nome": "Seleção de FIIs",
       "resumo": "Fundos imobiliários: explorar, estudar e montar carteira",
-      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e ver o desempenho passado. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. O relatório do analista também está na versão web, montado pelas mesmas regras, sem IA.",
+      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e avaliar a carteira salva. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. O relatório do analista também está na versão web, montado pelas mesmas regras, sem IA.",
       "so_admin": false,
       "filhos": [
         {
@@ -2980,39 +2980,39 @@
           ]
         },
         {
-          "nome": "Retrospectiva",
-          "resumo": "O método funcionou no passado?",
-          "explicacao": "Mostra o resultado do teste do método de seleção no passado, usando só informação que já existia em cada data, e como a carteira atual teria se saído. Serve para saber se dá para confiar no método.",
+          "nome": "Avaliação de Portfólio",
+          "resumo": "Avalia a carteira salva, com ajuda da IA",
+          "explicacao": "Avalia a Carteira-modelo de FIIs que está salva: os números guardados com ela, o cenário econômico, uma análise escrita pela inteligência artificial e um chat. Sem carteira salva, a tela pede para montar e salvar uma na aba Carteira-modelo. Se a carteira gravada não confere, a tela avisa e para. Esta aba existe só na versão web.",
           "so_admin": false,
           "filhos": [
             {
-              "nome": "Validação point-in-time da metodologia",
-              "resumo": "Situação e números do teste histórico",
-              "explicacao": "Cartões com a situação do teste (aprovada, bloqueada ou não executada), número de períodos, dados verificados e a faixa provável do ganho sobre o IFIX. Abaixo, aviso de validação bloqueada ou aprovada. Só aprova o método que ganhou do IFIX na média, depois de custos; quando o ganho não é estatisticamente confiável, a tela avisa.",
+              "nome": "Carteira salva",
+              "resumo": "Números e fundos da carteira",
+              "explicacao": "Cartões com a quantidade de fundos, o rendimento dos últimos 12 meses, o preço em relação ao patrimônio (P/VP) e a nota média. A carteira montada por liquidez não tem nota, e o cartão diz isso. Abaixo, os fundos com o peso de cada um.",
               "so_admin": false
             },
             {
-              "nome": "Excesso sobre o IFIX: bruto × líquido",
-              "resumo": "Ganho sobre o IFIX antes e depois de custos",
-              "explicacao": "Cartões com o ganho médio por período acima do IFIX, antes e depois de custos e impostos.",
+              "nome": "Portão de inteligência",
+              "resumo": "O que os alertas do app disseram dos fundos",
+              "explicacao": "Mostra o registro salvo com a carteira: fundos vetados, trocados ou com ressalva. Quando nada foi registrado, a tela diz.",
               "so_admin": false
             },
             {
-              "nome": "Padrão da casa × carteiras de exceção",
-              "resumo": "Regra padrão contra casos especiais",
-              "explicacao": "Compara o desempenho das carteiras montadas pela regra padrão com o das carteiras em que a regra precisou ser afrouxada.",
+              "nome": "Cenário Macroeconômico",
+              "resumo": "Juros, inflação, dólar e PIB",
+              "explicacao": "Os mesmos cartões da Avaliação de Portfólio da B3, com a variação em relação ao ano anterior.",
               "so_admin": false
             },
             {
-              "nome": "Carteira publicável × caixa a Selic",
-              "resumo": "Meses com e sem carteira publicável, lado a lado",
-              "explicacao": "Só aparece quando houve mês sem carteira publicável: a publicação foi recusada (a tela mostra o rascunho, mas não deixa publicá-lo) ou o otimizador não montou carteira. O teste histórico conta esses meses como caixa a Selic, a mesma regra da Empresas B3, e este bloco separa o desempenho deles do das carteiras publicáveis. O rascunho medido com os próprios pesos fica numa sensibilidade à parte. Medições gravadas antes de 18/11/2026 ainda mostram o rascunho medido.",
+              "nome": "Análise Qualitativa via LLM",
+              "resumo": "Botão que pede a análise da IA",
+              "explicacao": "Botão Executar Análise LLM. A inteligência artificial só é chamada no clique, uma vez por fundo e mais uma para a carteira. O resultado traz o relatório consolidado, o peso sugerido para cada fundo, um relatório por fundo e a conclusão. Os pesos são sugestão: a carteira salva não muda.",
               "so_admin": false
             },
             {
-              "nome": "Retrospectiva da seleção atual",
-              "resumo": "A carteira de hoje no passado",
-              "explicacao": "Cartões com o retorno total da carteira atual, do IFIX, a diferença entre os dois e o período, mais um gráfico partindo de 100. Só funciona depois de montar a carteira na aba Carteira-modelo.",
+              "nome": "Tire Dúvidas sobre o Portfólio",
+              "resumo": "Chat sobre a carteira salva",
+              "explicacao": "Caixa de conversa sobre os fundos da carteira, comparações com outros fundos e o efeito do cenário econômico. Funciona mesmo sem rodar a análise completa. O botão Limpar apaga a conversa.",
               "so_admin": false
             }
           ]

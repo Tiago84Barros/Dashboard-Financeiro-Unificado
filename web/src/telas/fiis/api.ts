@@ -1,9 +1,10 @@
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import type { RelatorioAnalista } from "@/kit/RelatorioAnalista"
 import { buscarJson, postarJson } from "@/lib/api"
+import type { AnaliseLlmB3, AvaliacaoB3 } from "@/telas/empresas_b3/tipos"
 import type {
-  AporteLiquidez, BuscaFii, CarteiraSpec, DisponiveisFii, MontagemIntegrada, MontagemLiquidez, RetrospectivaFii,
-  SpecIntegrada, ValidacaoFii,
+  AporteLiquidez, BuscaFii, CarteiraSpec, DisponiveisFii, MontagemIntegrada, MontagemLiquidez,
+  SpecIntegrada,
 } from "./tipos"
 
 export interface FiltrosFii {
@@ -90,14 +91,14 @@ export const enviarChatCarteiraFii = (pergunta: string, criterios: Criterios, co
 export const limparChatCarteiraFii = (conversa: string) =>
   postarJson<{ ok: boolean }>(`${CHAT_CARTEIRA}/limpar`, { conversa })
 
-/** Aba 📈 Retrospectiva: a validação point-in-time da metodologia. Só lê. */
-export const buscarValidacaoFii = () => buscarJson<ValidacaoFii>("/api/fiis/retrospectiva")
+/** Aba 🧠 Avaliação de Portfólio: a carteira salva de FIIs. Só lê. */
+export const buscarAvaliacaoFii = () => buscarJson<AvaliacaoB3>("/api/fiis/avaliacao")
 
-/** Retrospectiva buy-and-hold da seleção montada na aba 💼 Carteira-modelo. Só lê. */
-export function buscarRetrospectivaFii(selecao: { ticker: string; peso: number }[]) {
-  const p = new URLSearchParams({
-    tickers: selecao.map((s) => s.ticker).join(","),
-    pesos: selecao.map((s) => String(s.peso)).join(","),
-  })
-  return buscarJson<RetrospectivaFii>(`/api/fiis/retrospectiva/selecao?${p}`)
-}
+// Chat e análise da carteira salva: o contexto é montado no servidor.
+const CHAT_PORTFOLIO = "/api/chat/portfolio-fii"
+export const buscarChatPortfolioFii = () => buscarJson<ChatInfo>(CHAT_PORTFOLIO)
+export const enviarChatPortfolioFii = (pergunta: string) =>
+  postarJson<RespostaChat>(`${CHAT_PORTFOLIO}/mensagem`, { pergunta })
+export const limparChatPortfolioFii = () => postarJson<{ ok: boolean }>(`${CHAT_PORTFOLIO}/limpar`)
+/** 🚀 Executar Análise LLM: chama a LLM paga uma vez por fundo e mais uma na carteira. */
+export const executarAnaliseLlmFii = () => postarJson<AnaliseLlmB3>(`${CHAT_PORTFOLIO}/analise`)

@@ -1117,10 +1117,10 @@ FLOW_SELECAO_FIIS = FlowSpec(
         "Como o app pontua fundos imobiliários, mede a própria confiança e decide "
         "se o que sai na tela é uma Carteira-Modelo ou apenas uma Lista de Diligência. "
         "A tela tem quatro subabas: FIIs Disponíveis, Busca de ativo, Carteira-modelo "
-        "e Retrospectiva."
+        "e Avaliação de Portfólio."
     ),
     tela="Seleção de FIIs",
-    abas=("FIIs Disponíveis", "Busca de ativo", "Carteira-modelo", "Retrospectiva"),
+    abas=("FIIs Disponíveis", "Busca de ativo", "Carteira-modelo", "Avaliação de Portfólio"),
     rows=(
         ("Universo", ("vitrine_fii", "tipos_fii", "integridade_fii")),
         ("Métricas", ("renda_fii", "valuation_fii", "risco_fii", "governanca_fii")),
@@ -1128,6 +1128,7 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ("Validação", ("pit_fii", "gate_fii")),
         ("Carteira", ("preferencias_fii", "otimizacao_fii", "liquidez_fii", "monitor_fii")),
         ("Consulta", ("disponiveis_fii", "busca_fii")),
+        ("Avaliação", ("avaliacao_fii",)),
     ),
     default="vitrine_fii",
     nodes={
@@ -1258,7 +1259,7 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
         "pit_fii": _node(
             "pit_fii", "Validação point-in-time", "Validação",
-            "A aba Retrospectiva refaz a seleção safra a safra usando SÓ o que era "
+            "A validação refaz a seleção safra a safra usando SÓ o que era "
             "conhecido naquela data e mede o que a regra teria escolhido. Fundo da "
             "carteira que sai de campo no período rende zero, nunca o que os "
             "sobreviventes renderam. Mês sem carteira publicável -- a publicação foi "
@@ -1415,6 +1416,26 @@ FLOW_SELECAO_FIIS = FlowSpec(
                 "DO ARMAZÉM LOCAL, fonte por fonte, antes de afirmar lacuna",
             ),
             "O score resume; a busca mostra o que está por trás dele, fundo a fundo.",
+        ),
+        "avaliacao_fii": _node(
+            "avaliacao_fii", "Subaba 🧠 Avaliação de Portfólio", "Avaliação",
+            "Espelho da Avaliação de Portfólio da B3, sobre a Carteira-modelo salva: "
+            "cartões da carteira (fundos, DY, P/VP e score), o que o portão de "
+            "inteligência diz de cada fundo, o cenário macroeconômico, a Análise "
+            "Qualitativa via LLM (relatório consolidado, alocação do modelo, relatório "
+            "por fundo e conclusão) e o chat Tire Dúvidas sobre o Portfólio.",
+            (
+                "Cartões, fundos, portão e cenário da carteira salva",
+                "Carteira salva: load_active_fii_portfolio_model(), só com a integridade "
+                "conferida",
+                "Análise por LLM: core/analise_portfolio_fii_llm.py, no clique do botão, "
+                "uma por vez",
+                "Cada fundo é comparado com fundos do mesmo tipo da vitrine",
+                "Chat: core/chat_portfolio_fii_fluxo.py, com o contexto de mercado e a "
+                "varredura do armazém",
+            ),
+            "A avaliação roda sobre a carteira SALVA, não sobre a que acabou de ser "
+            "montada. Os pesos do modelo são sugestão: nada é regravado.",
         ),
     },
     notes=(
