@@ -2,19 +2,37 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
 from core.open_finance import saude
 
 AGORA = datetime(2026, 12, 24, 11, 10, tzinfo=timezone.utc)
-RODOU = datetime(2026, 12, 24, 3, 30, tzinfo=timezone.utc)
+RODOU = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
 
 
 def _linha(carga="rico", status="ok", erro=None, conexao=None, **k):
     return {"carga": carga, "executada_em": RODOU, "status": status, "erro": erro,
             "contagens": {"conexao": conexao} if conexao else {},
             "banco_atualizado_em": RODOU - timedelta(hours=2), **k}
+
+
+def test_uma_carga_perdida_ja_avisa():
+    """Cargas a cada 12 h (migração 097): às 8h10 a das 18h ainda vale até faltar a das 6h."""
+    def chaves(horas):
+        linhas = [_linha(c, executada_em=AGORA - timedelta(hours=horas)) for c in ("contas", "rico")]
+        return [p.chave for p in saude.problemas_open_finance(linhas, AGORA)[0]]
+
+    assert chaves(12.2) == []
+    assert chaves(14.2) == [saude.CHAVE_CARGA]
+
+
+def test_migration_097_agenda_6h_e_18h_sem_criar_outra_tarefa():
+    raiz = Path(__file__).resolve().parents[1] / "supabase_unificado/schema"
+    novo = (raiz / "097_open_finance_duas_cargas.sql").read_text(encoding="utf-8")
+    assert "cron.schedule('open-finance-carga', '0 9,21 * * *'" in novo
+    assert "cron.schedule('open-finance-carga'," in (raiz / "092_open_finance_carga.sql").read_text(encoding="utf-8")
 
 
 def _texto(linha) -> str | None:

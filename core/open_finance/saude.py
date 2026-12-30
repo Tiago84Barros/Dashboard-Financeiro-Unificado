@@ -1,7 +1,7 @@
 """O Open Finance está em dia? Decide o que avisar ao dono.
 
 Lê a última linha de cada carga ligada em ``open_finance.execucoes`` (a função
-do Supabase grava uma por carga, toda noite às 0h30) e devolve problemas em texto
+do Supabase grava uma por carga, às 6h e às 18h) e devolve problemas em texto
 simples. Dois canais usam a mesma régua: o vigia (Telegram) e o topo do
 Dashboard Geral (API e Streamlit).
 
@@ -17,9 +17,9 @@ from core.user_context import user_cache_data
 from core.vigia_automacoes import Problema
 
 _FUSO = ZoneInfo("America/Sao_Paulo")
-CHAVE_CARGA = "open_finance:Open Finance (carga da noite)"
-# Um ciclo de 24 h mais folga, como a coleta de notícias.
-CARGA_PARADA = timedelta(hours=26)
+CHAVE_CARGA = "open_finance:Open Finance (carga automática)"
+# Um ciclo de 12 h mais folga (cargas às 6h e às 18h, migração 097).
+CARGA_PARADA = timedelta(hours=14)
 # Mesmo limite da função (HORAS_DESATUALIZADO em index.ts).
 BANCO_PARADO = timedelta(hours=36)
 DIAS_AVISO_CONSENTIMENTO = 15
@@ -67,7 +67,7 @@ def _erro(codigo: str) -> str:
         return ("a Pluggy não liberou a conexão. Veja no Meu Pluggy se ela ainda "
                 f"existe e está ativa ({codigo}).")
     if codigo.startswith("pluggy_"):
-        return f"a Pluggy não respondeu direito ({codigo}). Costuma passar na próxima noite."
+        return f"a Pluggy não respondeu direito ({codigo}). Costuma passar na próxima carga."
     return f"a carga falhou ({codigo})."
 
 
@@ -78,7 +78,7 @@ def _julgar(linha: dict, agora: datetime) -> tuple[str, str] | None:
         return "nunca", "a carga ainda não rodou nenhuma vez."
     if agora - quando > CARGA_PARADA:
         return (f"parada:{quando.isoformat()}",
-                f"a carga da noite não roda desde {_dia(quando)}.")
+                f"a carga automática não roda desde {_dia(quando)}.")
     status = linha["status"]
     if status == "erro":
         codigo = str(linha["erro"] or "sem código")
@@ -141,7 +141,7 @@ def problemas_open_finance(linhas: list[dict], agora: datetime
         ultima = max((u for u in ultimas if u), default=None)
         desde = f"não roda desde {_dia(ultima)}" if ultima else "ainda não rodou nenhuma vez"
         return [Problema(CHAVE_CARGA, f"parada:{ultima.isoformat() if ultima else '-'}",
-                         f"Open Finance: a carga da noite {desde}. O problema está no "
+                         f"Open Finance: a carga automática {desde}. O problema está no "
                          "Supabase, não nos bancos.")], {CHAVE_CARGA}
     problemas, verificados = [], {CHAVE_CARGA}
     for linha in linhas:

@@ -100,8 +100,10 @@ do dono.
    próprio Supabase, não no PC. Substitui os antigos passos 2 (migration com
    `open_finance_items` e bruto no armazém) e 3 (tarefa agendada no PC).
    - `supabase_unificado/schema/092_open_finance_carga.sql`: esquema privado
-     `open_finance` (configuração, vínculos, execuções) e agendamento às 03:30 UTC
-     (00:30 em Brasília).
+     `open_finance` (configuração, vínculos, execuções) e agendamento.
+   - Horário: 06:00 e 18:00 em Brasília (migração 097, decisão do dono de
+     30/12/2026). O horário antigo, 00:30, rodava antes de a Pluggy receber os
+     dados da corretora naquela madrugada.
    - `supabase_unificado/functions/open-finance-carga/`: a Edge Function. Publicar
      com `verify_jwt` desligado; ela confere a própria senha, guardada no Vault.
    - Credenciais da Pluggy: segredos da Edge Function (o "host" da seção 3).
@@ -187,14 +189,14 @@ do dono.
      Compra que a foto pode não ter mostrado também precisa ser coberta pelas vendas.
      Transferência recebida conta como compra.
      Papel que era o único da classe na B3 também não sai pela foto dela.
-   - Papel vendido entra zerado toda noite. O zero para quando outra fonte mostra o
+   - Papel vendido entra zerado a cada carga. O zero para quando outra fonte mostra o
      papel mais de cinco dias depois da saída: são cotas de outra corretora. Antes
      disso a B3 ainda pode mostrar a venda sem liquidar.
      Vender as cotas e seguir devendo o papel em aluguel também zera as cotas.
    - A primeira carga de proventos alcança 365 dias; `inicio_proventos` passa a ser
      a data que ela leu de fato.
    - Papel sem quantidade ou sem valor segura a foto do dia inteira. Papel vivo sem
-     código também, se outro sumiu na mesma noite: podem ser o mesmo.
+     código também, se outro sumiu na mesma carga: podem ser o mesmo.
    - Papel sem classificação usa o tipo da última foto; não vira venda.
    - Provento que volta com outro id herda a decisão antiga e não entra de novo.
    - Crédito que a corretora corrige (valor, data ou quantidade) é corrigido aqui e no

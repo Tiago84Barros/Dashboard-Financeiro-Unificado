@@ -14,7 +14,7 @@ Confere cinco coisas e avisa pelo `scripts.notificar` (Hermes -> Telegram):
    provedor que responde mas rende quase nada (o Alpha Vantage de 07/10/2026),
    lidos de `noticias_coleta_estado` (banco da produção) e `noticias_itens`
    (acervo local) -- os mesmos bancos em que a coleta grava.
-5. Open Finance: carga da noite que falhou ou não rodou, conexão que precisa
+5. Open Finance: carga que falhou ou não rodou, conexão que precisa
    ser refeita ou autorização perto de vencer (`open_finance.execucoes`, na
    produção; a régua é de `core.open_finance.saude`).
 
@@ -28,7 +28,7 @@ avisa uma vez.
 que a tarefa "DFU - Atualizar vitrines" dispara todo dia às 19:30 e no logon
 (`scripts/registrar_tarefas.ps1`). Falha do vigia nunca derruba a publicação,
 e falta de notificação nunca derruba nada. A carga do Open Finance roda às
-0h30, então a tarefa "DFU - Vigia Open Finance" confere só o item 5 de manhã.
+6h e às 18h; a tarefa "DFU - Vigia Open Finance" confere só o item 5 às 8h10.
 
 Uso:
     python scripts/vigia_automacoes.py             # confere e avisa

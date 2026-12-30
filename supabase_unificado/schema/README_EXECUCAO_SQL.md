@@ -69,6 +69,7 @@ Execute os arquivos **exatamente nesta sequência** no SQL Editor do Supabase:
 | 49 | `049_portfolio_asset_snapshots.sql` | Snapshots de carteira | Ativos e metas de alocação |
 | 95 | `095_imoveis_e_dividas.sql` | Imóveis e dívidas (as migrations 50 a 94 não estão nesta lista) | `real_assets`, `real_asset_valuations`, `debt_balance_snapshots`, `transaction_asset_links`, 6 colunas em `debts`, gatilhos e RLS |
 | 96 | `096_pesquisa_de_imoveis.sql` | Pesquisa de mercado de imóveis (exige a 095) | `real_asset_research`, índice, gatilho e RLS. Depois de aplicar, rodar `scripts/preparar_supabase_novos.py`; a tabela já está em `scripts/espelhar_supabase_local.py` |
+| 97 | `097_open_finance_duas_cargas.sql` | Open Finance às 06:00 e às 18:00 de Brasília (exige a 092) | tarefa `open-finance-carga` |
 
 > **Regra:** execute exatamente na ordem acima. Os arquivos com o mesmo número
 > usam sufixos A/B para fixar a ordem documental: `018_fiis_hardening.sql` antes
