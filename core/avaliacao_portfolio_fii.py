@@ -50,7 +50,7 @@ def dy_12m(model: Mapping[str, Any]) -> float | None:
 def score_medio(model: Mapping[str, Any]) -> float | None:
     """Média dos scores dos fundos pontuados.
 
-    ``None`` na carteira montada por liquidez, que não pontua ninguém: um zero
+    ``None`` na carteira por liquidez e na lista do estudo, que não pontuam: um zero
     ali diria que os fundos são ruins, e eles só não foram medidos.
     """
     scores = [s for s in (_finito(it.get("score")) for it in model.get("items") or [])
@@ -71,7 +71,7 @@ def cards_carteira(model: Mapping[str, Any]) -> list[dict[str, str]]:
     if dy is not None and sem_dy:
         sub_dy += f"; {sem_dy} sem DY informado, contado como zero"
     pontuados = sum(_finito(it.get("score")) is not None for it in items)
-    sub_score = ("carteira por liquidez não pontua" if score is None
+    sub_score = ("esta carteira não dá nota aos fundos" if score is None
                  else "scoring quantitativo" if pontuados == len(items)
                  else f"scoring quantitativo; {pontuados} de {len(items)} fundos pontuados")
     return [

@@ -46,7 +46,7 @@ def test_carteira_por_liquidez_nao_vira_score_zero():
     assert apfii.score_medio(model) is None
     cards = {c["rotulo"]: c for c in apfii.cards_carteira(model)}
     assert [cards[r]["valor"] for r in ("DY 12 meses", "P/VP", "Score médio")] == ["—"] * 3
-    assert cards["Score médio"]["sub"] == "carteira por liquidez não pontua"
+    assert cards["Score médio"]["sub"] == "esta carteira não dá nota aos fundos"
 
 
 def _cards(itens) -> dict:

@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "29/12/2026",
+  "data_mapa": "30/12/2026",
   "filhos": [
     {
       "nome": "Dashboard Geral",
@@ -2065,7 +2065,15 @@
                   "nome": "Rota de valor (padrão)",
                   "resumo": "Estratégia padrão: compra em partes iguais as empresas baratas e solventes",
                   "explicacao": "A estratégia que abre por padrão, desde 26/11/2026, escolhida pelo usuário depois de comparar 21 estratégias. Compra em partes iguais toda empresa com nota de hoje que a rota de valor marca como oportunidade: preço pelo menos 20% abaixo do valor estimado (Graham e Bazin) e dívida e caixa dentro dos limites. É refeita uma vez por ano, em abril. Seis cartões mostram a medição dos anos passados, sempre ao lado de dividir igual entre todas as empresas: o ganho ao ano com a margem de erro, o mesmo depois do imposto, quanto a renda de dividendos cresceu, em quantos anos ela caiu, o capital final e a renda total. Uma tabela abre a renda ano a ano. A tela avisa que o ganho depende muito de 2020 e que, com imposto, a margem de erro encosta no zero. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm as empresas da carteira em cartões (logo, nome e motivo), a pizza por setor e os Patches 1 a 5, como na líder; no Patch 1 a régua é a nota da rota. Depois vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e pode ser salva como portfólio padrão.",
-                  "so_admin": false
+                  "so_admin": false,
+                  "filhos": [
+                    {
+                      "nome": "Lista do estudo: até 20 empresas",
+                      "resumo": "As 20 primeiras empresas da rota, em partes iguais",
+                      "explicacao": "Mostra as 20 primeiras empresas da rota de valor, em partes iguais. Cada empresa entra uma vez só, com a ação mais negociada. É a parte de ações do estudo da divisão 30/20/40/10, que refez a lista todo mês de abril. Tem o próprio botão de salvar como carteira padrão. A tela avisa que não há limite por setor, que a lista usa os dados de hoje e que a escolha é aceitável, não provada.",
+                      "so_admin": false
+                    }
+                  ]
                 },
                 {
                   "nome": "Nota + fatores",
@@ -2517,7 +2525,7 @@
         {
           "nome": "Criação de Portfólio",
           "resumo": "Monta a carteira americana com regras claras",
-          "explicacao": "Aplica a regra de seleção a todo o mercado americano, escolhe as melhores empresas de cada indústria e monta uma carteira com limites de concentração. A nota de cada empresa também olha o momento dos últimos 12 meses e quanto ela investe em pesquisa e desenvolvimento, os dois estilos que mais renderam nos EUA ao longo de décadas. No fim você pode salvar essa carteira como a sua carteira padrão.",
+          "explicacao": "Aplica a regra de seleção a todo o mercado americano, escolhe as melhores empresas de cada indústria e monta uma carteira com limites de concentração. A nota de cada empresa também olha o momento dos últimos 12 meses e quanto ela investe em pesquisa e desenvolvimento, os dois estilos que mais renderam nos EUA ao longo de décadas. No fim você pode salvar essa carteira como a sua carteira padrão. Antes disso, a aba oferece os três fundos de índice do estudo, que podem ser salvos sem rodar a criação.",
           "so_admin": false,
           "filhos": [
             {
@@ -2530,6 +2538,12 @@
               "nome": "🧩 Onde este portfólio entra no seu patrimônio",
               "resumo": "Quanto do patrimônio cabe ao exterior, e por que o estudo usou ETFs",
               "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para o exterior ou, sem estratégia concluída, quanto a divisão dos estudos reserva (40%). O portfólio criado aqui divide só essa parte, não o patrimônio todo. Mostra a parte de cada um dos três fundos de índice do estudo: SPY (60% do exterior), IEFA (20%) e IEMG (20%). Avisa que esta tela escolhe empresas, e por isso o resultado do estudo não vale para ela. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
+              "so_admin": false
+            },
+            {
+              "nome": "Carteira do estudo: três fundos de índice",
+              "resumo": "60% SPY, 20% IEFA e 20% IEMG, no lugar de empresas",
+              "explicacao": "Mostra os três fundos de índice (ETFs) que o estudo da divisão 30/20/40/10 usou para a parte do exterior, com a parte de cada um na carteira e no patrimônio total. Um botão salva os três como a sua carteira de Empresas Americanas, sem rodar a criação. A tela avisa que os fundos são em dólar, que a escolha é aceitável, não provada, e que o resultado não vale para as empresas escolhidas mais abaixo.",
               "so_admin": false
             },
             {
@@ -2812,7 +2826,7 @@
         {
           "nome": "Carteira-modelo",
           "resumo": "Monta automaticamente uma carteira de FIIs",
-          "explicacao": "No topo, a escolha do método de criação: Seleção integrada (o padrão) ou Diversificada por liquidez. Na seleção integrada, você define suas preferências e clica em Rodar seleção de FIIs para o app montar uma carteira diversificada de fundos. Antes do clique, a aba mostra só os ajustes. Mostra por que cada fundo entrou ou saiu, riscos, desempenho passado e um chat, e permite salvar a carteira.",
+          "explicacao": "No topo, a escolha do método de criação: Seleção integrada (o padrão), Diversificada por liquidez ou Lista do estudo (10 fundos). Na seleção integrada, você define suas preferências e clica em Rodar seleção de FIIs para o app montar uma carteira diversificada de fundos. Antes do clique, a aba mostra só os ajustes. Mostra por que cada fundo entrou ou saiu, riscos, desempenho passado e um chat, e permite salvar a carteira.",
           "so_admin": false,
           "filhos": [
             {
@@ -2829,8 +2843,8 @@
             },
             {
               "nome": "Método de criação",
-              "resumo": "Seleção integrada ou Diversificada por liquidez",
-              "explicacao": "Botões de escolha no topo da aba. Seleção integrada é o padrão e mostra tudo o que vem abaixo. Diversificada por liquidez troca a aba por uma regra simples, descrita no item seguinte.",
+              "resumo": "Seleção integrada, Diversificada por liquidez ou Lista do estudo",
+              "explicacao": "Botões de escolha no topo da aba. Seleção integrada é o padrão e mostra tudo o que vem abaixo. Diversificada por liquidez e Lista do estudo (10 fundos) trocam a aba por regras simples, descritas nos dois itens seguintes.",
               "so_admin": false
             },
             {
@@ -2876,6 +2890,12 @@
                   "so_admin": false
                 }
               ]
+            },
+            {
+              "nome": "Lista do estudo (10 fundos)",
+              "resumo": "Até 10 fundos que pagaram todo mês, do maior dividendo para o menor",
+              "explicacao": "É a parte de fundos imobiliários do estudo da divisão 30/20/40/10. O app escolhe até 10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo 3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses, custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo muito acima dos outros fica de fora. Quando faltam fundos, a tela diz que o estudo pôs o resto num fundo de índice do IFIX. A lista pode ser salva depois de marcar que você sabe que a regra é aceitável, não provada. É revista uma vez por ano.",
+              "so_admin": false
             },
             {
               "nome": "Preferências da seleção",
@@ -2988,7 +3008,7 @@
             {
               "nome": "Carteira salva",
               "resumo": "Números e fundos da carteira",
-              "explicacao": "Cartões com a quantidade de fundos, o rendimento dos últimos 12 meses, o preço em relação ao patrimônio (P/VP) e a nota média. Se falta o P/VP de algum fundo, o cartão diz quanto do peso foi medido. A carteira montada por liquidez não tem nota, e o cartão diz isso. Abaixo, os fundos com o peso de cada um.",
+              "explicacao": "Cartões com a quantidade de fundos, o rendimento dos últimos 12 meses, o preço em relação ao patrimônio (P/VP) e a nota média. Se falta o P/VP de algum fundo, o cartão diz quanto do peso foi medido. A carteira montada por liquidez e a lista do estudo não têm nota, e o cartão diz isso. Abaixo, os fundos com o peso de cada um.",
               "so_admin": false
             },
             {
@@ -3037,7 +3057,7 @@
         {
           "nome": "Alocação-alvo por classe",
           "resumo": "Quanto você quer em cada tipo de investimento",
-          "explicacao": "Formulário com a porcentagem desejada para Empresas B3, Empresas Americanas e FIIs, a fatia em renda fixa e, se quiser, o patrimônio total em reais. Na versão web, fica sempre recolhido: clique no título para abrir e em Salvar Portfólio Global para gravar. Sem alvo, a tela pede para defini-lo e não mostra o resto.",
+          "explicacao": "Formulário com a porcentagem desejada para Empresas B3, Empresas Americanas e FIIs, a fatia em renda fixa e, se quiser, o patrimônio total em reais. O botão Usar a divisão do estudo preenche 30% em ações da B3, 20% em FIIs, 40% no exterior e 10% em renda fixa; nada muda até você salvar. Na versão web, o formulário fica sempre recolhido: clique no título para abrir e em Salvar Portfólio Global para gravar. Sem alvo, a tela pede para defini-lo e não mostra o resto.",
           "so_admin": false
         },
         {

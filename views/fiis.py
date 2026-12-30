@@ -30,6 +30,7 @@ from core import chat_carteira_fii_fluxo as fluxo_chat_fii
 from core import fii_carteira_gravacao as _fgr
 from core import fii_carteira_integrada as _fci
 from core import fii_carteira_liquidez as _fcl
+from core import fii_lista_estudo as _fle
 from core import fii_metodo_liquidez as _fml
 from core import fii_retrospectiva as _fre
 from core import fii_tela
@@ -1214,20 +1215,24 @@ def _tab_busca(df: pd.DataFrame) -> None:
 # ── Tab 3: Carteira-modelo ────────────────────────────────────────────────────
 
 _MODO_INTEGRADO = "Seleção integrada"
-_MODOS_DE_CRIACAO = (_MODO_INTEGRADO, _fml.METODO_NOME)
+_MODOS_DE_CRIACAO = (_MODO_INTEGRADO, _fml.METODO_NOME, _fle.METODO_NOME)
 
 
 def _tab_carteira(ranked: pd.DataFrame) -> None:
-    # Dois modos de criação lado a lado. O padrão continua sendo a seleção
+    # Três modos de criação lado a lado. O padrão continua sendo a seleção
     # integrada; a regra diversificada por liquidez é a decisão de 30/11/2026
     # (ordenar por liquidez e repartir em pesos iguais, sem previsão de juros,
     # portão de mercado nem promessa de bater o IFIX). Medida depois como
-    # hipótese 4, ficou abaixo do IFIX; a tela diz isso.
+    # hipótese 4, ficou abaixo do IFIX; a tela diz isso. O terceiro é a regra
+    # dos 10 fundos do estudo da divisão 30/20/40/10 (30/12/2026).
     modo = st.radio("Método de criação", _MODOS_DE_CRIACAO, horizontal=True,
                     key="fii_carteira_modo")
     estrategia_referencia.nota("fii")
     if modo == _fml.METODO_NOME:
         _carteira_por_liquidez()
+        return
+    if modo == _fle.METODO_NOME:
+        _carteira_do_estudo()
         return
     st.subheader("Preferências da seleção")
     st.markdown(_info_card_html(
@@ -1356,6 +1361,71 @@ def _controles_regra_liquidez() -> _fml.RegraDiversificada | None:
     except ValueError as exc:
         st.error(f"Parâmetro inválido: {exc}")
         return None
+
+
+_CHAVE_MONTAGEM_ESTUDO = "fii_estudo_montagem"
+
+
+def _carteira_do_estudo() -> None:
+    st.subheader(_fle.SUBTITULO)
+    st.markdown(_info_card_html(_fle.METODO_NOME, _fle.TEXTO_METODO, accent="#00C896"),
+                unsafe_allow_html=True)
+    st.info("\n".join(f"- {limite}" for limite in _fle.LIMITES))
+    if st.button("🚀 Montar a lista do estudo", type="primary", key="fii_estudo_rodar"):
+        inputs = _mr.load_fii_methodology_inputs()
+        if _falha_de_leitura_da_vitrine(inputs):
+            return
+        _aviso_de_idade_da_vitrine(inputs)
+        hoje = date.today()
+        try:
+            resultado = _fle.montar_da_vitrine(
+                inputs.to_dict("records"), _mr.load_fii_rendimentos, hoje)
+        except _fle.RendimentosIndisponiveis:
+            st.session_state.pop(_CHAVE_MONTAGEM_ESTUDO, None)
+            falha = _fle.FALHA_RENDIMENTOS
+            detalhe_tecnico(falha["detalhe"], codigo="fii.rendimentos_falha_leitura")
+            st.markdown(_info_card_html(falha["titulo"], falha["texto"], accent="#FC5C7D"),
+                        unsafe_allow_html=True)
+            return
+        st.session_state[_CHAVE_MONTAGEM_ESTUDO] = {
+            "resultado": resultado, "data_formacao": hoje.isoformat(),
+            "snapshot_as_of": str(inputs.attrs.get("snapshot_as_of") or ""),
+        }
+    montagem = st.session_state.get(_CHAVE_MONTAGEM_ESTUDO)
+    if montagem is not None:
+        _mostrar_resultado_estudo(montagem)
+
+
+def _mostrar_resultado_estudo(montagem: dict) -> None:
+    resultado = montagem["resultado"]
+    textos = _fle.textos_resultado(
+        resultado, date.fromisoformat(montagem["data_formacao"]), montagem["snapshot_as_of"])
+    st.subheader("Resultado")
+    st.caption(textos["cabecalho"])
+    mostrar = {"completa": st.success, "incompleta": st.warning,
+               "inviavel": st.error}[textos["status"]]
+    mostrar(f"**{textos['rotulo_status']}**: {textos['texto_status']}"
+            + "".join(f"\n- {item}" for item in textos["lista_status"]))
+    if not resultado["pesos"]:
+        return
+    st.dataframe(pd.DataFrame([{
+        "Ordem": item["posicao"], "Ticker": item["ticker"], "Nome": item["nome"] or "—",
+        "Tipo": item["tipo"], "Segmento": item["segmento"] or "sem dado",
+        "Dividendo 12 meses (%)": 100 * item["dy_12m"], "P/VP": item["pvp"],
+        "Meses com renda": item["meses_com_renda"], "Peso-alvo (%)": 100 * item["peso"],
+    } for item in resultado["carteira"]]), hide_index=True, width="stretch", column_config={
+        "Dividendo 12 meses (%)": st.column_config.NumberColumn(format="%.1f"),
+        "P/VP": st.column_config.NumberColumn(format="%.2f"),
+        "Peso-alvo (%)": st.column_config.NumberColumn(format="%.1f"),
+    })
+    st.caption(textos["revisao"])
+    _sugestao_de_aporte_liquidez(resultado["pesos"])
+    _render_save_portfolio(
+        *_fgr.payload_estudo(resultado, snapshot_as_of=montagem["snapshot_as_of"],
+                             data_formacao=montagem["data_formacao"]),
+        key="fii_save_model_estudo",
+        motivos=_fgr.motivos_estudo(resultado),
+    )
 
 
 def _carteira_por_liquidez() -> None:

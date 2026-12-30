@@ -362,7 +362,15 @@
               "explicacao": "A estratégia que abre por padrão, desde 26/11/2026, escolhida pelo usuário depois de comparar 21 estratégias. Compra em partes iguais toda empresa com nota de hoje que a rota de valor marca como oportunidade: preço pelo menos 20% abaixo do valor estimado (Graham e Bazin) e dívida e caixa dentro dos limites. É refeita uma vez por ano, em abril. Seis cartões mostram a medição dos anos passados, sempre ao lado de dividir igual entre todas as empresas: o ganho ao ano com a margem de erro, o mesmo depois do imposto, quanto a renda de dividendos cresceu, em quantos anos ela caiu, o capital final e a renda total. Uma tabela abre a renda ano a ano. A tela avisa que o ganho depende muito de 2020 e que, com imposto, a margem de erro encosta no zero. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm as empresas da carteira em cartões (logo, nome e motivo), a pizza por setor e os Patches 1 a 5, como na líder; no Patch 1 a régua é a nota da rota. Depois vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e pode ser salva como portfólio padrão.",
               "so_admin": false,
               "fonte": "views/portfolio_b3.py:5304 -> views/portfolio_b3_rota_valor.py:343",
-              "filhos": []
+              "filhos": [
+                {
+                  "nome": "Lista do estudo: até 20 empresas",
+                  "resumo": "As 20 primeiras empresas da rota, em partes iguais",
+                  "explicacao": "Mostra as 20 primeiras empresas da rota de valor, em partes iguais. Cada empresa entra uma vez só, com a ação mais negociada. É a parte de ações do estudo da divisão 30/20/40/10, que refez a lista todo mês de abril. Tem o próprio botão de salvar como carteira padrão. A tela avisa que não há limite por setor, que a lista usa os dados de hoje e que a escolha é aceitável, não provada.",
+                  "so_admin": false,
+                  "fonte": "views/portfolio_b3_rota_valor.py (regra em core/b3_lista_estudo.py)"
+                }
+              ]
             },
             {
               "nome": "Nota + fatores",

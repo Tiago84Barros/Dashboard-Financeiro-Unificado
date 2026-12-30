@@ -54,6 +54,20 @@ describe("Editor de alocação-alvo", () => {
     expect(screen.getByLabelText("Patrimônio total em R$ (opcional)")).toHaveValue(100000)
   })
 
+  it("a divisão do estudo só preenche os campos; quem salva é a pessoa", async () => {
+    const m = mockar([editorAlocacaoSalvo])
+    render(<EditorAlocacao aoGravar={() => {}} />)
+    fireEvent.click(await screen.findByText("⚖️ Alocação-alvo por classe"))
+    expect(screen.getByText("Texto do estudo (teste).")).toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: "Usar a divisão do estudo (teste)" }))
+    expect(screen.getByLabelText("Empresas B3 (%)")).toHaveValue(30)
+    expect(screen.getByLabelText("FIIs (%)")).toHaveValue(20)
+    expect(screen.getByLabelText("Empresas EUA (%)")).toHaveValue(40)
+    expect(screen.getByLabelText("Renda fixa (% do patrimônio)")).toHaveValue(10)
+    expect(screen.getByLabelText("Patrimônio total em R$ (opcional)")).toHaveValue(100000)
+    expect(m.posts).toEqual([])
+  })
+
   it("salva os pesos em %, a renda fixa e o total; relê o editor e avisa a tela", async () => {
     const m = mockar([editorAlocacaoVazio, editorAlocacaoSalvo])
     const aoGravar = vi.fn()

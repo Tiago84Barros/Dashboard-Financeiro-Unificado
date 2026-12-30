@@ -56,7 +56,11 @@ def nome_modelo(ano: int) -> str:
 
 
 #: Nome gravado das estratégias de pesos iguais do seletor.
-_NOMES_PESOS_IGUAIS = {"rota_valor": "Rota de valor", "nota_fatores": "Nota + fatores"}
+_NOMES_PESOS_IGUAIS = {"rota_valor": "Rota de valor", "nota_fatores": "Nota + fatores",
+                       "rota_valor_estudo": "Lista do estudo"}
+
+#: Botão próprio de quem divide a tela com outra lista que também se salva.
+_ROTULOS_PESOS_IGUAIS = {"rota_valor_estudo": "Salvar a lista do estudo como padrão"}
 
 
 def modelo_pesos_iguais(itens: Sequence[Mapping[str, Any]], estado: Mapping[str, Any],
@@ -76,6 +80,7 @@ def modelo_pesos_iguais(itens: Sequence[Mapping[str, Any]], estado: Mapping[str,
         "nome": f"B3 · {_NOMES_PESOS_IGUAIS[estrategia]} · {estado['safra']}",
         "legenda": (f"{len(itens)} ativos com pesos iguais. Ao salvar, esta carteira será "
                     "o modelo B3 ativo. A versão anterior ficará no histórico."),
+        "rotulo": _ROTULOS_PESOS_IGUAIS.get(estrategia, ROTULO_SALVAR),
         "params": {"estrategia": estrategia, "perfil": estado.get("perfil"),
                    "ano_compra": estado["safra"], "previa": estado.get("previa")},
         "metrics": {"n_ativos": len(itens)},

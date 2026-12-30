@@ -290,6 +290,20 @@ def test_carteiras_de_pesos_iguais_guardam_selecoes_independentes(geracao_falsa)
     assert len(ids) == 2
 
 
+def test_rodar_traz_a_lista_do_estudo_com_gravacao_propria(geracao_falsa):
+    from api import b3_gravacao
+    from core import b3_lista_estudo as le
+
+    estudo = cliente.get(RODAR).json()["rota_valor"]["estudo"]
+    assert estudo["titulo"] == le.TITULO and estudo["limites"] == list(le.LIMITES)
+    assert [ln["Ticker"] for ln in estudo["tabela"]["linhas"]] == ["AAAA3"]
+    assert estudo["lista"].startswith("Safra 2026: **1**")
+    assert estudo["salvar"]["rotulo"] == "Salvar a lista do estudo como padrão"
+    modelo = b3_gravacao.ler(estudo["salvar"]["execucao"])
+    assert modelo["params"]["estrategia"] == le.ESTRATEGIA
+    assert [(i["tk"], i["peso"]) for i in modelo["itens"]] == [("AAAA3", 1.0)]
+
+
 def test_rodar_monta_a_rota_de_valor(geracao_falsa):
     r = cliente.get(RODAR)
     assert r.status_code == 200, r.text

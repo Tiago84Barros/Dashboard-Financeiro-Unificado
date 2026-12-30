@@ -829,6 +829,10 @@ NOTA_INDICADORES_CORRENTES_B3 = (
     "A cópia antiga sem referência verificável fica sem esses indicadores.")
 
 
+NOTA_LISTA_ESTUDO_FII = (
+    "Lista do estudo (10 fundos): le os rendimentos de 12 meses em market.dividends, "
+    "a mesma fonte da integridade de proventos; a regra e aceitavel, nao provada, e "
+    "nao entra na metodologia validada")
 NOTA_COTACAO_FII = (
     "Cotacao: vale a mais nova entre o fechamento do pregao da B3 (COTAHIST) e a "
     "cotacao da brapi; P/VP e DY 12m acompanham o preco escolhido.")
@@ -941,6 +945,7 @@ def confianca_fii(engine=None) -> ConfiancaSecao:
         comps.append(Componente("Metodologia validada", None, 0.25,
                                 f"nao medido: {type(exc).__name__}"))
     notas.append(NOTA_COTACAO_FII)
+    notas.append(NOTA_LISTA_ESTUDO_FII)
     notas.append(NOTA_DETALHE_DO_CHAT)
     notas.append(NOTA_GLOBO)
     notas.append(NOTA_MACRO_AVALIACAO)

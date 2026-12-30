@@ -15,7 +15,7 @@ de ``core.criacao_portfolio_eua.payload_carteira_padrao``, a regra do
 Streamlit.
 
 A gravação da carteira-modelo de FIIs (**💾 Salvar carteira-modelo** da aba
-💼 Carteira-modelo, nos dois modos) segue o mesmo princípio: a montagem guarda
+💼 Carteira-modelo, nos três modos) segue o mesmo princípio: a montagem guarda
 a carteira mostrada em ``api.fiis_gravacao`` e o botão reenvia o id. O que se
 grava e os motivos de publicação saem de ``core.fii_carteira_gravacao``, a
 regra que a tela do Streamlit também usa. Com motivos, a gravação exige a
@@ -38,6 +38,7 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Any, TypeVar
 
+import pandas as pd
 from sqlalchemy.exc import SQLAlchemyError
 
 from api import b3_gravacao as _b3_gravacao
@@ -51,6 +52,7 @@ from core import carteira_padrao_versoes as versoes
 from core import fii_carteira_gravacao as _fgr
 from core import fii_portfolio_model as _fii
 from core import portao_inteligencia_texto as portao
+from core import us_lista_estudo
 from core import us_portfolio_model as _us
 from core.inteligencia_ativos import veredito
 
@@ -204,7 +206,27 @@ def salvar_us(brutos: Mapping[str, object], execucao: str) -> dict[str, Any]:
     motivo = _motivo_para_nao_gravar(result)
     if motivo is not None:
         raise PedidoInvalido(motivo)
-    gravar = cr.payload_carteira_padrao(result)
+    return _gravar_us(cr.payload_carteira_padrao(result), result["holdings"])
+
+
+def salvar_us_estudo() -> dict[str, Any]:
+    """Botão da carteira do estudo: grava os três fundos de índice.
+
+    Não depende de execução nem de controles: a composição é fixa e vem de
+    ``core.us_lista_estudo``, a mesma que a tela mostra."""
+    import api.empresas_americanas_criacao as criacao
+
+    if criacao._offline():
+        raise Indisponivel(FONTE_OFFLINE)
+    gravar = us_lista_estudo.payload()
+    return _gravar_us(gravar, pd.DataFrame(gravar["items"]))
+
+
+def _gravar_us(gravar: Mapping[str, Any], holdings: pd.DataFrame) -> dict[str, Any]:
+    """Grava a carteira americana como o dono e devolve o resumo relido."""
+    import api.empresas_americanas_criacao as criacao
+    import core.criacao_portfolio_eua as cr
+
     try:
         model_id = como_dono(lambda: _us.save_us_portfolio_model(
             gravar["items"], params=gravar["params"], metrics=gravar["metrics"],
@@ -223,11 +245,11 @@ def salvar_us(brutos: Mapping[str, object], execucao: str) -> dict[str, Any]:
     _limpar_caches_da_api("us")
     model_id = str(model_id)
     return {"id": model_id, "mensagem": cr.SALVAR_SUCESSO.format(id=model_id[:8]),
-            "carteira_salva": criacao._carteira_salva(result["holdings"])}
+            "carteira_salva": criacao._carteira_salva(holdings)}
 
 
 def salvar_fii(execucao: str, ciente: bool) -> dict[str, Any]:
-    """Botão **💾 Salvar carteira-modelo** da Seleção de FIIs, nos dois modos.
+    """Botão **💾 Salvar carteira-modelo** da Seleção de FIIs, nos três modos.
 
     ``execucao`` é o id que a montagem devolveu em ``gravacao``. Só grava a
     carteira guardada daquela montagem; expirada, pede para montar de novo.

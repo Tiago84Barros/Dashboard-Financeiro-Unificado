@@ -1,4 +1,4 @@
-import { montarCarteiraIntegrada, montarCarteiraLiquidez } from "./api"
+import { montarCarteiraIntegrada, montarCarteiraLiquidez, montarListaEstudo } from "./api"
 import type { MemoriaCarteiraFii, Valores, ValoresIntegrada } from "./memoriaCarteira"
 import type { CarteiraSpec, SpecIntegrada } from "./tipos"
 
@@ -42,6 +42,24 @@ export function comandoLiquidez(spec: CarteiraSpec, mem: MemoriaCarteiraFii): Co
     )
   }
   return { gerar, bloqueado: incompletos || mem.execucao.tipo === "rodando" }
+}
+
+/** A lista do estudo não tem critério para ajustar: a regra é uma só. */
+export function comandoEstudo(mem: MemoriaCarteiraFii): Comando {
+  const { estudo } = mem
+  const gerar = () => {
+    const vale = estudo.novaRodada()
+    const chave = crypto.randomUUID()
+    estudo.setExecucao({ tipo: "rodando", chave })
+    estudo.novaRodadaAporte()
+    estudo.setAporte({ tipo: "ocioso" })
+    estudo.setValorAporte(0)
+    montarListaEstudo(chave).then(
+      (m) => { if (vale()) estudo.setExecucao({ tipo: "pronto", m, enviados: "" }) },
+      (e: unknown) => { if (vale()) estudo.setExecucao({ tipo: "erro", mensagem: mensagemDe(e) }) },
+    )
+  }
+  return { gerar, bloqueado: estudo.execucao.tipo === "rodando" }
 }
 
 export function comandoIntegrada(spec: SpecIntegrada, mem: MemoriaCarteiraFii): Comando {

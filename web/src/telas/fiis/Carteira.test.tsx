@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TelaFiis } from "./Tela"
-import type { AporteLiquidez, CarteiraSpec, DisponiveisFii, MontagemLiquidez } from "./tipos"
+import type { AporteLiquidez, CarteiraSpec, DisponiveisFii, MontagemEstudo, MontagemLiquidez } from "./tipos"
 
 vi.mock("@/kit/globo/GloboCena", () => ({ default: () => <div data-testid="globo-de-teste" /> }))
 
@@ -19,7 +19,9 @@ const disponiveis: DisponiveisFii = {
 
 const spec: CarteiraSpec = {
   nota: "Nota da carteira sintética.", nota_integrada: "Mapa de correlação segue no Streamlit.",
-  modos: ["Seleção integrada", "Diversificada por liquidez"], modo_padrao: "Seleção integrada",
+  estudo: { metodo_nome: "Lista do estudo (10 fundos)", subtitulo: "Regra única.", texto_metodo: "Dez fundos **iguais**.",
+            limites: ["Não provada."] },
+  modos: ["Seleção integrada", "Diversificada por liquidez", "Lista do estudo (10 fundos)"], modo_padrao: "Seleção integrada",
   metodo_nome: "Diversificada por liquidez", texto_metodo: "Fila por **liquidez**.",
   o_que_nao_faz: "A regra não prevê retorno.",
   padrao: { n_alvo: 3, liquidez_mi: 1, historico: 12, teto_fundo: 10, teto_administrador: 30,
@@ -89,6 +91,16 @@ const specIntegradaMinima = {
   macro_modo_padrao: "moderate", macro_modo_ajuda: "", nota_fora_da_web: "", nota_demora: "",
 }
 
+const listaEstudo: MontagemEstudo = {
+  falha: null, detalhes: [], avisos: [], nota_salvar: "Nota do estudo.",
+  gravacao: { execucao: "exec-estudo", motivos: ["Regra não provada."], textos: {
+    titulo: "Salvar", texto: "Texto.", ciente: "Estou ciente", botao: "Salvar carteira-modelo", ajuda_ciente: "Marque." } },
+  resultado: { pesos: { ZZZZ11: 0.1 }, carteira: [{ posicao: 1, ticker: "ZZZZ11", nome: "Fundo Zeta", tipo: "Papel",
+    segmento: null, dy_12m: 0.123, pvp: 0.95, meses_com_renda: 12, peso: 0.1 }] },
+  textos: { cabecalho: "1 de 9 fundos passaram na peneira.", status: "incompleta", rotulo_status: "Lista incompleta",
+            texto_status: "O resto vai para um fundo de índice.", lista_status: [], revisao: "Próxima revisão: 31/03." },
+}
+
 const rota = (u: URL, m: MontagemLiquidez = montagem): Resposta => {
   // Histórico da carteira-modelo (HistoricoCarteiraPadrao.test.tsx cobre o bloco): sem versão arquivada.
   if (u.pathname.endsWith("/carteira-padrao/fii/versoes")) return { corpo: { titulo: "Histórico", versoes: [], textos: { versao: "", confirmar: "", botao: "" } } }
@@ -96,6 +108,7 @@ const rota = (u: URL, m: MontagemLiquidez = montagem): Resposta => {
   if (u.pathname.endsWith("/divisao/criacao/fii")) return { corpo: { texto: "", estudo: null, etfs: [], aviso: null, limite: "" } }
   if (u.pathname.endsWith("/carteira/integrada")) return { corpo: specIntegradaMinima }
   if (u.pathname.endsWith("/carteira/liquidez")) return { corpo: spec }
+  if (u.pathname.endsWith("/estudo/montar")) return { corpo: listaEstudo }
   if (u.pathname.endsWith("/montar")) return { corpo: m }
   if (u.pathname.endsWith("/aporte")) return { corpo: aporte }
   return { corpo: disponiveis }
@@ -332,5 +345,45 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
     await renderLiquidez()
     fireEvent.click(await botaoMontar())
     expect(await screen.findByText("Teto por fundo fora do limite.")).toBeTruthy()
+  })
+})
+
+describe("Carteira-modelo de FIIs: lista do estudo", () => {
+  const abrirEstudo = async () => {
+    render(<TelaFiis />)
+    await abrirOpcoes()
+    fireEvent.click(await screen.findByRole("radio", { name: "Lista do estudo (10 fundos)" }))
+  }
+
+  it("explica a regra e os limites, sem critério para ajustar", async () => {
+    mockar((u) => rota(u))
+    await abrirEstudo()
+    expect(await screen.findByText("Regra única.")).toBeInTheDocument()
+    expect(screen.getByText("Não provada.")).toBeInTheDocument()
+    expect(screen.queryByRole("spinbutton")).toBeNull()
+  })
+
+  it("monta a lista, mostra os fundos e oferece salvar e aporte", async () => {
+    mockar((u) => rota(u))
+    await abrirEstudo()
+    fireEvent.click(await botaoMontar())
+    const tabela = await screen.findByRole("table", { name: "Lista do estudo" })
+    expect(within(tabela).getByText("ZZZZ11")).toBeInTheDocument()
+    expect(within(tabela).getByText("12,3%")).toBeInTheDocument()
+    expect(within(tabela).getByText("sem dado")).toBeInTheDocument()
+    expect(screen.getByTestId("status-carteira")).toHaveTextContent("Lista incompleta. O resto vai para um fundo de índice.")
+    expect(screen.getByLabelText("Estou ciente")).toBeInTheDocument()  // o motivo fica fora da tela; a ciência, não
+    expect(screen.getByText("Não provada.")).toBeInTheDocument()
+    expect(screen.getByText("Próxima revisão: 31/03.")).toBeInTheDocument()
+  })
+
+  it("a lista de um modo não aparece no outro", async () => {
+    mockar((u) => rota(u))
+    await abrirEstudo()
+    fireEvent.click(await botaoMontar())
+    await screen.findByRole("table", { name: "Lista do estudo" })
+    await abrirOpcoes()
+    fireEvent.click(await screen.findByRole("radio", { name: "Diversificada por liquidez" }))
+    expect(screen.queryByRole("table", { name: "Lista do estudo" })).toBeNull()
   })
 })

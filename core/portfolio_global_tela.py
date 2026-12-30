@@ -19,6 +19,7 @@ from collections.abc import Callable
 
 import pandas as pd
 
+from core.estrategia import carteira_referencia as referencia
 from core.global_portfolio import concentration, metrics
 from core.global_portfolio.aggregate import classes_sem_posicao, montar_posicoes
 from core.global_portfolio.taxonomy import ROTULOS, nao_mapeados
@@ -567,6 +568,7 @@ ROTULO_TOTAL = "Patrimônio total em R$ (opcional)"
 AJUDA_TOTAL = "Se informado, a tabela mostra o valor por ativo. Não é usado nos percentuais."
 BOTAO_SALVAR_ALOCACAO = "Salvar alocação"
 MSG_ALOCACAO_SALVA = "Alocação-alvo salva."
+BOTAO_DIVISAO_ESTUDO = "📚 Usar a divisão do estudo"
 PESO_MAX_PCT = 100.0
 RENDA_FIXA_MAX_PCT = 99.0
 
@@ -594,6 +596,28 @@ def renda_fixa_do_formulario(percentual: float | None) -> float | None:
 def total_do_formulario(total: float | None) -> float | None:
     """Total digitado -> total salvo. Zero (ou vazio) = sem total de referência."""
     return float(total) if total else None
+
+
+def divisao_do_estudo() -> dict:
+    """A divisão do estudo nos campos do formulário, em %.
+
+    Só preenche: quem salva é a pessoa, no botão de sempre. As três
+    classes somam 90% e a gravação as normaliza sobre o que sobra da renda
+    fixa, então 30/20/40 com 10% de renda fixa chega às partes do estudo."""
+    pesos = {classe: referencia.DIVISAO[referencia.CLASSE_DO_MERCADO[classe]]
+             for classe in asset_classes()}
+    return {
+        "botao": BOTAO_DIVISAO_ESTUDO,
+        "texto": (
+            "O estudo ficou com 30% em ações da B3, 20% em FIIs, 40% em fundos de índice "
+            "do exterior e 10% em Selic. A divisão é aceitável, não provada, e serve para "
+            f"quem investe por {referencia.PRAZO_MINIMO_ANOS} anos ou mais. O botão só "
+            "preenche os campos; nada muda até você salvar. Depois de salvar, as três "
+            "classes aparecem como 33%, 22% e 44%: são as mesmas partes, contadas sobre "
+            "o que sobra depois da renda fixa."),
+        "classes": pesos,
+        "renda_fixa": referencia.DIVISAO["renda_fixa"],
+    }
 
 
 def campos_da_alocacao(alvos: dict, renda_fixa: float | None,

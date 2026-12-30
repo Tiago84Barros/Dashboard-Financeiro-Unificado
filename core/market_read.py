@@ -2201,6 +2201,31 @@ def load_precos_mensais(tickers: tuple[str, ...],
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
+def _load_fii_rendimentos_cached(tickers: tuple[str, ...], inicio: _dt.date,
+                                 fim: _dt.date) -> pd.DataFrame:
+    from core.dividend_types import renda_por_evento, sql_proventos_de_renda
+
+    bruto = _q(sql_proventos_de_renda(
+        "d.ticker = ANY(:tickers) AND d.event_date BETWEEN :inicio AND :fim"),
+        {"tickers": list(tickers), "inicio": inicio, "fim": fim})
+    if bruto.attrs.get("load_error") or bruto.empty:
+        return bruto
+    return renda_por_evento(bruto)
+
+
+def load_fii_rendimentos(tickers: tuple[str, ...], inicio: _dt.date,
+                         fim: _dt.date) -> pd.DataFrame:
+    """Rendimentos pagos pelos FIIs na janela, um por linha, sem amortização.
+
+    Uma falha de leitura volta em ``attrs["load_error"]`` e não fica no cache.
+    """
+    frame = _load_fii_rendimentos_cached(tuple(tickers), inicio, fim)
+    if frame.attrs.get("load_error"):
+        _load_fii_rendimentos_cached.clear()
+    return frame
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_dividendos_anuais(ticker: str) -> pd.DataFrame:
     """Dividendos anuais totais (R$/ação) por ano de pagamento — colunas
     [Data, Dividendos], Data = 31/12 do ano de referência. Fonte:

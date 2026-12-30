@@ -18,6 +18,8 @@ const disponiveis: DisponiveisFii = {
 
 const specCarteira: CarteiraSpec = {
   nota: "Nota da carteira sintética.", nota_integrada: "Mapa de correlação segue no Streamlit.",
+  estudo: { metodo_nome: "Lista do estudo (10 fundos)", subtitulo: "Regra única.", texto_metodo: "Dez fundos **iguais**.",
+            limites: ["Não provada."] },
   modos: ["Seleção integrada", "Diversificada por liquidez"], modo_padrao: "Seleção integrada",
   metodo_nome: "Diversificada por liquidez", texto_metodo: "Fila por liquidez.", o_que_nao_faz: "Nada.",
   padrao: { n_alvo: 3 }, tetos: [],

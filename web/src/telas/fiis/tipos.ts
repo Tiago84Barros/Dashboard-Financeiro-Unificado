@@ -116,6 +116,8 @@ export interface CarteiraSpec {
   metodo_nome: string
   texto_metodo: string
   o_que_nao_faz: string
+  /** O modo "Lista do estudo (10 fundos)": uma regra só, sem critério para ajustar. */
+  estudo: { metodo_nome: string; subtitulo: string; texto_metodo: string; limites: string[] }
   /** Padrões dos controles; tetos em % inteiro, liquidez em R$ milhões por dia. */
   padrao: Record<string, number>
   tetos: TetoCarteira[]
@@ -207,6 +209,30 @@ export interface CompraAporte {
   peso_atual: number
   peso_depois: number
   peso_alvo: number
+}
+
+/** Um fundo da "Lista do estudo (10 fundos)": a regra da divisão 30/20/40/10. */
+export interface FundoEstudo {
+  posicao: number
+  ticker: string
+  nome: string | null
+  tipo: string
+  segmento: string | null
+  dy_12m: number
+  pvp: number
+  meses_com_renda: number
+  peso: number
+}
+/** Resposta de /api/fiis/carteira/estudo/montar: o envelope é o mesmo da liquidez. */
+export interface MontagemEstudo {
+  falha: MontagemLiquidez["falha"]
+  detalhes: string[]
+  avisos: MontagemLiquidez["avisos"]
+  nota_salvar: string
+  gravacao: MontagemLiquidez["gravacao"]
+  resultado: { carteira: FundoEstudo[]; pesos: Record<string, number> } | null
+  textos: { cabecalho: string; status: string; rotulo_status: string; texto_status: string | null
+            lista_status: string[]; revisao: string | null } | null
 }
 
 export interface AporteLiquidez {

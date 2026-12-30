@@ -173,7 +173,19 @@ export interface CartaoRotaB3 { titulo: string; valor: string; delta: string | n
 export type CelulaB3 = string | number | null
 
 /** Seção "Carteira padrão: rota de valor", a mesma do Streamlit. */
+/** Lista de até 20 empresas do estudo (core/b3_lista_estudo), com gravação própria. */
+export interface ListaEstudoB3 {
+  titulo: string
+  legenda: string
+  lista: string
+  limites: string[]
+  sem_volume: string | null
+  tabela: RotaValorB3["tabela"]
+  salvar: SalvarLiderB3 | null
+}
+
 export interface RotaValorB3 {
+  estudo?: ListaEstudoB3 | null
   salvar?: SalvarLiderB3 | null
   painel?: import("./Paineis").PainelB3 | null
   titulo: string

@@ -68,7 +68,7 @@ def bloco_pesos_iguais(itens: list[dict], estado: dict, estrategia: str) -> dict
         "execucao": guardar(itens, modelo["params"], modelo["metrics"],
                             nome=modelo["nome"], pode=True, motivo=None),
         "pode_salvar": True, "motivo": None, "titulo": modelo["nome"],
-        "legenda": modelo["legenda"], "rotulo": _bgr.ROTULO_SALVAR, "cartoes": [],
+        "legenda": modelo["legenda"], "rotulo": modelo["rotulo"], "cartoes": [],
     }
 
 

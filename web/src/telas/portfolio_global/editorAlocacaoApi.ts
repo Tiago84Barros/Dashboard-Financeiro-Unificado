@@ -16,6 +16,8 @@ export interface EditorAlocacaoPayload {
   total: number
   salva: boolean
   textos: { renda_fixa: string; ajuda_renda_fixa: string; total: string; ajuda_total: string; botao: string }
+  /** Divisão do estudo, em %: o botão só preenche os campos, sem gravar. */
+  estudo: { botao: string; texto: string; classes: Record<string, number>; renda_fixa: number }
   limites: { peso: number; renda_fixa: number }
 }
 

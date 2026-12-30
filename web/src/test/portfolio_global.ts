@@ -10,6 +10,8 @@ export const editorAlocacaoVazio: EditorAlocacaoPayload = {
   titulo: "⚖️ Alocação-alvo por classe",
   classes: [{ id: "b3", rotulo: "Empresas B3", valor: 0 }, { id: "fii", rotulo: "FIIs", valor: 0 },
             { id: "us", rotulo: "Empresas EUA", valor: 0 }],
+  estudo: { botao: "Usar a divisão do estudo (teste)", texto: "Texto do estudo (teste).",
+            classes: { b3: 30, fii: 20, us: 40 }, renda_fixa: 10 },
   renda_fixa: 0, total: 0, salva: false, textos, limites: { peso: 100, renda_fixa: 99 },
 }
 

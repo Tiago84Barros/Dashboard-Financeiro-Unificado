@@ -62,6 +62,7 @@ def montar() -> dict[str, Any]:
             "ajuda_total": tela.AJUDA_TOTAL,
             "botao": tela.BOTAO_SALVAR_ALOCACAO,
         },
+        "estudo": tela.divisao_do_estudo(),
         "limites": {"peso": tela.PESO_MAX_PCT, "renda_fixa": tela.RENDA_FIXA_MAX_PCT},
     }
 

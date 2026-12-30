@@ -2,7 +2,7 @@
 
 Regra única para a tela do Streamlit (``views/fiis.py::_render_save_portfolio``)
 e para a API web (``api.carteira_padrao.salvar_fii``): os itens, os parâmetros,
-as métricas e os motivos de publicação saem daqui, nos dois modos da aba
+as métricas e os motivos de publicação saem daqui, nos três modos da aba
 💼 Carteira-modelo ("Seleção integrada" e "Diversificada por liquidez").
 
 O gate da metodologia não proíbe a gravação desde 08/11/2026: exige ciência.
@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from core import fii_lista_estudo as _fle
 from core import fii_metodo_liquidez as _fml
 from core.fii_integrated_model import INTEGRATED_MODEL_VERSION
 from core.fii_methodology import (
@@ -78,6 +79,16 @@ def motivos_liquidez(resultado: dict) -> list[str]:
                  if c["situacao"] == "sem dados"]
     if sem_dados:
         motivos.append("tetos não aplicados por falta de dado: " + ", ".join(sem_dados))
+    return motivos
+
+
+def motivos_estudo(resultado: dict) -> list[str]:
+    """O que a gravação da lista do estudo registra: o limite da regra e, se for
+    o caso, a falta de fundos."""
+    motivos = [_fle.RESTRICAO]
+    if resultado["status"] == "incompleta":
+        motivos.append(f"carteira com {len(resultado['pesos'])} fundos, abaixo do "
+                       f"alvo de {resultado['regra']['n_alvo']}")
     return motivos
 
 
@@ -154,6 +165,26 @@ def payload_liquidez(resultado: dict, *, snapshot_as_of: str, data_formacao: str
         "data_formacao": data_formacao,
         "proxima_revisao": _fml.proxima_revisao(
             formacao, resultado["regra"]["revisao_meses"]).isoformat(),
+    }
+    metrics = {"eligible_count": resultado["n_elegiveis"],
+               "universe_count": resultado["n_universo"],
+               "effective_assets": len(resultado["pesos"])}
+    return port, params, metrics
+
+
+def payload_estudo(resultado: dict, *, snapshot_as_of: str, data_formacao: str,
+                   ) -> tuple[list[dict], dict, dict]:
+    """Itens, parâmetros e métricas da lista do estudo."""
+    port = [{"ticker": item["ticker"], "peso": item["peso"], "tipo": item.get("tipo"),
+             "segmento": item.get("segmento"), "nome": item.get("nome"),
+             "score": None, "dy_12m": item.get("dy_12m"), "pvp": item.get("pvp")}
+            for item in resultado["carteira"]]
+    params = {
+        "metodo": _fle.METODO_ID, "regra": resultado["regra"],
+        "status_da_regra": resultado["status"], "snapshot_as_of": snapshot_as_of,
+        "data_formacao": data_formacao,
+        "proxima_revisao": _fml.proxima_revisao(
+            date.fromisoformat(data_formacao), resultado["regra"]["revisao_meses"]).isoformat(),
     }
     metrics = {"eligible_count": resultado["n_elegiveis"],
                "universe_count": resultado["n_universo"],

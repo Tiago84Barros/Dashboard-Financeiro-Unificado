@@ -86,6 +86,47 @@ def test_formulario_vazio_traz_todas_as_classes_zeradas(banco):
     assert corpo["textos"]["botao"] == tela.BOTAO_SALVAR_ALOCACAO
     assert corpo["textos"]["ajuda_renda_fixa"] == tela.AJUDA_RENDA_FIXA
     assert corpo["limites"] == {"peso": 100.0, "renda_fixa": 99.0}
+    assert corpo["estudo"] == tela.divisao_do_estudo()
+
+
+def test_divisao_do_estudo_salva_como_partes_do_patrimonio(banco):
+    """30/20/40/10 é do patrimônio inteiro: depois de gravar tem de dar isso mesmo."""
+    d = tela.divisao_do_estudo()
+    assert d["classes"] == {"b3": 30.0, "fii": 20.0, "us": 40.0} and d["renda_fixa"] == 10.0
+    r = cliente.post(f"{BASE}/salvar", headers=COM_TOKEN,
+                     json={"pesos": d["classes"], "renda_fixa_pct": d["renda_fixa"],
+                           "total_brl": 0})
+    assert r.status_code == 200, r.text
+    salvo = ed.load_allocation_targets()
+    sobra = 1.0 - salvo["renda_fixa"]
+    assert {c: round(p * sobra * 100.0, 6) for c, p in salvo["targets"].items()} == d["classes"]
+
+
+def test_streamlit_a_divisao_do_estudo_so_preenche_os_campos(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    import views.portfolio_global as vista
+    gravados: list = []
+    monkeypatch.setattr(vista, "save_allocation_targets",
+                        lambda pesos, **k: gravados.append((dict(pesos), k["renda_fixa"])))
+
+    def app():
+        from views.portfolio_global import _editor_de_alocacao
+        _editor_de_alocacao({"b3": 0.5, "fii": 0.3, "us": 0.2}, None, 0.25)
+
+    def valores(at):
+        return [c.value for c in at.number_input][:4]
+
+    at = AppTest.from_function(app, default_timeout=60).run()
+    assert valores(at) == [50.0, 30.0, 20.0, 25.0]
+    at.button(key="alocacao_divisao_estudo").click().run()
+    assert valores(at) == [30.0, 20.0, 40.0, 10.0]
+    assert not at.exception and not at.warning and gravados == []
+    at.number_input[0].set_value(35.0).run()
+    at.button(key="alocacao_divisao_estudo").click().run()
+    assert valores(at) == [30.0, 20.0, 40.0, 10.0]
+    next(b for b in at.button if b.label == tela.BOTAO_SALVAR_ALOCACAO).click().run()
+    assert gravados == [({"b3": 30.0, "fii": 20.0, "us": 40.0}, 0.10)]
 
 
 def test_salvar_grava_como_o_dono_e_volta_no_formulario(banco):
