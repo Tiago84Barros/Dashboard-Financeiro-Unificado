@@ -32,7 +32,7 @@ const casa: Casa = {
 }
 const responder = (troca: Partial<Casa> | null = {}) => buscar.mockImplementation((url: string) => url.includes("/chat/")
   ? Promise.reject(new Error("chat fora do ar"))
-  : Promise.resolve({ aviso: "Aviso fixo.", avisos: [], casas: troca ? [{ ...casa, ...troca }] : [] }))
+  : Promise.resolve({ avisos: [], casas: troca ? [{ ...casa, ...troca }] : [] }))
 const texto = (el: HTMLElement) => el.textContent?.replace(/\u00a0/g, " ")
 const secao = (nome: string) => screen.getByRole("region", { name: nome })
 const grupo = (nome: string) => texto(screen.getByRole("group", { name: nome }))
