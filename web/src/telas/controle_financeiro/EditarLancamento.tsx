@@ -113,7 +113,7 @@ export function EditarLancamento({ l, ano, mes, aoGravar, aoFechar }: {
   l: Lancamento; ano: number; mes: number; aoGravar: (mensagem: string) => void; aoFechar: () => void
 }) {
   return (
-    <CarregaDados chave={`${ano}-${mes}`} buscar={() => buscarOpcoesLancamento(ano, mes)}>
+    <CarregaDados discreto chave={`${ano}-${mes}`} buscar={() => buscarOpcoesLancamento(ano, mes)}>
       {(o) => <Formulario l={l} o={o} aoGravar={aoGravar} aoFechar={aoFechar} />}
     </CarregaDados>
   )

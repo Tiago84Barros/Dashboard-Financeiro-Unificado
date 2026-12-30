@@ -264,7 +264,7 @@ export function Analises({ ano, mes }: { ano: number; mes: number }) {
 /** Chat "Analista Financeiro Pessoal": vem por último, como no Streamlit. */
 function ChatPessoal({ ano, mes }: { ano: number; mes: number }) {
   return (
-    <CarregaDados chave={`chat-pessoal-${ano}-${mes}`} buscar={() => buscarChatPessoal(ano, mes)}>
+    <CarregaDados discreto chave={`chat-pessoal-${ano}-${mes}`} buscar={() => buscarChatPessoal(ano, mes)}>
       {(info) => (
         <Chat key={`${ano}-${mes}`} info={{ ...info, intro: "", sugestoes: [] }} rotulo="Chat financeiro"
               enviar={(pergunta) => enviarChatPessoal(pergunta, ano, mes)}

@@ -19,7 +19,7 @@ import type { Lancamentos, OpcoesCnpj } from "./tipos"
  */
 export function GravacoesLancamentos({ d, aoGravar }: { d: Lancamentos; aoGravar: AoGravar }) {
   return (
-    <CarregaDados buscar={buscarOpcoesCnpj}>
+    <CarregaDados discreto buscar={buscarOpcoesCnpj}>
       {(o) => (
         <>
           {d.pendentes.length > 0 && <Classificar d={d} o={o} aoGravar={aoGravar} />}

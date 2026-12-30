@@ -111,7 +111,7 @@ function cenarioDaConsulta(consulta: string): Record<string, number> {
 
 function ChatPortfolioEua({ consulta }: { consulta: string }) {
   return (
-    <CarregaDados buscar={buscarChatPortfolioEua} chave="chat-portfolio-eua">
+    <CarregaDados discreto buscar={buscarChatPortfolioEua} chave="chat-portfolio-eua">
       {(info) => (
         <Chat
           info={info}

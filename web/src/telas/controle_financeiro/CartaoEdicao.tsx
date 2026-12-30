@@ -145,7 +145,7 @@ export function EditarLancamentoCartao({ linhas, aoGravar, trava }: {
 }) {
   const comId = linhas.filter((l): l is ComId => l.id !== null && l.id !== "")
   return (
-    <CarregaDados chave="opcoes-cartao" buscar={buscarOpcoesCartao}>
+    <CarregaDados discreto chave="opcoes-cartao" buscar={buscarOpcoesCartao}>
       {(o) => {
         if (o.aviso_sem_cartao) return <p className="text-sm" style={estiloSuave}>{o.aviso_sem_cartao}</p>
         if (comId.length === 0) return <p className="text-sm" style={estiloSuave}>{MSG_SEM_LANCAMENTO_CARTAO}</p>
@@ -242,7 +242,7 @@ export function CategorizarCartao({ total, linhas, aoGravar, trava }: {
         <span style={estiloSuave}> — o importador não reconheceu o estabelecimento. Escolha a categoria e, se marcar “criar regra”, as próximas faturas desse estabelecimento entram nela automaticamente.</span>
       </p>
       {comId.length > 0 && (
-        <CarregaDados chave="opcoes-cartao" buscar={buscarOpcoesCartao}>
+        <CarregaDados discreto chave="opcoes-cartao" buscar={buscarOpcoesCartao}>
           {(o) => <PainelCategorizar linhas={comId} o={o} aoGravar={aoGravar} trava={trava} />}
         </CarregaDados>
       )}

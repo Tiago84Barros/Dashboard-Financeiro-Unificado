@@ -157,7 +157,7 @@ function ChatCarteiraFii({ enviados, conversa }: { enviados: string; conversa: s
   const criterios = Object.fromEntries(JSON.parse(enviados) as [string, Campo | boolean | string][])
   return (
     <div className="mt-6">
-      <CarregaDados buscar={() => buscarChatCarteiraFii(criterios, conversa)}
+      <CarregaDados discreto buscar={() => buscarChatCarteiraFii(criterios, conversa)}
                     chave={`chat-carteira-fii-${conversa}-${enviados}`}>
         {(info) => (
           <Chat

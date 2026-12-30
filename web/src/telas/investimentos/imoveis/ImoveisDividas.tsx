@@ -34,7 +34,7 @@ function BlocoImovel({ imovel }: { imovel: Imovel }) {
 function ChatImoveis() {
   return (
     <div className="mt-6">
-      <CarregaDados buscar={buscarChatImoveis} chave="chat-imoveis">
+      <CarregaDados discreto buscar={buscarChatImoveis} chave="chat-imoveis">
         {(info) => <Chat info={info} rotulo="Conversa sobre imóveis e dívidas" enviar={enviarChatImoveis} limpar={limparChatImoveis} />}
       </CarregaDados>
     </div>

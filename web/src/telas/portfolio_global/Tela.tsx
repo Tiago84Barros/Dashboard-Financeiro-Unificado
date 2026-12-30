@@ -183,7 +183,7 @@ interface TelaDoChat { conversa: string; versao: string }
  *  do motor escolhido, para a LLM ler as mesmas recomendações mostradas. Limpar usa só a conversa. */
 function ChatPortfolioGlobal({ conversa, versao, alvo }: TelaDoChat & { alvo: AlvoMotor }) {
   return (
-    <CarregaDados buscar={() => buscarChatPortfolioGlobal(conversa, versao)}
+    <CarregaDados discreto buscar={() => buscarChatPortfolioGlobal(conversa, versao)}
                   chave={`chat-portfolio-global-${conversa}-${versao}`}>
       {(info) => (
         <Chat

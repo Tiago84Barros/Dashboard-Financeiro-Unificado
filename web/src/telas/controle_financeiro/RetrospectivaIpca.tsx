@@ -55,7 +55,7 @@ export function RetrospectivaIpca() {
   return (
     <section aria-labelledby="retro-ipca" className="mt-8">
       <h3 id="retro-ipca" className="text-base font-semibold">Seus últimos 12 meses, pelos gastos reais</h3>
-      <CarregaDados buscar={buscarRetrospectivaIpca}>{(d) => <Corpo d={d} />}</CarregaDados>
+      <CarregaDados discreto buscar={buscarRetrospectivaIpca}>{(d) => <Corpo d={d} />}</CarregaDados>
     </section>
   )
 }

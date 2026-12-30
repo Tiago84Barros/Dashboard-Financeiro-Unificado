@@ -76,7 +76,7 @@ export function EditorAlocacao({ aoGravar }: { aoGravar: () => void }) {
   const [versao, setVersao] = useState(0)
   const acao = useAcaoEditor(() => { setVersao((v) => v + 1); aoGravar() })
   return (
-    <Releitura buscar={buscarEditorAlocacao} versao={versao}>
+    <Releitura discreto buscar={buscarEditorAlocacao} versao={versao}>
       {(dados) => (
         <div className="space-y-2">
           <RecadoDoEditor recado={acao.recado} />

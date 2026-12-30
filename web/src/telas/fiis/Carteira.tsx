@@ -396,7 +396,8 @@ export function AbaCarteiraFii({ mem }: { mem: MemoriaCarteiraFii }) {
     comando = comandoEstudo(mem)
     painel = <PainelEstudo spec={spec} opcoes={opcoes} />
   } else if (!spec || criterios.tipo === "carregando") {
-    painel = <Carregando />
+    // O globo já está na tela: a espera fica só no texto.
+    painel = <Carregando discreto />
   } else if (criterios.tipo === "erro") {
     // Mesmo sem os critérios integrados, o usuário pode escolher o método por liquidez.
     falhou = true

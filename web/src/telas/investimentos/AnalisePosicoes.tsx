@@ -213,5 +213,5 @@ function Conteudo({ p }: { p: PosicoesInvest }) {
 
 /** Análise › Visão Geral: Posições da Carteira (`views/investimentos.py`; tabela por tipo e cards por classe). */
 export function AnalisePosicoes() {
-  return <CarregaDados buscar={buscarAnalisePosicoes}>{(p) => <Conteudo p={p} />}</CarregaDados>
+  return <CarregaDados discreto buscar={buscarAnalisePosicoes}>{(p) => <Conteudo p={p} />}</CarregaDados>
 }

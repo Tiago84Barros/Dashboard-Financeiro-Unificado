@@ -259,7 +259,7 @@ function Analise({ d }: { d: AnaliseEmpresa }) {
 /** O chat do ativo fecha a análise, como no Streamlit; uma conversa por empresa. */
 function ChatAtivo({ symbol }: { symbol: string }) {
   return (
-    <CarregaDados buscar={() => buscarChatAtivoEua(symbol)} chave={`chat-ativo-us-${symbol}`}>
+    <CarregaDados discreto buscar={() => buscarChatAtivoEua(symbol)} chave={`chat-ativo-us-${symbol}`}>
       {(info) => (
         <Chat
           info={info}

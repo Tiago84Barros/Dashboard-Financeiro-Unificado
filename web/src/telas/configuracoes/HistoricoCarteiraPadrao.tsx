@@ -61,7 +61,7 @@ export function HistoricoCarteiraPadrao({ classe, aoRestaurar }: { classe: Class
   const [versao, setVersao] = useState(0)
   const acao = useAcaoEditor(() => { setVersao((v) => v + 1); aoRestaurar?.() })
   return (
-    <Releitura buscar={() => buscarHistoricoCarteira(classe)} versao={versao}>
+    <Releitura discreto buscar={() => buscarHistoricoCarteira(classe)} versao={versao}>
       {(dados) => (
         <div className="mt-6 space-y-2">
           <RecadoDoEditor recado={acao.recado} />
