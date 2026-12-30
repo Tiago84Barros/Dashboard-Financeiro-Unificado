@@ -83,7 +83,7 @@ describe("PainelAnaliseLlm", () => {
 
     const post = fn.mock.calls.find((c) => new URL(c[0]).pathname === "/api/chat/portfolio-b3/analise")!
     expect(post[1]!.method).toBe("POST")
-    expect(JSON.parse(String(post[1]!.body))).toEqual({})
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ acompanhamento: expect.stringMatching(/^[a-f0-9-]{36}$/) })
     expect((post[1]!.headers as Record<string, string>)["X-Token"]).toBe("t")
 
     expect(screen.getByTestId("kpi-analise-0").textContent).toContain("Moderada")

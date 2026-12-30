@@ -62,7 +62,9 @@ export const enviarChatPortfolioB3 = (pergunta: string) =>
   postarJson<RespostaChat>(`${CHAT_PORTFOLIO}/mensagem`, { pergunta })
 export const limparChatPortfolioB3 = () => postarJson<{ ok: boolean }>(`${CHAT_PORTFOLIO}/limpar`)
 /** 🚀 Executar Análise LLM: chama a LLM paga uma vez por empresa e mais uma no consolidado. */
-export const executarAnaliseLlmB3 = () => postarJson<AnaliseLlmB3>(`${CHAT_PORTFOLIO}/analise`)
+// A chave deixa repetir o pedido na espera longa sem pagar a LLM de novo.
+export const executarAnaliseLlmB3 = () =>
+  postarJson<AnaliseLlmB3>(`${CHAT_PORTFOLIO}/analise`, { acompanhamento: crypto.randomUUID() })
 
 /** Seção 🏆 Score e critérios de avaliação: rota própria, a análise abre sem esperar a pontuação. */
 export const buscarScoreB3 = (ticker: string) =>

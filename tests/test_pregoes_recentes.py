@@ -490,7 +490,7 @@ def test_chats_de_ativo_e_de_fii_pedem_o_pregao_dos_seus_ativos():
     assert 'tickers_movimento=[tk] if mercado in ("b3", "fii") else ()' in chat_ativo
     # O chat da Carteira-modelo de FIIs também (Streamlit e web).
     fiis = (raiz / "core" / "chat_carteira_fii_fluxo.py").read_text(encoding="utf-8")
-    assert "bloco_contexto_mercado(tickers_movimento=alvos)" in fiis
+    assert 'conjuntura_da_carteira("fii", [*items, *citados])' in fiis
 
 
 def test_movimento_com_falha_nomeia_a_falha(monkeypatch):

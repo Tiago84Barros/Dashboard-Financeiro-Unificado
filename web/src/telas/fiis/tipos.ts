@@ -370,7 +370,7 @@ export interface MontagemIntegrada {
   criterio: { titulo_secao: string; titulo: string; texto: string } | null
   explicacoes: ExplicacaoIntegrada[] | null
   nota_fora_da_web: string
-  /** A seleção montada (`fii_port` no Streamlit): a aba 📈 Retrospectiva a devolve à API. */
+  /** A seleção montada (`fii_port` no Streamlit). */
   selecao: { ticker: string; peso: number }[] | null
   /** Chave da conversa do chat sobre a seleção mostrada; o chat a reenvia ao servidor. */
   conversa: string | null
@@ -406,46 +406,4 @@ export interface CorrelacaoIntegrada {
   valores: (number | null)[][]
   legenda: string | null
   detalhe: string | null
-}
-
-/** Texto de detalhe técnico com o código da lacuna que o Streamlit registra ao mostrá-lo. */
-export interface DetalheRetro { texto: string; codigo: string }
-
-/** Aba 📈 Retrospectiva: a validação point-in-time da metodologia (`GET /api/fiis/retrospectiva`). */
-export interface ValidacaoFii {
-  titulo: string
-  cards: CardIntegrada[]
-  saida_de_campo: DetalheRetro | null
-  liquido: {
-    pre_liquido: DetalheRetro | null
-    titulo: string | null
-    cards: CardIntegrada[]
-    legenda: string | null
-    premissas: DetalheRetro | null
-  } | null
-  coortes: {
-    cabecalho: string
-    coortes: { titulo: string; cards: CardIntegrada[]; vazio: string | null }[]
-    detalhe: DetalheRetro | null
-    sensibilidade: DetalheRetro | null
-  }[]
-  bloqueada: boolean
-  bloqueada_texto: string | null
-  bloqueios: DetalheRetro | null
-  gates_atendidos: string | null
-  alerta: { tipo: "error" | "warning"; texto: string } | null
-  retrospectiva: { titulo: string; sem_carteira: string }
-}
-
-/** Retrospectiva buy-and-hold da seleção (`GET /api/fiis/retrospectiva/selecao`). */
-export interface RetrospectivaFii {
-  titulo: string
-  legenda: string
-  detalhes: DetalheRetro[]
-  bench_nome: string
-  sem_serie: string | null
-  avisos: string[]
-  kpis: CardIntegrada[]
-  serie: { data: string; carteira: number; bench: number | null }[]
-  legenda_grafico: string | null
 }

@@ -1,7 +1,7 @@
 """Leituras da aba "📈 Retrospectiva" da Seleção de FIIs.
 
 Ponto único das regras de exibição que a tela Streamlit (``views/fiis.py``,
-``_tab_backtest``) e a API web (``api/fiis_retrospectiva.py``) compartilham:
+``_tab_backtest``) usa (a web não tem mais essa aba):
 os cards da validação point-in-time, o bloco bruto × líquido, as coortes por
 padrão e por publicação, o alerta sobre o que os gates não perguntam e os KPIs
 da retrospectiva buy-and-hold da seleção atual. Antes moravam dentro de

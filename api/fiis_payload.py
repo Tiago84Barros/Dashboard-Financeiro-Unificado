@@ -10,7 +10,7 @@ de ``design.componentes.aviso_cobertura_do_universo("fii")``.
 A API não grava nada: o que o Streamlit registra como lacuna vai aqui nas
 listas ``avisos`` e ``detalhes``. A Carteira-modelo por liquidez mora em
 ``api.fiis_carteira_payload``, a seleção integrada em
-``api.fiis_carteira_integrada`` e a Retrospectiva em ``api.fiis_retrospectiva``;
+``api.fiis_carteira_integrada`` e a Avaliação de Portfólio em ``api.fiis_avaliacao``;
 salvar a carteira mora em ``api.carteira_padrao.salvar_fii``, o chat da
 Carteira-modelo em ``api.chat_carteira_fii`` e o do FII em ``api.chat_ativo``;
 o mapa de correlação e o relatório do analista ficam no Streamlit nesta etapa.
@@ -36,7 +36,7 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 NOTA = ("Na web, esta tela lê as quatro abas: FIIs Disponíveis, Busca de ativo, "
-        "Carteira-modelo e Retrospectiva; a carteira-modelo também se salva aqui. "
+        "Carteira-modelo e Avaliação de Portfólio; a carteira-modelo também se salva aqui. "
         "O relatório do analista também está aqui, na Busca de ativo; "
         "o chat da Carteira-modelo conversa aqui, na própria aba, e o chat do FII conversa aqui, "
         "na Busca de ativo.")

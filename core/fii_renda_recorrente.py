@@ -51,6 +51,15 @@ def _fracao(value: Any) -> float | None:
     return number / 100.0 if abs(number) > 1 else number
 
 
+def dy_divulgado(row: Mapping[str, Any]) -> float | None:
+    """DY de 12 meses em fração, seja qual for a unidade em que a vitrine o gravou.
+
+    Todo cartão, prompt e média que mostra o DY divulgado passa por aqui: sem
+    isso, 11,0 (já em ponto) vira 1.100% em quem multiplica por 100.
+    """
+    return _fracao(row.get("dy_12m"))
+
+
 def dy_recorrente(row: Mapping[str, Any]) -> float | None:
     """Parcela do yield sustentada por resultado recorrente.
 
@@ -58,7 +67,7 @@ def dy_recorrente(row: Mapping[str, Any]) -> float | None:
     insumos. Um fallback que só preenche lacuna nunca contradiz a entrada, e
     contradizer o yield divulgado é exatamente a função desta métrica.
     """
-    dy = _fracao(row.get("dy_12m"))
+    dy = dy_divulgado(row)
     recorrencia = _fracao(row.get("income_recurrence"))
     if dy is None or recorrencia is None:
         return None

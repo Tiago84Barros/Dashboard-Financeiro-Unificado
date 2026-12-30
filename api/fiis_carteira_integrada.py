@@ -65,8 +65,12 @@ from core.fii_portfolio_v4 import (
     LIVE_PORTFOLIO_STRATEGY_ID,
     PortfolioPolicy,
 )
-from core.fii_presentation import enrich_review_presentation, pvp_da_carteira
-from core.fii_renda_recorrente import dy_recorrente
+from core.fii_presentation import (
+    enrich_review_presentation,
+    pvp_da_carteira,
+    ressalva_pvp,
+)
+from core.fii_renda_recorrente import dy_divulgado, dy_recorrente
 from core.fii_selection_explanations import build_selection_reports
 from core.fii_tela import fii_logo_url, snapshot_as_of
 from core.fii_validation import validation_supports_strategy
@@ -414,7 +418,7 @@ def _tabela(items: list[dict], inputs: pd.DataFrame) -> dict:
         "Ajuste macro": item.get("macro_score_adjustment"),
         "Impacto macro": item.get("macro_impact"),
         "Cobertura": item["coverage"], "DY recorrente": dy_recorrente(item),
-        "DY divulgado": item.get("dy_12m"),
+        "DY divulgado": dy_divulgado(item),
         "P/VP": item.get("pvp"), "Liquidez/dia": item.get("liquidez_diaria"),
         "Status": item["publication_status"],
     } for item in items])
@@ -430,7 +434,8 @@ def _tabela(items: list[dict], inputs: pd.DataFrame) -> dict:
 
 def _kpis(result: dict, items: list[dict], eligibility: dict,
           allocated_weight: float) -> list[dict]:
-    weighted_pvp = pvp_da_carteira((item.get("pvp"), item.get("weight")) for item in items)
+    posicoes_pvp = [(item.get("pvp"), item.get("weight")) for item in items]
+    weighted_pvp = pvp_da_carteira(posicoes_pvp)
     average_confidence = sum(float(item["confidence"]) * float(item["weight"])
                              for item in items) / allocated_weight
     corr_coverage = float((result.get("correlation_info") or {}).get("coverage") or 0)
@@ -440,6 +445,7 @@ def _kpis(result: dict, items: list[dict], eligibility: dict,
         _fci.card_de_renda_recorrente(result),
         _fci._card("P/VP ponderado",
                    f"{weighted_pvp:.2f}" if weighted_pvp is not None else "—",
+                   sub=ressalva_pvp(posicoes_pvp) or None, sub_color="#F6C90E",
                    accent="#B084F6"),
         _fci._card("Número efetivo", f"{result['effective_assets']:.1f}", accent="#F6C90E"),
         _fci._card("Confiança ponderada", f"{average_confidence:.0%}", accent="#00C896"),
@@ -825,8 +831,8 @@ def _montar_integrada(preferences: dict, out: dict,
         out["diagnosticos"] = _diagnosticos(items, mapa["returns"])
 
     weights = {item["ticker"]: item["weight"] for item in items}
-    # O ``st.session_state["fii_port"]`` da tela: a seleção que a aba
-    # Retrospectiva mede. A web o devolve para a própria tela reenviar.
+    # O ``st.session_state["fii_port"]`` da tela: a seleção que o
+    # globo da tela destaca.
     out["selecao"] = [{"ticker": t, "peso": float(w)} for t, w in weights.items()] or None
     # A conversa do chat sobre esta seleção: a web a reenvia e o chat confere que a
     # remontagem ainda dá a seleção mostrada (``api.chat_carteira_fii``).

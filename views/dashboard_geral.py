@@ -1013,9 +1013,11 @@ def _resumo_fiis(port: list[dict], salvo: bool) -> tuple[str, str, list[tuple[st
             ],
         )
 
-    from core.fii_presentation import dy_da_carteira, pvp_da_carteira
+    from core.fii_presentation import dy_da_carteira, pvp_da_carteira, ressalva_pvp
     dy_w = dy_da_carteira((p.get("dy_12m"), p.get("peso")) for p in port)
-    pvp_w = pvp_da_carteira((p.get("pvp"), p.get("peso")) for p in port)
+    posicoes_pvp = [(p.get("pvp"), p.get("peso")) for p in port]
+    pvp_w = pvp_da_carteira(posicoes_pvp)
+    ressalva = ressalva_pvp(posicoes_pvp)
     status = "Salva" if salvo else "Sugerida"
     status_cor = _COR_FLUXO if salvo else _COR_ALERTA
     return (
@@ -1025,7 +1027,8 @@ def _resumo_fiis(port: list[dict], salvo: bool) -> tuple[str, str, list[tuple[st
             ("FIIs selecionados", str(len(port)), _COR_PATRIMONIO),
             ("DY 12m ponderado", f"{dy_w * 100:.1f}%" if dy_w is not None else "N/D",
              _COR_FLUXO),
-            ("P/VP ponderado", f"{pvp_w:.2f}" if pvp_w is not None else "N/D",
+            ("P/VP ponderado" + (f" ({ressalva})" if ressalva and pvp_w is not None else ""),
+             f"{pvp_w:.2f}" if pvp_w is not None else "N/D",
              _COR_ALERTA),
         ],
     )
@@ -1552,9 +1555,11 @@ def _secao_fiis_sugeridos(port: list[dict] | None = None, salvo: bool = False) -
     subtitulo = ("Carteira-modelo de FIIs definida por você na Seleção de FIIs" if salvo
                  else "Triagem quantitativa automática — salve uma composição para fixá-la")
 
-    from core.fii_presentation import dy_da_carteira, pvp_da_carteira
+    from core.fii_presentation import dy_da_carteira, pvp_da_carteira, ressalva_pvp
     dy_w = dy_da_carteira((p.get("dy_12m"), p.get("peso")) for p in port)
-    pvp_w = pvp_da_carteira((p.get("pvp"), p.get("peso")) for p in port)
+    posicoes_pvp = [(p.get("pvp"), p.get("peso")) for p in port]
+    pvp_w = pvp_da_carteira(posicoes_pvp)
+    ressalva = ressalva_pvp(posicoes_pvp)
     tipos: dict[str, float] = {}
     for p in port:
         tp = (p.get("tipo") or "—")
@@ -1569,7 +1574,7 @@ def _secao_fiis_sugeridos(port: list[dict] | None = None, salvo: bool = False) -
     with m2:
         st.markdown(_mini_metric("DY 12m", f"{dy_w * 100:.1f}%" if dy_w is not None else "N/D", "Yield ponderado", _COR_FLUXO), unsafe_allow_html=True)
     with m3:
-        st.markdown(_mini_metric("P/VP", f"{pvp_w:.2f}" if pvp_w is not None else "N/D","Preço/valor patrim. ponderado", _COR_ALERTA), unsafe_allow_html=True)
+        st.markdown(_mini_metric("P/VP", f"{pvp_w:.2f}" if pvp_w is not None else "N/D", ressalva or "Preço/valor patrim. ponderado", _COR_ALERTA), unsafe_allow_html=True)
     with m4:
         st.markdown(_mini_metric("Tipo líder", f"{tipo_top[1] * 100:.0f}%", str(tipo_top[0]).capitalize(), _COR_INVEST), unsafe_allow_html=True)
 
