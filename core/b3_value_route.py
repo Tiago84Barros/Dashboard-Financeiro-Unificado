@@ -199,8 +199,11 @@ def _avaliar_solvencia(df: pd.DataFrame, policy: ValuePolicy,
     ressalvas = pd.Series([[] for _ in range(len(df))], index=df.index, dtype=object)
     if selic is not None and np.isfinite(selic):
         abaixo = (roic < float(selic)).fillna(False)
+        # O texto vai para o cartão da empresa: palavras simples, sem sigla.
+        aviso = ("lucro sobre o capital abaixo da Selic "
+                 f"({selic:.1%})").replace(".", ",")
         ressalvas = pd.Series(
-            [lista + [f"ROIC abaixo da Selic ({selic:.1%})"] if flag else lista
+            [lista + [aviso] if flag else lista
              for lista, flag in zip(ressalvas, abaixo)],
             index=df.index, dtype=object)
 
@@ -225,6 +228,20 @@ def _forca_solvencia(df: pd.DataFrame, policy: ValuePolicy) -> pd.Series:
     # Média das dimensões observadas; ausência não conta como zero nem como
     # folga — apenas reduz a base do cálculo (já sinalizada em coverage).
     return (bloco.mean(axis=1) * 100).round(1)
+
+
+def nota_de_valor(margem: float, forca_solvencia: float,
+                  policy: ValuePolicy | None = None) -> float:
+    """Nota 0–100 da rota: 60% desconto e 40% folga de solvência.
+
+    Folga sem medida vale 50. É a única cópia da conta: a rota e a lista do
+    estudo (``core.b3_lista_estudo``) usam esta.
+    """
+    policy = policy or ValuePolicy()
+    desconto_norm = float(np.clip(margem / max(policy.margem_minima * 3, .01), 0, 1))
+    folga = float(forca_solvencia) / 100.0
+    folga = folga if np.isfinite(folga) else 0.5
+    return round(100.0 * (.60 * desconto_norm + .40 * folga), 1)
 
 
 def rank_value_opportunities(df: pd.DataFrame, *,
@@ -304,14 +321,11 @@ def rank_value_opportunities(df: pd.DataFrame, *,
         classificacoes.append(OPORTUNIDADE)
         # 60% desconto + 40% folga de solvência: a tese é comprar barato o que
         # sobrevive, não o mais barato nem o mais sólido isoladamente.
-        desconto_norm = float(np.clip(margem / max(policy.margem_minima * 3, .01), 0, 1))
-        folga = float(resultado.at[i, "forca_solvencia"]) / 100.0
-        folga = folga if np.isfinite(folga) else 0.5
-        scores.append(round(100.0 * (.60 * desconto_norm + .40 * folga), 1))
+        scores.append(nota_de_valor(margem, resultado.at[i, "forca_solvencia"], policy))
         ressalva = list(resultado.at[i, "ressalvas"])
         explicacoes.append(
             f"Valor justo {margem:.0%} acima do preço, com solvência preservada"
-            + (" — ressalva: " + "; ".join(ressalva) if ressalva else ""))
+            + (" — atenção: " + "; ".join(ressalva) if ressalva else ""))
 
     resultado["classificacao"] = classificacoes
     resultado["valor_score"] = scores

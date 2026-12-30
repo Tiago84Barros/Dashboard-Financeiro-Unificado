@@ -246,10 +246,10 @@ export interface PainelDivisao {
 
 export interface NotaCriacao {
   texto: string
-  estudo: string | null
+  hoje: string | null
   etfs: { ticker: string; nome: string; pct_total: number }[]
   aviso: string | null
-  limite: string
+  detalhes: string[]
 }
 
 export const buscarDivisao = (edicao: boolean) =>

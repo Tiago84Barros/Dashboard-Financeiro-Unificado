@@ -1,6 +1,6 @@
 import type { Campo } from "./memoriaCarteira"
 
-// Campo numérico dos formulários da Carteira-modelo (liquidez e Seleção integrada).
+// Campo numérico dos formulários da Carteira-modelo (só a de liquidez).
 
 const campo = { borderColor: "var(--borda)", background: "var(--cartao)", color: "var(--texto)" } as const
 

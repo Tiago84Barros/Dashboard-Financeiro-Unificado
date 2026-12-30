@@ -88,6 +88,28 @@ def test_nota_de_criacao_usa_o_estudo_sem_estrategia(mercado, pct):
     assert bool(n["etfs"]) is (mercado == "us")
 
 
+@pytest.mark.parametrize("mercado", ["b3", "fii", "us"])
+def test_nota_de_criacao_so_traz_o_util_e_manda_o_limite_aos_detalhes(mercado):
+    n = fluxo.nota_de_criacao(mercado, {}, carteira=_carteira())
+    assert "limite" not in n and "estudo" not in n
+    visivel = " ".join([n["texto"], n["hoje"] or "", *(e["nome"] for e in n["etfs"])]).lower()
+    for proibido in ("estudo", "provada", "estratégia desta tela", "lista do estudo"):
+        assert proibido not in visivel
+    assert fluxo.LIMITES[0] in n["detalhes"]
+
+
+@pytest.mark.parametrize("mercado,hoje", [("b3", "50%"), ("fii", "10%"), ("us", "0%")])
+def test_nota_de_criacao_diz_quanto_esta_hoje(mercado, hoje):
+    n = fluxo.nota_de_criacao(mercado, {}, carteira=_carteira())
+    assert n["hoje"].startswith(f"Hoje: {hoje} do patrimônio")
+
+
+def test_nota_de_criacao_sem_carteira_nao_inventa_o_hoje():
+    assert fluxo.nota_de_criacao("b3", {})["hoje"] is None
+    vazia = {"data_source": "real", "posicoes": []}
+    assert fluxo.nota_de_criacao("b3", {}, carteira=vazia)["hoje"] is None
+
+
 def test_nota_de_criacao_usa_a_estrategia_salva():
     n = fluxo.nota_de_criacao("us", _politica(SALVA))
     assert n["classe_pct"] == 10.0 and n["origem"] == "estrategia"

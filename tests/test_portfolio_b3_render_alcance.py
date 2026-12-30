@@ -8,7 +8,7 @@ verificador (ele so conclui morte quando o valor e constante em tempo de
 leitura) e apaga a tela inteira de safras com a suite verde.
 
 Este arquivo fecha essa lacuna EXECUTANDO `render()` sob dubles e exigindo
-que `render_safras` tenha sido chamada de fato, com a carteira aprovada.
+que `render_safras` tenha sido chamada de fato.
 
 Nao usa AppTest (`apptest-vaza-atribuicao-de-modulo`): o padrao desta base e
 trocar o modulo `st` da view por um duble. O duble base e o `_Falso` ja
@@ -295,10 +295,6 @@ def tela(monkeypatch):
     monkeypatch.setattr(mod, "_yf_trailing12m_divs", lambda *a, **k: 0.0)
     falso.yf_proibido = _YfProibido()
     monkeypatch.setattr(_emp, "yf", falso.yf_proibido)
-    monkeypatch.setattr(mod, "get_macro_source", lambda *a, **k: None)
-    monkeypatch.setattr(mod, "load_portfolio_macro_snapshot",
-                        lambda *a, **k: {})
-    monkeypatch.setattr(mod, "quali_gate_disponivel", lambda *a, **k: False)
 
     # resultado ja calculado: a tela sem clique le de session_state e pula o
     # motor inteiro (`if rodar:`). E o caminho normal de todo rerun.
@@ -335,15 +331,8 @@ def test_render_chama_render_safras_de_fato(tela, monkeypatch):
 
     assert chamou, (
         "render() terminou sem chamar render_safras -- a tela de safras "
-        "(Blocos 1 e 3) nao chega a ser desenhada em producao"
+        "nao chega a ser desenhada em producao"
     )
-    args, kwargs = chamou[0]
-    aprovados, precos = args[0], args[1]
-    assert aprovados, (
-        "render_safras foi chamada com a carteira VAZIA -- a tela desenha, "
-        "mas sem safra nenhuma"
-    )
-    assert isinstance(precos, pd.DataFrame) and not precos.empty
     assert not tela.yf_proibido.acessos, (
         "render() tocou o yfinance ao vivo (rede) em: "
         f"{sorted(set(tela.yf_proibido.acessos))} -- falta dublar esse caminho"

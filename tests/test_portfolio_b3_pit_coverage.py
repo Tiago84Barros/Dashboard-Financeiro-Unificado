@@ -58,8 +58,6 @@ def test_segmento_baseline_agrega_pit_modelado_e_nao_declara_validacao_pit():
     assert resultado["pit_coverage_por_ano"]
     assert all(cov.nivel == "modelada"
                for cov in resultado["pit_coverage_por_ano"].values())
-    assert "SIMULAÇÃO" in portfolio._rotulo_validacao_pit(resultado)
-    assert "Validação point-in-time validado" not in portfolio._rotulo_validacao_pit(resultado)
 
 
 def test_segmento_vintage_posterior_agrega_linha_barrada_sem_reabilitar_como_baseline():

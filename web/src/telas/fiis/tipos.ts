@@ -1,7 +1,3 @@
-import type { ArquivoJson } from "@/kit/BaixarJson"
-import type { EscalasMapa } from "@/lib/escala"
-import type { Tom } from "@/types"
-
 /** Payload de GET /api/fiis/disponiveis (api/fiis_payload.py::montar_disponiveis). */
 
 export interface MetadadoFii { rotulo: string; valor: string }
@@ -104,78 +100,13 @@ export interface BuscaFii {
   rotulos: { pvp: string; vpa: string; proventos: string; composicao: string; por_regiao: string }
 }
 
-// ---- 💼 Carteira-modelo, modo "Diversificada por liquidez" (7c1). Só leitura. ----
-
-export interface TetoCarteira { campo: string; rotulo: string }
+// ---- 💼 Carteira-modelo ----
 
 export interface CarteiraSpec {
-  nota: string
-  nota_integrada: string
-  modos: string[]
-  modo_padrao: string
-  metodo_nome: string
-  texto_metodo: string
-  o_que_nao_faz: string
-  /** O modo "Lista do estudo (10 fundos)": uma regra só, sem critério para ajustar. */
-  estudo: { metodo_nome: string; subtitulo: string; texto_metodo: string; limites: string[] }
-  /** Padrões dos controles; tetos em % inteiro, liquidez em R$ milhões por dia. */
-  padrao: Record<string, number>
-  tetos: TetoCarteira[]
+  estudo: { metodo_nome: string; subtitulo: string }
+  /** Método e limites da carteira: só no "Detalhe técnico", recolhido. */
+  detalhes: string[]
   limites: Record<string, [number, number]>
-}
-
-export interface FundoCarteira {
-  posicao: number
-  ticker: string
-  nome: string | null
-  tipo: string | null
-  segmento: string | null
-  administrador: string | null
-  /** R$ por dia. */
-  liquidez: number
-  origem_liquidez: string | null
-  /** Fração (0,05 = 5%). */
-  peso: number
-}
-
-export interface ControleCarteira {
-  chave: string
-  rotulo: string
-  teto: number | null
-  situacao: string
-  cobertura: number | null
-  cobertura_carteira?: number | null
-  motivo?: string | null
-}
-
-export interface PuladoPorTeto { ticker: string; motivo: string; liquidez: number }
-export interface ExcluidoCarteira { ticker: string; motivo: string }
-
-export interface ResultadoLiquidez {
-  status: "completa" | "incompleta" | "inviavel"
-  medida: string
-  medida_rotulo: string
-  carteira: FundoCarteira[]
-  pesos: Record<string, number>
-  controles: ControleCarteira[]
-  pulados_por_teto: PuladoPorTeto[]
-  excluidos: ExcluidoCarteira[]
-  n_elegiveis: number
-  n_universo: number
-}
-
-export interface TextosLiquidez {
-  cabecalho: string
-  aviso_medida: string | null
-  status: string
-  rotulo_status: string
-  texto_status: string | null
-  lista_status: string[]
-  outros_avisos: string[]
-  rodape_status?: string
-  revisao: string | null
-  proxima_revisao?: string
-  sem_dados: string | null
 }
 
 /** O bloco `gravacao` da montagem: o id da carteira guardada para o botão 💾 Salvar
@@ -189,17 +120,7 @@ export interface GravacaoFii {
   }
 }
 
-export interface MontagemLiquidez {
-  falha: { titulo: string; texto: string } | null
-  detalhes: string[]
-  avisos: string[]
-  resultado: ResultadoLiquidez | null
-  textos: TextosLiquidez | null
-  nota_salvar: string
-  gravacao: GravacaoFii | null
-  data_formacao?: string
-  snapshot_as_of?: string
-}
+export interface FalhaMontagem { titulo: string; texto: string }
 
 export interface CompraAporte {
   ticker: string
@@ -211,7 +132,7 @@ export interface CompraAporte {
   peso_alvo: number
 }
 
-/** Um fundo da "Lista do estudo (10 fundos)": a regra da divisão 30/20/40/10. */
+/** Um fundo da carteira de até 10 fundos: a regra da divisão 30/20/40/10. */
 export interface FundoEstudo {
   posicao: number
   ticker: string
@@ -223,13 +144,13 @@ export interface FundoEstudo {
   meses_com_renda: number
   peso: number
 }
-/** Resposta de /api/fiis/carteira/estudo/montar: o envelope é o mesmo da liquidez. */
+/** Resposta de /api/fiis/carteira/estudo/montar. */
 export interface MontagemEstudo {
-  falha: MontagemLiquidez["falha"]
+  falha: FalhaMontagem | null
   detalhes: string[]
-  avisos: MontagemLiquidez["avisos"]
+  avisos: string[]
   nota_salvar: string
-  gravacao: MontagemLiquidez["gravacao"]
+  gravacao: GravacaoFii | null
   resultado: { carteira: FundoEstudo[]; pesos: Record<string, number> } | null
   textos: { cabecalho: string; status: string; rotulo_status: string; texto_status: string | null
             lista_status: string[]; revisao: string | null } | null
@@ -243,40 +164,6 @@ export interface AporteLiquidez {
   mantidos_fora: string | null
 }
 
-// ---- Carteira-modelo, modo "Seleção integrada" (etapa 7c2) ----
-
-export interface CampoIntegrada {
-  chave: string
-  rotulo: string
-  min: number
-  max: number
-  passo: number
-  padrao: number
-  inteiro?: boolean
-  ajuda?: string | null
-}
-
-export interface OpcaoIntegrada { chave: string; rotulo: string }
-
-export interface SpecIntegrada {
-  carteira: CampoIntegrada[]
-  pvp: OpcaoIntegrada
-  patrimoniais_titulo: string
-  patrimoniais: OpcaoIntegrada[]
-  patrimoniais_legenda: string
-  incerteza: CampoIntegrada
-  macro: CampoIntegrada[]
-  macro_texto: { aviso: string | null; legenda: string; detalhe: string }
-  titulo_carteira: string
-  titulo_macro: string
-  macro_modo_rotulo: string
-  macro_modos: { valor: string; rotulo: string }[]
-  macro_modo_padrao: string
-  macro_modo_ajuda: string
-  nota_fora_da_web: string
-  nota_demora: string
-}
-
 /** Card pronto da API: rótulo, valor, linha de apoio e as cores do Streamlit. */
 export interface CardIntegrada {
   label: string
@@ -284,128 +171,6 @@ export interface CardIntegrada {
   sub: string | null
   sub_color: string
   accent: string
-}
-
-export type RegistroIntegrada = Record<string, string | number | null>
-
-export interface ColunaIntegrada { chave: string; formato: string | null; ajuda: string | null }
-
-export interface KpiRevisao { id: string; rotulo: string; valor: string; detalhe: string; tom: Tom }
-
-export interface CardRevisao {
-  ticker: string
-  /** Endereço do logo; sem ele (ou com ele quebrado) fica a inicial do ticker. */
-  logo?: string | null
-  categoria: string
-  peso: string
-  score: string
-  score_valor: number | null
-  tom: Tom
-  situacao: string | null
-  aprovado: boolean
-  grupo: string | null
-}
-
-export interface RevisaoIntegrada {
-  titulo: string
-  legenda: string
-  kpis: KpiRevisao[]
-  alocado: number
-  livre: number
-  cards: CardRevisao[]
-  tabela: RegistroIntegrada[]
-  sem_ativo: string | null
-  metas_titulo: string
-  metas: RegistroIntegrada[]
-  motivos: string[]
-  /** "Baixar composição para revisão": nome e conteúdo montados pela API. */
-  exportacao: ArquivoJson
-}
-
-export interface ExplicacaoIntegrada {
-  ticker: string
-  posicao: string
-  meta: string
-  cor: string
-  aberto: boolean
-  fatos: string[]
-  fortes: string[]
-  operacao: string[]
-  estrutura: string[]
-  mercado: string[]
-  papel: string
-  ressalvas: string[]
-  evidencia: string
-}
-
-export interface MontagemIntegrada {
-  falha: { titulo: string; texto: string } | null
-  erro: string | null
-  avisos: string[]
-  detalhes: string[]
-  cedida: { titulo: string; texto: string } | null
-  exclusao: { titulo: string; aberto: boolean; so_ausencia: string | null; linhas: RegistroIntegrada[] } | null
-  aviso_estritos: string | null
-  portao: {
-    titulo: string; aberto: boolean; legenda: string
-    linhas: { tipo: string; texto: string; detalhe?: string }[]
-  } | null
-  factibilidade: {
-    titulo: string; subtitulo: string; info: string
-    legenda_categorias: string; categorias: RegistroIntegrada[]
-    legenda_controles: string; controles: RegistroIntegrada[]
-    notas: string[]
-  } | null
-  revisao: RevisaoIntegrada | null
-  concentracao: { titulo: string; texto: string } | null
-  alocacao: CardIntegrada[] | null
-  gate: CardIntegrada[] | null
-  kpis: CardIntegrada[] | null
-  publicavel: { ok: boolean; texto: string } | null
-  macro: { legenda: string | null; info: string | null } | null
-  tabela: { colunas: ColunaIntegrada[]; linhas: RegistroIntegrada[] } | null
-  nota_parcial: string | null
-  cenarios: { titulo: string; texto: string; itens: { nome: string; impacto: number }[] } | null
-  composicao: { titulo: string; linhas: { tipo: string; valor: number; texto: string }[] } | null
-  criterio: { titulo_secao: string; titulo: string; texto: string } | null
-  explicacoes: ExplicacaoIntegrada[] | null
-  nota_fora_da_web: string
-  /** A seleção montada (`fii_port` no Streamlit): a aba 📈 Retrospectiva a devolve à API. */
-  selecao: { ticker: string; peso: number }[] | null
-  /** Chave da conversa do chat sobre a seleção mostrada; o chat a reenvia ao servidor. */
-  conversa: string | null
-  gravacao: GravacaoFii | null
-  /** "Correlação entre os FIIs selecionados" (`_render_portfolio_correlation`). */
-  correlacao: CorrelacaoIntegrada | null
-  /** "Retrospectiva da seleção vs. mercado" e "Risco × número de fundos". */
-  diagnosticos: DiagnosticosIntegrada | null
-}
-
-/** Diagnósticos do histórico da seleção (`_render_portfolio_history_diagnostics`). */
-export interface DiagnosticosIntegrada {
-  /** Null quando a seleção não tem 6 meses em comum: a tela não mostra os cartões. */
-  retrospectiva: { titulo: string; cards: CardIntegrada[] } | null
-  curva: {
-    titulo: string
-    /** Lacuna quando não há dois pontos na janela comum. */
-    vazio: string | null
-    eixo_x: string
-    eixo_y: string
-    /** Volatilidade anual em %, por número de fundos. */
-    pontos: { n: number; vol: number }[]
-    referencia: { valor: number; rotulo: string } | null
-  }
-}
-
-/** O mapa de correlação da seleção. `vazio` traz a lacuna quando não há dois fundos com 12 meses. */
-export interface CorrelacaoIntegrada {
-  titulo: string
-  escala: EscalasMapa
-  vazio: string | null
-  ativos: string[]
-  valores: (number | null)[][]
-  legenda: string | null
-  detalhe: string | null
 }
 
 /** Texto de detalhe técnico com o código da lacuna que o Streamlit registra ao mostrá-lo. */

@@ -11,7 +11,7 @@ import type { DetalheRetro, RetrospectivaFii, ValidacaoFii } from "./tipos"
 
 // Aba 📈 Retrospectiva (etapa 7d). Só leitura: a validação point-in-time vem pronta do core
 // (`core.fii_retrospectiva`), como na aba do Streamlit; a retrospectiva buy-and-hold usa a
-// seleção da última montagem da aba 💼 Carteira-modelo (modo "Seleção integrada"), que a
+// seleção da última montagem da aba 💼 Carteira-modelo (modo "Carteira-modelo"), que a
 // web devolve à API em vez de guardá-la no servidor.
 
 const suave = { color: "var(--texto-suave)" }
@@ -126,8 +126,9 @@ function Retro({ r }: { r: RetrospectivaFii }) {
 
 /** Aba 📈 Retrospectiva: validação PIT da metodologia e retrospectiva da seleção montada. */
 export function AbaRetrospectivaFii({ mem }: { mem: MemoriaCarteiraFii }) {
-  const exec = mem.execucaoIntegrada
-  const selecao = exec.tipo === "pronto" ? exec.m.selecao : null
+  const exec = mem.estudo.execucao
+  const pesos = exec.tipo === "pronto" ? exec.m.resultado?.pesos : null
+  const selecao = pesos ? Object.entries(pesos).map(([ticker, peso]) => ({ ticker, peso })) : null
   const chave = selecao ? JSON.stringify(selecao) : ""
   return (
     <CarregaDados buscar={buscarValidacaoFii}>

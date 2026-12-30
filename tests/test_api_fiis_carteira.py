@@ -27,7 +27,13 @@ from views import fiis as view
 
 cliente = TestClient(app, base_url="http://127.0.0.1")
 
-_PADRAO = fc.montar_spec()["padrao"]
+_PADRAO = {
+    "n_alvo": fml.RegraDiversificada().n_alvo,
+    "liquidez_mi": fml.RegraDiversificada().liquidez_minima / 1e6,
+    "historico": fml.RegraDiversificada().historico_minimo_meses,
+    **{campo: int(round(100 * getattr(fml.RegraDiversificada(), campo)))
+       for campo, _ in fcl.CAMPOS_TETO},
+}
 
 
 def _params(**troca) -> dict:
@@ -54,18 +60,12 @@ def _isolado(monkeypatch):
     _carteira(monkeypatch)
 
 
-def test_spec_traz_padroes_da_regra_e_textos_da_tela():
+def test_spec_traz_o_titulo_e_os_limites_das_entradas():
     r = cliente.get("/api/fiis/carteira/liquidez")
     assert r.status_code == 200
     spec = r.json()
-    padrao = fml.RegraDiversificada()
-    assert spec["padrao"]["n_alvo"] == padrao.n_alvo
-    assert spec["padrao"]["liquidez_mi"] == pytest.approx(padrao.liquidez_minima / 1e6)
-    assert spec["padrao"]["teto_fundo"] == round(100 * padrao.teto_fundo)
-    assert [t["campo"] for t in spec["tetos"]] == [c for c, _ in fcl.CAMPOS_TETO]
-    assert spec["texto_metodo"] == fcl.TEXTO_METODO
-    assert spec["o_que_nao_faz"] == fcl.O_QUE_A_REGRA_NAO_FAZ
-    assert spec["modos"] == [fc.MODO_INTEGRADO, fml.METODO_NOME, fle.METODO_NOME]
+    assert spec["estudo"]["subtitulo"] == fle.SUBTITULO
+    assert spec["limites"] == {k: list(v) for k, v in fc.LIMITES.items()}
 
 
 def test_montar_igual_a_regra_do_streamlit():

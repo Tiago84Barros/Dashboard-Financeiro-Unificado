@@ -115,7 +115,7 @@ def test_roic_abaixo_da_selic_e_ressalva_nao_reprovacao():
     linha = rank_value_opportunities(df, selic=0.11).iloc[0]
     assert linha["classificacao"] == OPORTUNIDADE
     assert any("abaixo da Selic" in r for r in linha["ressalvas"])
-    assert "ressalva" in linha["explicacao"]
+    assert "atenção" in linha["explicacao"]
 
 
 def test_ordena_por_score_e_score_pesa_desconto_e_solvencia():
@@ -190,62 +190,10 @@ def test_bloqueadas_vazio_quando_nao_ha_lacuna():
     assert blocked_by_missing_data(rank_value_opportunities(df)).empty
 
 
-def test_secao_da_rota_renderiza_funil_e_armadilhas():
-    """A seção precisa exibir o funil e, sobretudo, as armadilhas barradas."""
-    from streamlit.testing.v1 import AppTest
-
-    app = AppTest.from_string("""
-import pandas as pd
-import views.portfolio_b3 as view
-
-mult = pd.DataFrame([
-    {'Ticker':'BOA3','P/L':5.0,'P/VP':0.8,'DY':0.09,'ROIC':0.18,
-     'Margem_Operacional':0.20,'Endividamento_Total':0.5,
-     'Liquidez_Corrente':2.0,'P_FCO':8.0},
-    {'Ticker':'TRAP3','P/L':4.0,'P/VP':0.5,'DY':0.02,'ROIC':0.05,
-     'Margem_Operacional':0.03,'Endividamento_Total':0.9,
-     'Liquidez_Corrente':1.5,'P_FCO':-2.0},
-])
-setores = pd.DataFrame([
-    {'Ticker':'BOA3','SETOR':'Teste','SEGMENTO':'Teste'},
-    {'Ticker':'TRAP3','SETOR':'Teste','SEGMENTO':'Teste'},
-])
-view._render_rota_de_valor(mult, setores, 0.1075)
-""").run(timeout=60)
-
-    assert not app.exception
-    rendered = "\n".join(item.value for item in app.markdown)
-    assert "Rota de valor" in rendered
-    # a armadilha (FCO negativo) precisa aparecer como barrada, não como candidata
-    assert any("Armadilhas de valor barradas" in exp.label for exp in app.expander)
-    captions = "\n".join(item.value for item in app.caption)
-    assert "armadilha de valor" in captions
-
-
-def test_tabela_exibe_margem_em_pontos_percentuais_e_setor_resolvido():
-    """Dois bugs vistos em producao: margem 1,97 exibida como '2%' (era fracao
-    formatada como percentual) e Setor/Segmento None (load_setores usa a coluna
-    'ticker' em minusculo, e o merge procurava 'Ticker')."""
-    from streamlit.testing.v1 import AppTest
-
-    app = AppTest.from_string("""
-import pandas as pd
-import views.portfolio_b3 as view
-
-mult = pd.DataFrame([
-    {'Ticker':'BOA3','P/L':5.0,'P/VP':0.8,'DY':0.09,'ROIC':0.18,
-     'Margem_Operacional':0.20,'Endividamento_Total':0.5,
-     'Liquidez_Corrente':2.0,'P_FCO':8.0},
-])
-# coluna em minusculo, como o load_setores real devolve
-setores = pd.DataFrame([{'ticker':'BOA3','SETOR':'Industrial','SEGMENTO':'Motores'}])
-view._render_rota_de_valor(mult, setores, 0.1075)
-""").run(timeout=60)
-
-    assert not app.exception
-    tabela = app.dataframe[0].value
-    assert "Setor" in tabela.columns
-    assert tabela.iloc[0]["Setor"] == "Industrial"      # antes vinha None
-    # média de Graham (137%) e Bazin (50%) ≈ 94 — em PONTOS PERCENTUAIS.
-    # Antes chegava como 0,94 e a coluna exibia "1%".
-    assert tabela.iloc[0]["Margem de segurança"] == pytest.approx(93.6, abs=1.0)
+def test_ressalva_do_retorno_em_palavras_simples():
+    """O texto vai para o cartão da empresa: sem sigla e com vírgula decimal."""
+    df = pd.DataFrame([_empresa("BOA3", **{
+        "P/L": 5.0, "P/VP": 0.8, "DY": 0.09, "ROIC": 0.05})])
+    texto = rank_value_opportunities(df, selic=0.15).iloc[0]["explicacao"]
+    assert "ROIC" not in texto
+    assert texto.endswith("— atenção: lucro sobre o capital abaixo da Selic (15,0%)")

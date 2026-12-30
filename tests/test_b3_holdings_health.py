@@ -315,51 +315,6 @@ def test_setor_desconhecido_nao_penaliza_como_ciclico():
 
 # ── integração com a interface ───────────────────────────────────────────────
 
-def test_secao_alerta_na_tela_onde_a_decisao_e_tomada():
-    """O alerta precisa aparecer junto dos líderes, não numa aba separada."""
-    from streamlit.testing.v1 import AppTest
-
-    app = AppTest.from_string("""
-import pandas as pd
-import views.portfolio_b3 as view
-
-mult = pd.DataFrame([
-    # armadilha: endividamento alto + payout muito acima do lucro
-    {'Ticker':'UNIP6','P/L':18.7,'P/VP':3.66,'DY':0.17,'Payout':3.18,
-     'ROIC':0.085,'Margem_Operacional':0.124,'Endividamento_Total':3.24,
-     'Liquidez_Corrente':2.09,'P_FCO':5.5},
-    {'Ticker':'LEVE3','P/L':6.4,'P/VP':3.97,'DY':0.09,'Payout':0.58,
-     'ROIC':0.44,'Margem_Operacional':0.17,'Endividamento_Total':1.46,
-     'Liquidez_Corrente':1.37,'P_FCO':5.7},
-])
-setores = pd.DataFrame([
-    {'ticker':'UNIP6','SETOR':'Materiais Básicos'},
-    {'ticker':'LEVE3','SETOR':'Consumo Cíclico'},
-])
-view._render_saude_da_carteira(['UNIP6','LEVE3'], mult, setores, 0.11)
-""").run(timeout=60)
-
-    assert not app.exception
-    rendered = "\n".join(item.value for item in app.markdown)
-    assert "Saúde das empresas selecionadas" in rendered
-    erros = "\n".join(item.value for item in app.error)
-    assert "UNIP6" in erros                      # crítico vira erro visível
-    avisos = "\n".join(item.value for item in app.warning)
-    assert "cíclicos" in avisos or "Fator único" in avisos
-
-
-def test_secao_nao_renderiza_sem_selecionadas():
-    from streamlit.testing.v1 import AppTest
-
-    app = AppTest.from_string("""
-import pandas as pd
-import views.portfolio_b3 as view
-view._render_saude_da_carteira([], pd.DataFrame(), pd.DataFrame(), 0.11)
-""").run(timeout=60)
-    assert not app.exception
-    assert not any("Saúde das empresas" in i.value for i in app.markdown)
-
-
 def test_aviso_do_custo_de_resiliencia_aparece_quando_o_filtro_corta():
     """Descoberta de 29/07/2026 rodando o motor sem navegador: com o filtro
     desligado a carteira saiu com 10 nomes e 23% defensivos; ligado a 5 p.p.,

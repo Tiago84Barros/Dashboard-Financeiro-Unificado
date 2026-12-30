@@ -202,7 +202,7 @@
     {
       "nome": "Criação de Portfólio",
       "resumo": "Monta a carteira americana com regras claras",
-      "explicacao": "Aplica a regra de seleção a todo o mercado americano, escolhe as melhores empresas de cada indústria e monta uma carteira com limites de concentração. A nota de cada empresa também olha o momento dos últimos 12 meses e quanto ela investe em pesquisa e desenvolvimento, os dois estilos que mais renderam nos EUA ao longo de décadas. No fim você pode salvar essa carteira como a sua carteira padrão. Antes disso, a aba oferece os três fundos de índice do estudo, que podem ser salvos sem rodar a criação.",
+      "explicacao": "Aplica a regra de seleção a todo o mercado americano, escolhe as melhores empresas de cada indústria e monta uma carteira com limites de concentração. A nota de cada empresa também olha o momento dos últimos 12 meses e quanto ela investe em pesquisa e desenvolvimento, os dois estilos que mais renderam nos EUA ao longo de décadas. No fim você pode salvar essa carteira como a sua carteira padrão. Antes disso, a aba oferece três fundos de índice para comprar, que podem ser salvos sem rodar a criação.",
       "so_admin": false,
       "fonte": "views/empresas_americanas.py:1519",
       "filhos": [
@@ -215,23 +215,23 @@
         },
         {
           "nome": "🧩 Onde este portfólio entra no seu patrimônio",
-          "resumo": "Quanto do patrimônio cabe ao exterior, e por que o estudo usou ETFs",
-          "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para o exterior ou, sem estratégia concluída, quanto a divisão dos estudos reserva (40%). O portfólio criado aqui divide só essa parte, não o patrimônio todo. Mostra a parte de cada um dos três fundos de índice do estudo: SPY (60% do exterior), IEFA (20%) e IEMG (20%). Avisa que esta tela escolhe empresas, e por isso o resultado do estudo não vale para ela. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
+          "resumo": "Quanto do patrimônio cabe ao exterior e quanto está lá hoje",
+          "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para o exterior ou, sem estratégia concluída, a divisão sugerida pelo app (40%), e quanto está lá hoje. O portfólio criado aqui divide só essa parte, não o patrimônio todo. Mostra a parte de cada um dos três fundos de índice: SPY (60% do exterior), IEFA (20%) e IEMG (20%). A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
           "so_admin": false,
           "fonte": "views/estrategia_referencia.py; na web, web/src/telas/investimentos/NotaDivisao.tsx",
           "filhos": []
         },
         {
-          "nome": "Carteira do estudo: três fundos de índice",
+          "nome": "Três fundos de índice para comprar",
           "resumo": "60% SPY, 20% IEFA e 20% IEMG, no lugar de empresas",
-          "explicacao": "Mostra os três fundos de índice (ETFs) que o estudo da divisão 30/20/40/10 usou para a parte do exterior, com a parte de cada um na carteira e no patrimônio total. Um botão salva os três como a sua carteira de Empresas Americanas, sem rodar a criação. A tela avisa que os fundos são em dólar, que a escolha é aceitável, não provada, e que o resultado não vale para as empresas escolhidas mais abaixo.",
+          "explicacao": "Mostra os três fundos de índice (ETFs) para a parte do exterior, com a parte de cada um na carteira e no patrimônio total. Um botão salva os três como a sua carteira de Empresas Americanas, sem rodar a criação.",
           "so_admin": false,
           "fonte": "views/empresas_americanas.py (regra em core/us_lista_estudo.py)"
         },
         {
           "nome": "Perfil de configuração",
           "resumo": "Escolha um conjunto de regras pronto",
-          "explicacao": "Selo mostrando o perfil ativo, uma lista de perfis prontos e o botão Aplicar perfil, que preenche todos os parâmetros de uma vez. Os perfis dividem o dinheiro em partes iguais entre as empresas. Há uma explicação que abre ao clicar (Por que estes valores) e alertas quando um ajuste seu tem custo conhecido.",
+          "explicacao": "Selo mostrando o perfil ativo, uma lista de perfis prontos e o botão Aplicar perfil, que preenche todos os parâmetros de uma vez. Os perfis dividem o dinheiro em partes iguais entre as empresas. Há alertas quando um ajuste seu tem custo conhecido.",
           "so_admin": false,
           "fonte": "views/empresas_americanas.py:1567 (conteúdo em :1354)"
         },

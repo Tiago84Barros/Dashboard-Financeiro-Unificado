@@ -1,5 +1,6 @@
 import { useDados } from "@/hooks/useDados"
 import { Avisos } from "@/kit/Avisos"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { casasFixas } from "@/lib/format"
 import { estiloSuave } from "@/telas/configuracoes/estilos"
 import { buscarNotaCriacao } from "./estrategiaApi"
@@ -20,15 +21,15 @@ export function NotaDivisao({ mercado }: { mercado: "b3" | "fii" | "us" }) {
       <h3 className="font-semibold">{TITULO}</h3>
       <Avisos avisos={n.aviso ? [n.aviso] : []} />
       <p>{n.texto}</p>
-      {n.estudo && <p>{n.estudo}</p>}
+      {n.hoje && <p>{n.hoje}</p>}
       {n.etfs.length > 0 && (
-        <ul className="list-disc space-y-1 pl-5" aria-label="Fundos de índice do estudo">
+        <ul className="list-disc space-y-1 pl-5" aria-label="Fundos de índice">
           {n.etfs.map((e) => (
             <li key={e.ticker}><strong>{e.ticker}</strong> ({e.nome}): {casasFixas(e.pct_total, 1)}% do patrimônio</li>
           ))}
         </ul>
       )}
-      <p className="text-xs" style={estiloSuave}>{n.limite}</p>
+      <DetalhesTecnicos detalhes={n.detalhes} />
     </section>
   )
 }

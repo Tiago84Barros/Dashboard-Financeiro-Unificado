@@ -115,6 +115,8 @@ def test_nota_da_criacao(monkeypatch, mercado, classe_pct):
     t = _textos(app)
     assert painel.TITULO_NOTA in t and f"{classe_pct}%" in t
     assert ("IEFA" in t) is (mercado == "us")
+    assert "Hoje: " in t
+    assert "estudo" not in t.lower() and "provada" not in t
 
 
 def test_nota_que_falha_nao_derruba_a_criacao(monkeypatch):

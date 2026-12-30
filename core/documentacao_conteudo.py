@@ -55,11 +55,9 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
     key="criacao_portfolio",
     title="Criação de portfólio B3",
     subtitle=(
-        "Subaba Criação de Portfólio de Empresas B3: setores, subsetores e segmentos "
-        "entram no motor; o app testa desempenho e mostra a estratégia escolhida no "
-        "seletor: rota de valor (padrão), nota + fatores ou a líder de cada "
-        "segmento. As três, e a lista de 20 empresas do estudo dentro da rota, podem "
-        "ser salvas como carteira modelo."
+        "A partir dos dados da B3, o app monta uma carteira só: até 20 empresas "
+        "da rota de valor, uma ação por empresa, em partes iguais. Ela pode ser "
+        "salva como carteira modelo."
     ),
     tela="Empresas B3",
     abas=("Criação de Portfólio",),
@@ -68,7 +66,7 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         ("Segmentação", ("setor_cp", "subsetor_cp", "segmento_cp")),
         ("Motor", ("variacao_cp", "score_cp", "lideres_cp")),
         ("Simulação", ("backtest_cp", "comparacao_cp", "aprovacao_cp")),
-        ("Portfólio", ("pesos_cp", "salvar_cp", "rota_valor_cp", "ampla_cp")),
+        ("Portfólio", ("rota_valor_cp", "pesos_cp", "salvar_cp")),
     ),
     default="setores_cp",
     nodes={
@@ -86,32 +84,18 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         ),
         "macro_cp": _node(
             "macro_cp", "Cenário macro", "Dados",
-            "Carrega Selic e demais variáveis macro para simular benchmark e ajustar o score. "
-            "O desempenho safra a safra usa a Selic realizada mês a mês; a meta do ano só "
-            "cobre mês sem dado, e esses meses aparecem nomeados. As duas visões do "
-            "gráfico usam as carteiras escolhidas em abril de cada ano, lidas das "
-            "medições gravadas (rota de valor, líder de cada segmento e nota + "
-            "fatores, as três líquidas do custo do giro, ao lado de pesos iguais, "
-            "Selic e Ibovespa). A rota sai da comparação de estratégias gravada e "
-            "só entra quando os pesos iguais dela batem com os da tabela. "
-            "Ano a ano: uma barra por safra e a contagem de safras em que cada "
-            "carteira rendeu mais que os pesos iguais. Acumulado: linha do R$ 1 "
-            "encadeado, com um card por série com o R$ 1 final e a taxa ao ano; "
-            "é o resultado do período, a prova segue o teste ano a ano. Os três "
-            "cartões do topo e a tabela leem as mesmas medições. Na rota de valor, "
-            "uma linha por safra com a rota líquida e bruta, a diferença para a "
-            "Selic e para os pesos iguais, a líder, a nota + fatores, o custo e "
-            "as ações compradas. Na líder, a líder líquida, bruta e com IR, a "
-            "diferença para a Selic e para os pesos iguais, giro, custo e as "
-            "maiores posições. O bloco "
-            "\"O que esperar da safra vigente\" lê as mesmas safras medidas para "
-            "as faixas contra a Selic e os pesos iguais, e o Rank-IC de cada ano "
-            "do universo inteiro, sem portão e fora da amostra "
-            "(data/vantagem_oos.json), para \"Ordena?\" e \"Fragilidade\"; ele "
-            "mede a líder de cada segmento, também na rota de valor. Sem "
-            "essas medições, ele volta à reconstrução com os segmentos de hoje e "
-            "diz isso na tela.",
-            ("load_selic_macro()", "load_selic_mensal()", "load_macro_history()", "Taxa Selic média de fallback"),
+            "Carrega a Selic e as demais variáveis macro, usadas na régua de comparação e "
+            "no ajuste do score. O desempenho safra a safra usa a Selic realizada mês a "
+            "mês; a meta do ano só cobre mês sem dado, e esses meses aparecem nomeados. "
+            "O gráfico e a tabela usam a carteira formada em abril de cada ano, lida da "
+            "medição gravada: a rota de valor com até 20 empresas, já descontado o custo "
+            "das trocas, e as ações em partes iguais, ao lado da Selic e do Ibovespa. "
+            "Ano a ano mostra uma barra por safra. Acumulado mostra quanto R$ 1 virou, "
+            "com a taxa ao ano.",
+            ("load_selic_macro()", "load_selic_mensal()", "load_macro_history()",
+             "Taxa Selic média de fallback",
+             "data/oos_rota_valor_20_b3.json: a rota e as partes iguais",
+             "data/oos_carteira_b3.json: a Selic e o Ibovespa"),
             "A comparação contra Selic é essencial porque o investidor brasileiro sempre tem uma alternativa de renda fixa.",
         ),
         "setor_cp": _node(
@@ -148,22 +132,13 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         ),
         "lideres_cp": _node(
             "lideres_cp", "Líderes", "Motor",
-            "Identifica a melhor empresa, e opcionalmente a maior participação histórica quando ainda faz sentido. "
-            "Na rota \"Líder de cada segmento\", a caixa \"Filtro nota + fatores (em teste)\", "
-            "desmarcada por padrão, tira da líder quem está entre os 30% de pior sinal "
-            "nota + fatores de hoje, depois do piso de qualidade. Entra a próxima do mesmo "
-            "segmento que passe pela guarda de entrada e pelo piso; sem substituta, a vaga "
-            "se perde. As piores ficam barradas também na Inteligência dos Ativos, no "
-            "parecer da IA, na troca ON/PN de liquidez e na diversificação. A caixa avisa "
-            "quando a medição é de outro perfil. A tela lista as trocas e a carteira salva "
-            "registra se o filtro estava ligado.",
-            ("Líder por score", "Maior participação", "Recência de liderança", "Rank atual",
-             "Filtro nota + fatores: core/b3_nota_fatores.py::trocar_piores, a mesma regra da medição",
-             "data/oos_lider_filtro_nota_fatores_b3.json (scripts/medir_lider_filtro_nota_fatores_b3.py)"),
-            "Une desempenho quantitativo com continuidade histórica do segmento. O filtro testa "
-            "se o sinal amplo, o único com ganho medido, melhora a carteira concentrada; "
-            "a regra registrada antes de medir só o liga por padrão se a diferença "
-            "pareada líquida, safra a safra, tiver intervalo de 95% acima do zero.",
+            "Identifica a melhor empresa de cada segmento e, se ainda fizer sentido, a "
+            "de maior participação histórica. Desde 30/12/2026 isso não aparece na tela "
+            "nem escolhe a carteira: roda junto com a base que a rota de valor lê e "
+            "serve à medição mensal das ideias em papel.",
+            ("Líder por score", "Maior participação", "Recência de liderança", "Rank atual"),
+            "A líder de cada segmento e a nota + fatores foram superadas pela rota de "
+            "valor na comparação das estratégias. As contas ficam para comparar mês a mês.",
         ),
         "backtest_cp": _node(
             "backtest_cp", "Simulação mensal", "Simulação",
@@ -187,48 +162,28 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         ),
         "aprovacao_cp": _node(
             "aprovacao_cp", "Aprovação do segmento", "Simulação",
-            "O seletor Critério de aprovação tem três modos. Econômico (Brasil), o padrão "
-            "dos perfis, aprova pela margem contra a Selic no histórico cheio (e contra "
-            "Pesos Iguais, se o piso estiver ligado), e a estatística só serve de trava: "
-            "reprova apenas sinal claramente antipreditivo (Rank-IC < −0,05 — o Rank-IC "
-            "é a correlação, de −1 a +1, entre a ordem do score e a ordem dos retornos "
-            "do ano seguinte). Sinal "
-            "fundamental (Rank-IC) e Retorno de 24m (FDR), o mais frágil, exigem poder "
-            "preditivo positivo e significância, e neles a margem contra a Selic vira "
-            "diagnóstico.",
-            ("Econômico (Brasil): margem vs Selic decide; padrão dos perfis",
-             "Sinal fundamental (Rank-IC): Rank-IC médio positivo em 2 anos ou mais e p-valor do IC significante",
-             "Retorno de 24m (FDR): Rank-IC positivo e retorno de validação aprovado pela correção FDR (q ≤ 10%)",
-             "Em todos: o excesso mensal sobre Pesos Iguais na validação vira intervalo de 90%; intervalo inteiro abaixo de zero reprova",
-             "Em todos: liderança recente; resiliência (ROIC > Selic) é filtro opcional",
-             "Status do bloco: ✅ Aprovado, ⚠️ Abaixo da margem ou ❌ Falhou vs Selic"),
-            "O modo econômico responde à pergunta do investidor brasileiro (vale mais que a "
-            "renda fixa?); os modos estatísticos respondem se o score tem habilidade de "
-            "seleção. O teste de seleção vale nos três, para que nenhum modo aprove um "
-            "segmento que perdeu dos próprios pares na validação.",
+            "Confere se a líder de cada segmento rendeu mais que a Selic e que o próprio "
+            "segmento em partes iguais. O resultado não decide mais nada na tela: a rota "
+            "de valor olha todas as empresas analisadas, de segmento aprovado ou não. Os "
+            "ajustes desta conta saíram da aba e seguem os valores do perfil.",
+            ("Critério econômico (Brasil): margem contra a Selic, o do perfil padrão",
+             "Rank-IC: a correlação, de −1 a +1, entre a ordem do score e a dos retornos do ano seguinte",
+             "core/criacao_portfolio_b3.py::PARAMETROS_FIXOS, os valores que o motor usa sem controle na tela"),
+            "Mantém comparável a medição mensal, que continua a acompanhar as "
+            "estratégias antigas fora da tela.",
         ),
         "pesos_cp": _node(
             "pesos_cp", "Montagem do portfólio", "Portfólio",
-            "Remove duplicatas, consolida motivos e distribui empresas selecionadas por peso e setor. "
-            "Quem entrou pelo piso de qualidade ou pela Inteligência dos Ativos vem etiquetado "
-            "no card da líder; o afrouxamento do piso e a vaga que ficou sem substituto vão "
-            "para Configurações → Restrições. Quando os líderes não fecham nos limites de "
-            "concentração, a carteira normal continua na tela com um aviso: os pesos "
-            "passam do limite, a camada macro não é aplicada e o botão de salvar fica "
-            "desligado; por isso a medição fora da amostra conta essas safras (poucos "
-            "ativos para o limite ou tetos de setor e ciclo que não cabem juntos) como "
-            "caixa a Selic, e os pesos da tela vão só para uma sensibilidade à parte -- "
-            "a mesma regra da Seleção de FIIs. Só quando nenhum segmento "
-            "deixa líder entra a composição para revisão, com a mesma nota: uma empresa por "
-            "segmento, aprovados no backtest primeiro, e o card diz se o segmento foi aprovado. "
-            "Abaixo dela vêm os mesmos painéis da carteira normal, a começar pela distribuição "
-            "setorial, em que o dinheiro sem aplicar aparece como \"Não alocado\". A nota é "
-            "percentil dentro do segmento entre as compráveis de hoje: segmento com uma só "
-            "comprável não tem par, o card diz \"sem par comparável\" em vez de 0,0 e essa "
-            "nota fica fora do score médio.",
-            ("Lista de empresas líderes", "Score médio sem as notas sem par", "Alpha médio",
-             "Distribuição setorial"),
-            "É a transição do motor por segmento para uma carteira única e acionável.",
+            "Pega as 20 primeiras empresas da rota e divide a carteira em partes iguais. "
+            "Quando a empresa tem mais de uma ação na bolsa, entra só a mais negociada. "
+            "Se menos de 20 passam, a carteira sai com as que passaram. A tela mostra os "
+            "cards das empresas (logo, nome, peso e motivo), a pizza por setor e três "
+            "painéis: régua de convicção, diversificação e qualidade das empresas.",
+            ("core/b3_lista_estudo.py: carteira_da_tela, o corte em 20 e uma ação por empresa",
+             "Distribuição setorial",
+             "Sem limite por setor: registrado em Configurações → Restrições"),
+            "Vinte é o número de empresas usado no estudo da divisão do patrimônio; a "
+            "tela segue o mesmo número para a carteira ser a que foi medida.",
         ),
         "salvar_cp": _node(
             "salvar_cp", "Salvar modelo", "Portfólio",
@@ -237,91 +192,41 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "Esse registro vira a base da Avaliação de Portfólio e aparece no Dashboard Geral.",
         ),
         "rota_valor_cp": _node(
-            "rota_valor_cp", "Rota de valor (estratégia padrão)", "Portfólio",
-            "Estratégia padrão da aba desde 26/11/2026, por escolha do usuário depois "
-            "da comparação das 21 estratégias (§29 do guia): o seletor \"Estratégia\", "
-            "logo depois dos testes complementares, abre nela. Compra em pesos iguais "
-            "todo nome com nota de hoje que a rota de valor classifica como "
-            "oportunidade: valor justo pelo menos 20% acima do preço (média de "
-            "Graham e Bazin disponíveis) e solvência dentro dos limites (dívida/PL até "
-            "2,5, liquidez corrente de 1 ou mais, FCO positivo). A Selic da ressalva de "
-            "ROIC é a do ano anterior à safra, como na medição. Seis cards mostram a "
-            "medição gravada: excesso líquido sobre pesos iguais com intervalo de 95%, "
-            "o mesmo depois do IR, a tendência da renda, os anos de queda da renda, o "
-            "capital final só pelo preço e a renda total, sempre ao lado de pesos "
-            "iguais; uma tabela abre a renda safra a safra. A lista de hoje sai depois "
-            "de rodar a aba, com a nota da rota, o desconto, a folga de solvência e o "
-            "motivo; de janeiro a março é prévia. Depois vêm os cards das empresas "
-            "(logo, nome e o motivo da rota), a pizza por setor e os Patches 1-5, "
-            "os mesmos da líder (função única); no Patch 1 a régua é a nota da rota, "
-            "e os Patches 2 e 4 avisam que medem a estratégia de líder. Por fim, o "
-            "desempenho safra a safra e a metodologia. Não chama LLM e pode ser salva como "
-            "carteira modelo. Logo abaixo do seletor, um quadro põe as três estratégias "
-            "lado a lado, da mesma medição, e diz de que investidores vem cada regra "
-            "(core/b3_veredito_estrategias.py): bom resultado no teste e regra "
-            "conhecida dão \"aceitável, não provada\", nunca prova. A tela avisa quando a medição é de outra versão ou "
-            "de outro perfil. A nota 🧩 Onde este portfólio entra no seu patrimônio diz "
-            "quanto do patrimônio a estratégia (ou, sem ela, o estudo: 30%) reserva para "
-            "ações da B3 (views/estrategia_referencia.py). Desde 30/12/2026, a rota traz "
-            "também a Lista do estudo: as 20 primeiras empresas, em partes iguais, uma "
-            "ação por empresa (a mais negociada). Ela tem o próprio botão de salvar e "
-            "não tem limite por setor; é aceitável, não provada.",
-            ("core/b3_estrategias_fundamentalistas.py: carteira_rota_valor, a regra da medição",
-             "core/b3_lista_estudo.py: a lista de 20 empresas do estudo 30/20/40/10",
-             "core/b3_value_route.py: rank_value_opportunities",
-             "data/oos_comparacao_estrategias_b3.json (scripts/comparar_estrategias_b3.py)",
-             "Sem guarda de entrada, piso de qualidade, portão de LLM nem tetos de setor",
-             "Nove safras; vantagem concentrada em 2020; giro de ~63% ao ano"),
-            "Na comparação da §29 (renda medida pelo pregão diário, só o provento "
-            "observado) ela tem o maior retorno sobre pesos iguais com intervalo acima "
-            "de zero (+16,3 pp ao ano), a renda em dinheiro crescendo mais (25,1% "
-            "contra 20,4% ao ano), com 2 quedas como pesos iguais, e capital final "
-            "quase o dobro: passa nas três regras e é também a escolha da regra. "
-            "Passa por pouco: antes, com o provento estimado na renda, caía em 3 anos "
-            "e a regra escolhia a nota + fatores. Se as duas escolhas divergirem, a "
-            "tela avisa. Com IR o intervalo encosta no zero, e sem 2020 a vantagem cai "
-            "para +5,8 pp: a tela diz as duas coisas.",
-        ),
-        "ampla_cp": _node(
-            "ampla_cp", "Nota + fatores", "Portfólio",
-            "Estratégia padrão da aba de 20/11/2026 a 26/11/2026; hoje é a segunda "
-            "opção do seletor \"Estratégia\". \"Líder de cada segmento\", a "
-            "terceira, leva à carteira concentrada, com o portão de LLM. "
-            "Esta rota mostra esta seção, o botão de salvar, o desempenho safra a safra e a "
-            "metodologia, e não chama LLM. Em vez de escolher o "
-            "líder de cada segmento, junta todo nome com nota de hoje, tira os 30% de "
-            "pior sinal e divide igualmente entre o resto. O sinal é a média do "
-            "percentil da nota com o percentil de três fatores: momento 12-1, baixa "
-            "volatilidade em 36 meses e o último ROE publicado antes de abril. Nome sem "
-            "fator fica no meio (50). A carteira é refeita uma vez por ano, em abril; "
-            "de janeiro a março a lista sai como prévia. Os três cards mostram a "
-            "medição fora da amostra gravada (excesso líquido sobre pesos iguais, com "
-            "intervalo de 95%), a mesma régua só com a nota e a líder de cada segmento. "
-            "Outros três cards encadeiam R$ 1 pelas mesmas safras (nota + fatores, só "
-            "a nota e pesos iguais), com a taxa composta ao ano: é resultado do "
-            "período, não prova, que continua sendo o teste ano a ano. A tela avisa "
-            "quando a medição é de outra versão ou de outro perfil.",
-            ("core/b3_nota_fatores.py: a regra, a mesma da medição",
-             "core/b3_nota_fatores_tela.py: lista, cards e avisos, os mesmos no Streamlit e na web",
-             "data/oos_nota_fatores_b3.json (scripts/medir_nota_fatores_b3.py)",
-             "Sem guarda de entrada, piso de qualidade, portão de LLM nem tetos de setor",
-             "Nove safras: efeito pequeno, um ano ruim apaga a vantagem"),
-            "Tirar os piores foi a única estratégia com ganho medido fora do zero na B3 "
-            "(+2,5 pp ao ano sobre pesos iguais); a líder de cada segmento tem intervalo "
-            "que cruza o zero. Por isso foi a padrão até a comparação da §29. Ali ela "
-            "passa nas três regras, mas a rota de valor também passa e rende muito "
-            "mais (+16,3 pp ao ano contra +1,7): a regra e o usuário escolhem a rota. "
-            "Segue no seletor, na mesma régua da líder.",
+            "rota_valor_cp", "Rota de valor", "Portfólio",
+            "A única estratégia da aba desde 30/12/2026, por escolha do usuário. Entra "
+            "a empresa com valor justo pelo menos 20% acima do preço (média de Graham e "
+            "Bazin disponíveis) e contas que aguentam as dívidas: dívida até 2,5 vezes o "
+            "patrimônio, liquidez corrente de 1 ou mais e caixa das operações positivo. "
+            "Bancos, seguradoras e holdings não têm dívida e liquidez comparáveis; "
+            "entram com o mesmo desconto, lucro e 5 anos de dividendos. A ordem é a nota "
+            "da rota: 60% desconto e 40% folga nas contas. A Selic usada é a do ano "
+            "anterior à safra. De janeiro a março a lista é prévia; a carteira é refeita "
+            "em abril. Os cartões mostram o que a carteira de até 20 empresas rendeu no "
+            "passado, sempre ao lado das ações em partes iguais. Não chama LLM.",
+            ("core/b3_value_route.py: rank_value_opportunities",
+             "core/b3_lista_estudo.py: a regra dos bancos, seguradoras e holdings",
+             "data/oos_rota_valor_20_b3.json (scripts/medir_rota_valor_20_b3.py): a medição dos cartões, sem os bancos",
+             "data/oos_comparacao_estrategias_b3.json: a rota inteira, usada na comparação das estratégias",
+             "Intervalos de confiança e limites ficam em Configurações → Restrições"),
+            "Em nove safras (abril de 2017 a março de 2026), rendeu 15,5 pontos por ano "
+            "acima das ações em partes iguais, com intervalo de 95% de +0,2 a +38,5. "
+            "Depois do imposto o intervalo passa pelo zero, 2020 pesa muito (sem ele a "
+            "vantagem cai para 5,1) e a renda caiu em 3 anos, contra 2 das partes iguais. "
+            "Por isso é uma escolha aceitável, e não provada.",
         ),
     },
     notes=(
-        "Na web, os cartões das líderes trazem o logo, e os textos longos da medição da nota + fatores e do "
-        "Rank-IC não aparecem: ficam só no Streamlit.",
         "Na web, a tela de criação da carteira mostra um globo com a cidade da sede de cada empresa (CVM). "
         "Os lugares vêm de data/public/globo_empresas.json.gz, gerado do armazém local por "
         "scripts/gerar_globo_empresas.py e servido por GET /api/globo/{mercado}. Quem não tem lugar "
         "conhecido fica fora e é contado na tela; o globo não entra em nota nem peso.",
-        "Na web, o botão Gerar portfólio B3 roda a seleção no servidor sem gravar nada e mostra o seletor de estratégia com a rota de valor, a nota + fatores e a líder de cada segmento (os textos e contas saem de core/b3_rota_valor.py, core/b3_nota_fatores_tela.py e core/b3_lider_selecao.py, os mesmos do Streamlit; a líder da web roda o parecer da IA só com a caixa dele marcada, pela rota de escrita POST /api/chat/empresas-b3/criacao/rodar-com-portao, com o token de escrita e a mesma regra do Streamlit, core/b3_lider_selecao.aplicar_gate_qualitativo, e aplica a camada macro com a mesma regra do Streamlit, core/b3_lider_selecao.aplicar_macro, e mostra em cada cartão o peso antes do ajuste; logo abaixo do aviso macro, o quadro da trajetória macro desde 2010 usa a rota GET /criacao/trajetoria, que reaplica core.macro_data.b3_weights.apply_b3_macro, com os mesmos tetos, à carteira líder guardada pela API daquela geração por 15 minutos, sem gravar nada) e, abaixo, o desempenho safra a safra (core/b3_safras_tela.py e core/b3_aprovacao_segmento.py, também os mesmos do Streamlit), com o bloco \"O que esperar da safra vigente\" (core/b3_safras_expectativa.py, o mesmo do Streamlit); os preços mensais vêm só do armazém local, sem yfinance. Na líder de cada segmento, o botão Salvar portfólio padrão (uma rota de escrita da API, com o token de escrita) grava a carteira que a API guardou daquela geração por 15 minutos, com os mesmos parâmetros, métricas e regra de bloqueio do Streamlit (core/b3_carteira_gravacao.py); a carteira salva registra se o parecer da IA rodou, com os vetos e as substituições; o filtro nota + fatores tem a mesma caixa do Streamlit (pb3_filtro_nf, desmarcada por padrão; a regra é core/b3_nota_fatores.py::trocar_piores e os textos saem de core/b3_nota_fatores_tela.py), usa a carteira nota + fatores da mesma geração e grava como no Streamlit: ligado só quando rodou, com a versão e as trocas; o modo, o recorte e o giro da camada macro entram como no Streamlit.",
+        "Na web, o botão Gerar portfólio B3 roda a mesma seleção no servidor, sem gravar nada, com preços "
+        "mensais só do armazém local. Os textos e as contas saem dos mesmos módulos do Streamlit "
+        "(core/b3_rota_valor.py, core/b3_lista_estudo.py e core/b3_safras_tela.py). O botão de salvar grava a "
+        "carteira que o servidor guardou daquela geração por 15 minutos, com a mesma regra do Streamlit "
+        "(core/b3_carteira_gravacao.py).",
+        "Abaixo da carteira, o desempenho safra a safra mostra a rota de valor ao lado das ações em partes "
+        "iguais, da Selic e do Ibovespa.",
     ),
 )
 
@@ -330,9 +235,10 @@ FLOW_SIMULADOR = FlowSpec(
     key="simulador_portfolio",
     title="Simulação (Criação de portfólio B3)",
     subtitle=(
-        "Por dentro da subaba Criação de Portfólio: o motor _simular_seg_backtest "
-        "transforma líderes por segmento em trajetórias de patrimônio, com aportes, "
-        "preço ajustado, benchmarks e regras de aprovação."
+        "O motor que roda por trás da subaba Criação de Portfólio. Ele transforma "
+        "líderes por segmento em trajetórias de patrimônio, com aportes, preço "
+        "ajustado e benchmarks. Desde 30/12/2026 o resultado não aparece na tela nem "
+        "decide a carteira, que vem da rota de valor; serve à medição mensal."
     ),
     tela="Empresas B3",
     abas=("Criação de Portfólio",),
@@ -1119,8 +1025,8 @@ FLOW_SELECAO_FIIS = FlowSpec(
     key="selecao_fiis",
     title="Seleção de FIIs — da vitrine publicada à carteira-modelo",
     subtitle=(
-        "Como o app pontua fundos imobiliários, mede a própria confiança e decide "
-        "se o que sai na tela é uma Carteira-Modelo ou apenas uma Lista de Diligência. "
+        "Como o app pontua fundos imobiliários, mede a própria confiança e monta "
+        "a carteira de até 10 fundos. "
         "A tela tem quatro subabas: FIIs Disponíveis, Busca de ativo, Carteira-modelo "
         "e Retrospectiva."
     ),
@@ -1131,7 +1037,7 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ("Métricas", ("renda_fii", "valuation_fii", "risco_fii", "governanca_fii")),
         ("Score", ("percentil_fii", "cobertura_fii", "confianca_fii")),
         ("Validação", ("pit_fii", "gate_fii")),
-        ("Carteira", ("preferencias_fii", "otimizacao_fii", "liquidez_fii", "estudo_fii", "monitor_fii")),
+        ("Carteira", ("estudo_fii", "monitor_fii")),
         ("Consulta", ("disponiveis_fii", "busca_fii")),
     ),
     default="vitrine_fii",
@@ -1296,10 +1202,10 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
         "gate_fii": _node(
             "gate_fii", "Portão de publicação", "Validação",
-            "O app só chama o resultado de Carteira-Modelo se passar no portão: cobertura "
+            "O portão vale para a validação do método, não para a carteira de 10 fundos, que "
+            "é salva com ciência. Ele exige cobertura "
             "mínima, confiança mediana e validação PIT aprovada para a versão corrente "
-            "-- e a validação só aprova a regra que ganhou do IFIX na média. Senão, sai "
-            "como Lista de Diligência; a tela legada lista os motivos, a web não. Salvar continua possível: "
+            "-- e a validação só aprova a regra que ganhou do IFIX na média. Salvar continua possível: "
             "você marca que sabe que a metodologia não aprovou, e a carteira fica gravada como salva "
             "sem aprovação da metodologia.",
             (
@@ -1313,72 +1219,9 @@ FLOW_SELECAO_FIIS = FlowSpec(
             "você investigar'. O rótulo muda porque a evidência mudou; a decisão de "
             "adotar a carteira continua sendo sua.",
         ),
-        "preferencias_fii": _node(
-            "preferencias_fii", "Suas preferências", "Carteira",
-            "Você define número de ativos, peso máximo por ativo e o piso de liquidez; os "
-            "tetos por tipo e por administrador vêm da política e aparecem na tela, inclusive "
-            "quando ficam inativos por falta de cobertura.",
-            (
-                "Quantidade de ativos e pesos mínimo/máximo",
-                "Tetos por tipo e por administrador (não por gestora)",
-                "Piso de liquidez diária",
-                "Carteira só é montada no botão 🚀 Rodar seleção de FIIs; ajuste "
-                "posterior avisa que a carteira mostrada é a anterior",
-            ),
-            "Teto que você não viu é premissa de quem escreveu o código — e envelhece "
-            "sem parecer errado.",
-        ),
-        "otimizacao_fii": _node(
-            "otimizacao_fii", "Montagem da carteira", "Carteira",
-            "A otimização busca a melhor combinação dentro dos SEUS limites. Quando os "
-            "limites se contradizem, o app avisa qual deles esvaziou a carteira. Quando "
-            "nem a cessão fecha, a composição para revisão usa a mesma utilidade e as "
-            "mesmas bandas por tipo da carteira normal: depois do capital, minimiza o "
-            "desvio fora das bandas, porque a nota é percentil dentro do tipo e não "
-            "decide quanto vai para cada tipo.",
-            (
-                "Otimização com restrições de peso e de grupo",
-                "Diagnóstico quando a restrição é inalcançável",
-                "Cessão controlada da forma, nunca do risco",
-                "Revisão: capital, depois bandas por tipo, depois utilidade",
-                "Nota 🧩 Onde este portfólio entra no seu patrimônio: quanto a estratégia "
-                "(ou, sem ela, o estudo: 20%, em 10 fundos) reserva para FIIs; só informa (views/estrategia_referencia.py)",
-            ),
-            "Carteira vazia quase nunca é falta de ativo bom: é teto inalcançável. "
-            "O app precisa dizer QUAL limite travou, não devolver uma lista em branco.",
-        ),
-        "liquidez_fii": _node(
-            "liquidez_fii", "Modo Diversificada por liquidez", "Carteira",
-            "Segundo método de criação da Carteira-modelo, escolhido no topo da subaba. "
-            "Ordena os fundos elegíveis pela liquidez média de 12 meses (desempate pelo "
-            "código) e dá o mesmo peso aos 20 primeiros, número que você ajusta. Liquidez "
-            "mínima e histórico mínimo são critérios explícitos. O fundo que passaria do "
-            "teto por fundo, administrador, tipo, segmento, inquilino ou devedor é pulado. "
-            "Teto sem dado aparece como 'sem dados' e não é aplicado; carteira que não "
-            "fecha sai como inviável, sem pesos e sem afrouxar o teto. Revisão anual.",
-            (
-                "core.fii_metodo_liquidez.montar_carteira() e verificar_tetos()",
-                "Liquidez de 12 meses da vitrine (liquidez_media_12m); vitrine antiga "
-                "usa a liquidez diária arbitrada fundo a fundo (fita da B3 ou cadastro), "
-                "com a origem de cada fundo na tabela e aviso na tela",
-                "Lista fixa desde o clique: a revisão conta da data da montagem, que vai "
-                "para a gravação junto com a data da vitrine",
-                "Teto ativo também medido na carteira escolhida: se poucos fundos dela "
-                "têm o dado, o teto vira 'sem dados'",
-                "Gestora sempre 'sem dados': a vitrine só tem o administrador",
-                "Sugestão de aporte só com compras, com as posições FII da Carteira; "
-                "sem carteira real, sem sugestão; posição sem cotação do dia é nomeada",
-                "Gravação com ciência: regra medida e reprovada contra o IFIX",
-            ),
-            "Nenhuma seleção medida no app bateu o IFIX, e esta regra também não: nas "
-            "safras de 2020 a 2025 rendeu 2,4 p.p. por ano abaixo dele. Ela não tenta "
-            "prever: não prevê juros, não tem portão de mercado, não busca DY alto. Só "
-            "diversifica entre os fundos mais negociados, e diz o que não conseguiu "
-            "controlar.",
-        ),
         "estudo_fii": _node(
-            "estudo_fii", "Modo Lista do estudo (10 fundos)", "Carteira",
-            "Terceiro método de criação da Carteira-modelo, desde 30/12/2026. Escolhe até "
+            "estudo_fii", "Carteira de FIIs: até 10 fundos", "Carteira",
+            "A Carteira-modelo é uma só, desde 30/12/2026. Escolhe até "
             "10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo "
             "3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses, "
             "custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo acima "
@@ -1388,11 +1231,15 @@ FLOW_SELECAO_FIIS = FlowSpec(
                 "Rendimentos de 12 meses lidos de market.dividends "
                 "(core.market_read.load_fii_rendimentos)",
                 "A renda do mês é comparada com o preço de hoje; o estudo usou o de cada mês",
-                "Menos de 10 fundos: a tela diz que o estudo pôs o resto num fundo do IFIX",
-                "Gravação com ciência: a escolha é aceitável, não provada",
+                "Menos de 10 fundos: a tela diz que a parte que falta pode ir para um fundo do IFIX",
+                "Gravação com ciência; método e limites ficam em Restrições, não na tela",
+                "Nota 🧩 Onde este portfólio entra no seu patrimônio: quanto a estratégia "
+                "(ou, sem ela, a divisão sugerida pelo app: 20%) reserva para FIIs e quanto está lá hoje; só informa (views/estrategia_referencia.py)",
             ),
-            "É a parte de FIIs do estudo da divisão 30/20/40/10. A regra foi escolhida depois "
-            "de olhar o passado, e preferir quem paga mais costuma trazer mais risco.",
+            "É a parte de FIIs do estudo da divisão 30/20/40/10. A escolha é aceitável, não "
+            "provada: a regra foi escolhida depois de olhar o passado, e preferir quem paga "
+            "mais costuma trazer mais risco. A seleção integrada e a diversificada por "
+            "liquidez, que vieram antes, saíram da tela.",
         ),
         "monitor_fii": _node(
             "monitor_fii", "Acompanhamento", "Carteira",
@@ -1441,26 +1288,13 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
-        "Na web, a Carteira-modelo não mostra o card Protocolo PIT, os motivos de a carteira não passar no "
-        "portão nem a frase da carteira que está no banco, e a lista de motivos de "
-        "exclusão só aparece quando nenhum fundo passa nos filtros.",
         "Na web, a tela de criação da carteira mostra um globo com o estado com mais imóveis de cada fundo (menos da metade dos fundos tem esse dado). "
         "Os lugares vêm de data/public/globo_empresas.json.gz, gerado do armazém local por "
         "scripts/gerar_globo_empresas.py e servido por GET /api/globo/{mercado}. Quem não tem lugar "
         "conhecido fica fora e é contado na tela; o globo não entra em nota nem peso.",
-        "O relatório do analista da Busca de ativo também está na tela web: GET /api/fiis/relatorio/{ticker}, antes do chat do FII, montado pelas mesmas regras e sem IA. "
-        "O botão Baixar composição para revisão já está na tela web e baixa o mesmo arquivo da tela legada. "
-        "O mapa de correlação entre os FIIs selecionados já está na tela web, com a mesma conta e a mesma ordem.",
-        "A Retrospectiva da seleção vs. mercado e o gráfico Risco × número de fundos também estão na tela web, com a mesma conta da tela legada.",
-        "Carteira-Modelo e Lista de Diligência não são sinônimos: a primeira passou no "
-        "portão de publicação, a segunda não — e a tela diz qual das duas você está vendo.",
-        "A Carteira-modelo tem três métodos de criação: Seleção integrada (padrão, com "
-        "score, otimização e portão), Diversificada por liquidez (fila de liquidez com "
-        "pesos iguais e tetos) e Lista do estudo (até 10 fundos, do maior dividendo para "
-        "o menor). O terceiro também não passa pelo portão e pede ciência de que é "
-        "aceitável, não provado. O segundo nunca passa pelo portão de validação: a tela "
-        "pede ciência de que ele foi medido contra o IFIX e perdeu (−2,4 p.p. por ano "
-        "nas safras de 2020 a 2025).",
+        "O relatório do analista da Busca de ativo também está na tela web: GET /api/fiis/relatorio/{ticker}, antes do chat do FII, montado pelas mesmas regras e sem IA.",
+        "A Carteira-modelo é uma só: até 10 fundos, em partes iguais, do maior dividendo "
+        "para o menor. Ela não passa pelo portão de validação e pede ciência ao salvar.",
     ),
 )
 
@@ -1677,7 +1511,7 @@ FLOW_EMPRESAS_EUA = FlowSpec(
             "carteira normal, com essa sobra como \"Não alocado\". O site mostra só "
             "a alocação por setor e não traz a Auditoria por Indústria, os filtros "
             "do universo nem a Travessia de Recessão, que seguem no Streamlit. Desde "
-            "30/12/2026, a aba oferece também a Carteira do estudo: 60% SPY, 20% IEFA e "
+            "30/12/2026, a aba oferece também três fundos de índice para comprar: 60% SPY, 20% IEFA e "
             "20% IEMG, três fundos de índice que podem ser salvos sem rodar a criação "
             "(core/us_lista_estudo.py). Eles não têm nota nem balanço, e IEFA e IEMG "
             "ainda não têm preço mensal no banco.",
@@ -1687,8 +1521,8 @@ FLOW_EMPRESAS_EUA = FlowSpec(
                 "Diagnóstico de restrição inalcançável",
                 "Revisão: líderes por indústria e o alvo de pesos da carteira normal",
                 "Nota 🧩 Onde este portfólio entra no seu patrimônio: quanto a estratégia "
-                "(ou, sem ela, o estudo: 40%, em SPY, IEFA e IEMG) reserva para o exterior; "
-                "o estudo não usou empresas uma a uma",
+                "(ou, sem ela, a divisão sugerida pelo app: 40%, em SPY, IEFA e IEMG) reserva para o exterior e quanto está lá hoje; "
+                "só informa",
                 "save_us_portfolio_model() → us_portfolio_models, no clique "
                 "(on_click), antes do rerun da tela",
             ),
@@ -2684,8 +2518,8 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
                 "por minuto, se ele voltou: voltou, limpa o st.cache_data e tira o aviso",
                 "Resultado guardado na sessão (Criação de Portfólio, Análise de Portfólio) "
                 "gerado com a cópia avisa, depois da volta, que precisa ser gerado de novo",
-                "Parecer por ativo guardado na sessão (portão da Inteligência dos Ativos e "
-                "parecer de seleção; também em FIIs e EUA) usa core.fonte_b3.cache_de_sessao, "
+                "Parecer por ativo guardado na sessão (Inteligência dos Ativos, em FIIs e "
+                "EUA) usa core.fonte_b3.cache_de_sessao, "
                 "que se esvazia na volta: gerar de novo refaz o parecer com o armazém",
                 "O aviso é decidido depois que a subaba carrega: pega também a leitura "
                 "que caiu na reserva no meio dela",
@@ -3437,8 +3271,8 @@ _FLOW_DETAIL_OVERRIDES = {
         ),
         "exemplo": "Margem mínima exigida = 5 p.p.\nMargem observada = 8 p.p.\nÚltima liderança recente = sim\nResultado: segmento aprovado",
         "interpretacao": (
-            "A aprovação impede que um segmento entre na carteira apenas por um resultado "
-            "isolado. O modo econômico pergunta se o segmento rendeu mais que a renda fixa; "
+            "A aprovação não decide mais a carteira, que vem da rota de valor; ela segue "
+            "na medição mensal das estratégias antigas. O modo econômico pergunta se o segmento rendeu mais que a renda fixa; "
             "os estatísticos perguntam se a escolha das empresas tem habilidade. "
             "Como ler o Rank-IC: abaixo de −0,02 o score ordena ao contrário; perto de "
             "zero, não antecipa nada; de +0,05 a +0,10 já é um fator útil; acima de "
@@ -3446,9 +3280,9 @@ _FLOW_DETAIL_OVERRIDES = {
         ),
     },
     "pesos_cp": {
-        "formula": "Peso do ativo = score relativo do ativo / soma dos scores selecionados",
-        "exemplo": "Empresa A score 80, Empresa B score 70\nPeso A = 80 / (80 + 70) = 53,3%",
-        "interpretacao": "Empresas mais fortes recebem mais peso, mas a carteira ainda respeita limites de concentração.",
+        "formula": "Peso de cada empresa = 100% / número de empresas da carteira",
+        "exemplo": "Carteira com 20 empresas\nPeso de cada uma = 100% / 20 = 5%",
+        "interpretacao": "Todas entram com o mesmo peso: a nota da rota decide quem entra, e não quanto cada uma recebe.",
     },
     "items_ap": {
         "formula": "Participação do ativo = valor de mercado do ativo / valor total do portfólio",
@@ -3525,15 +3359,15 @@ def _generic_flow_detail(flow: FlowSpec, node: FlowNode) -> dict[str, str]:
     if flow.key == "simulador_portfolio":
         detail["impacto"] = "Afeta o patrimônio simulado, a comparação com benchmarks e a aprovação histórica da estratégia."
     elif flow.key == "criacao_portfolio":
-        detail["impacto"] = "Afeta a seleção dos líderes, a distribuição de pesos e a carteira modelo que será salva."
+        detail["impacto"] = "Afeta quais empresas entram na carteira, o peso de cada uma e o que será salvo."
     elif flow.key == "analise_portfolio":
         detail["impacto"] = "Afeta a leitura qualitativa, a redistribuição sugerida e o relatório final do portfólio."
     elif flow.key == "analise_investimentos":
         detail["impacto"] = "Afeta os KPIs, os gráficos, os alertas e a interpretação da carteira atual."
     elif flow.key == "selecao_fiis":
         detail["impacto"] = (
-            "Afeta a nota do fundo, a cobertura declarada ao lado dela e se o resultado "
-            "sai rotulado como Carteira-Modelo ou como Lista de Diligência."
+            "Afeta a nota do fundo, a cobertura declarada ao lado dela e quais "
+            "fundos entram na carteira de até 10."
         )
     elif flow.key == "empresas_eua":
         detail["impacto"] = (

@@ -16,24 +16,19 @@ import plotly.express as px
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
-import core.b3_aprovacao_segmento as _aprovacao
 import core.b3_carteira_gravacao as _b3_grav
 import core.b3_data as _db  # facade c/ feature flag MARKET_READ_SOURCE (default: legacy)
 import core.b3_geracao_carga as _carga
 import core.b3_geracao_runner as _runner
 import core.b3_lider_selecao as _lider
 import core.b3_lista_estudo as _lista_estudo
-import core.b3_troca_codigo as _troca
 import core.carteira_padrao_versoes as _versoes
 import core.criacao_portfolio_b3 as _criacao
 import core.pesos_por_score as _pps
-import views.portfolio_b3_nota_fatores as _nota_fatores
 import views.portfolio_b3_rota_valor as _rota_valor
-from core.b3_aprovacao_segmento import AVISO_SAFRAS_SEM_APROVADOS
 from core.b3_aprovacao_segmento import (  # noqa: F401 -- testes leem daqui
     benjamini_hochberg as _benjamini_hochberg,
 )
-from core.b3_aprovacao_segmento import margem_pct as _margem_pct
 from core.b3_geracao_carga import (  # noqa: F401 -- reexportado
     _MIN_ADTV_COVERAGE,
     _MIN_MARKET_CAP_COVERAGE,
@@ -54,7 +49,6 @@ from core.b3_methodology import (
     MODEL_SCHEMA_VERSION,
     SCORE_VERSION,
 )
-from core.b3_paineis import itens_da_revisao as _itens_da_revisao
 from core.b3_paineis import itens_rota_valor as _itens_rota_valor
 from core.b3_portfolio_model import (
     list_b3_portfolio_model_versions,
@@ -75,7 +69,6 @@ from core.b3_qualidade_painel import (
 from core.b3_renda_sustentavel import (  # noqa: F401 -- reexportado
     enrich_decision_universe as _enrich_decision_universe,
 )
-from core.b3_safras import selic_sem_futuro as _selic_sem_futuro
 from core.b3_score_universo import (  # reexportados: scripts e testes leem daqui
     _aplicar_cheapness,  # noqa: F401
     _apply_decay_penalty,  # noqa: F401
@@ -83,38 +76,20 @@ from core.b3_score_universo import (  # reexportados: scripts e testes leem daqu
 from core.b3_vigencia import (
     REBAL_MONTH as _REBAL_MONTH,
 )
-from core.b3_vigencia import (
-    ano_base_do_score,
-    janela_de_vigencia,
-    safra_vigente_em,
-)
-from core.dossie_b3 import NAO_AVALIADO, avaliar_para_selecao, quali_gate_disponivel
-from core.inteligencia_ativos import veredito
-from core.macro_data.database import descrever_fonte_macro, get_macro_source
-from core.macro_data.portfolio_context import load_portfolio_macro_snapshot
+from core.dossie_b3 import NAO_AVALIADO, avaliar_para_selecao
 from core.proventos_b3 import fotos_velhas
 from design import gravacao_carteira as _gravacao
-from design.componentes import card_metrica, cor_token, explicar_rank_ic
+from design.componentes import cor_token
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
 from design.market_companies import company_logo_html
 
 # ── Importa engine compartilhado de empresas_b3 ───────────────────────────────
 from views import estrategia_referencia
 from views.empresas_b3 import (
-    _CAP_DEF,
-    _COR_ALT,
-    _COR_INF,
-    _COR_NEU,
-    _COR_POS,
     _DIV_POR_ACAO_MAX,
-    PITCoverage,
-    _avisar_degradacoes,
     _avisar_fonte_precos,
     _batch_yf_precos_mensais,
-    _fv,
     _logo_url,
-    _pit_card_html,
-    _pit_rotulo_resultado,
     _plot_layout,
     _sec_hdr,
     _so_acoes,  # noqa: F401 -- reexportado
@@ -180,40 +155,6 @@ _CSS = """
 _ANO_INICIO_DEFAULT = 2013
 
 
-def _avisar_segmentos_sem_resiliencia(resultados: list[dict]) -> None:
-    """Nomeia na tela os segmentos cujo score saiu sem resiliência (INF-M4).
-
-    ``_processar_segmento`` consumia o mapa de scores e descartava a marca:
-    a liderança histórica e a carteira do próximo ano eram lidas como da
-    metodologia completa. A decisão corrente vem separada da reconstrução
-    porque pesa mais — é ela que vira carteira.
-    """
-    decisao = sorted(
-        str(r.get("segmento") or r.get("setor") or "?")
-        for r in resultados if r.get("decisao_sem_resiliencia")
-    )
-    historico = sorted(
-        f"{r.get('segmento') or r.get('setor') or '?'} "
-        f"({', '.join(str(a) for a in r['anos_sem_resiliencia'])})"
-        for r in resultados if r.get("anos_sem_resiliencia")
-    )
-    if decisao:
-        aviso_lacuna(
-            f"Score B3 {SCORE_VERSION} calculado **sem** os ajustes de resiliência "
-            "(histórico, valuation histórico e saúde) na carteira do próximo ano "
-            f"de {len(decisao)} segmento(s): " + ", ".join(decisao[:12])
-            + (" …" if len(decisao) > 12 else "")
-            + " — a escolha desses líderes não segue a metodologia declarada.",
-            codigo="tela.b3.carteira_score_sem_resiliencia", nivel="warning")
-    if historico:
-        aviso_lacuna(
-            "Reconstrução histórica com score **sem** os ajustes de resiliência "
-            f"em {len(historico)} segmento(s) (anos entre parênteses): "
-            + "; ".join(historico[:12]) + (" …" if len(historico) > 12 else "")
-            + " — backtest e Rank-IC desses anos medem outro ranking.",
-            codigo="tela.b3.carteira_historico_sem_resiliencia", nivel="warning")
-
-
 def _registrar_qualidade_dos_fundamentos(summary: dict, hist_audit: pd.DataFrame) -> None:
     """O quadro "Qualidade dos fundamentos usados pela carteira" saiu da tela
     (pedido do dono do projeto, 30/10/2026); as duas ressalvas que ele
@@ -259,37 +200,6 @@ def _quali_avaliar_cached(tk: str) -> dict:
 _registrar_aviso_ancoragem = _lider.registrar_aviso_ancoragem
 
 
-def _intel_avaliar_cached(tk: str, setor: str | None = None):
-    """Avaliação por regras da Inteligência dos Ativos, com cache de sessão.
-    Falha não é guardada: o portão é fail-open e tenta de novo no rerun."""
-    from core.fonte_b3 import cache_de_sessao
-    cache = cache_de_sessao("pb3_intel_cache")
-    chave = str(tk).upper().replace(".SA", "")
-    if chave not in cache:
-        cache[chave] = veredito.avaliar_acao_b3(chave, None, setor)
-    return cache[chave]
-
-
-def _aplicar_portao_inteligencia(
-    selecionados: list[str],
-    ranked_prox: list[tuple[str, float]],
-    entry_guard: dict,
-    pesos_p: dict[str, float],
-    seg_label: str,
-    log: dict,
-    setor: str | None = None,
-    exclui_extra: Callable[[str], bool] | None = None,
-) -> list[str]:
-    """A carteira criada é compra: nome que a Inteligência dos Ativos barra
-    ("avaliar troca" ou "não aportar") não entra, e o próximo do ranking do
-    segmento herda a vaga e o peso (``veredito.filtrar_selecao``). Sem ele, a
-    tela recomendaria comprar o que a Inteligência manda trocar."""
-    return _lider.aplicar_portao_inteligencia(
-        selecionados, ranked_prox, entry_guard, pesos_p, seg_label, log,
-        avaliador=lambda tk: _intel_avaliar_cached(tk, setor),
-        exclui_extra=exclui_extra)
-
-
 _barrado = _lider.barrado
 
 
@@ -316,9 +226,6 @@ def _aplicar_gate_qualitativo(
         exclui_extra=exclui_extra)
 
 
-_aplicar_piso_qualidade = _lider.aplicar_piso_qualidade
-
-
 _motivo_afrouxamento_lider = _lider.motivo_afrouxamento_lider
 
 
@@ -340,140 +247,41 @@ _pode_incluir_maior_participacao = _pps.pode_incluir_maior_participacao
 # Componentes UI
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _rotulo_validacao_pit(res: dict) -> str:
-    """Rótulo de aprovação: nunca valida PIT com cobertura medida parcial."""
-    cobertura = res.get("pit_coverage_validacao") or PITCoverage()
-    return _pit_rotulo_resultado(cobertura, "Validação")["titulo"]
-
-
-def _status_seg(val_est: float, val_selic: float, val_ew: float,
-                thr_selic: float, thr_ew: float) -> str:
-    m_selic = _margem_pct(val_est, val_selic)
-    m_ew    = _margem_pct(val_est, val_ew)
-    if m_selic >= thr_selic and (val_ew <= 0 or m_ew >= thr_ew):
-        return "✅ Aprovado"
-    if m_selic >= 0:
-        return "⚠️ Abaixo da margem"
-    return "❌ Falhou vs Selic"
-
-
-def _bloco_segmento(res: dict, df_set: pd.DataFrame,
-                    thr_selic: float, thr_ew: float,
-                    max_anos_lid: int) -> None:
-    """Renderiza um bloco de resultado por segmento."""
-    setor, sub, seg = res["setor"], res["subsetor"], res["segmento"]
-    setor_html, sub_html, seg_html = (
-        html.escape(str(setor)), html.escape(str(sub)), html.escape(str(seg))
-    )
-    val_est, val_selic, val_ew = res["val_est"], res["val_selic"], res["val_ew"]
-    m_selic = _margem_pct(val_est, val_selic)
-    m_ew    = _margem_pct(val_est, val_ew)
-
-    st.markdown(
-        f'<div class="pb3-seg-hdr">{setor_html} › {sub_html} › {seg_html}</div>'
-        f'<div class="pb3-seg-sub">'
-        f'{res["n_anos"]} anos analisados · {res["ano_inicio"]}–{res["ano_fim"]}'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
-    cobertura_validacao = res.get("pit_coverage_validacao")
-    if isinstance(cobertura_validacao, PITCoverage):
-        # Este é o mesmo conjunto de decisões que alimenta o gate exibido no
-        # segmento; portanto o card evita chamar de validação PIT aquilo que foi
-        # só uma simulação do prazo legal.
-        st.markdown(_pit_card_html(cobertura_validacao, "Validação"),
-                    unsafe_allow_html=True)
-
-    if val_est > 0:
-        # HTML cru, não markdown: dentro do <div> o "**" saía literal na tela.
-        sub_val = f"Valor final da estratégia: <strong>{html.escape(_fv(val_est))}</strong>"
-        if val_selic > 0:
-            sub_val += f" ({m_selic:+.1f}% vs Tesouro Selic)".replace(".", ",")
-        if val_ew > 0:
-            sub_val += f" · ({m_ew:+.1f}% vs Pesos Iguais)".replace(".", ",")
-        st.markdown(f'<div class="pb3-seg-val">{sub_val}</div>', unsafe_allow_html=True)
-
-    # Cards das empresas que já lideraram
-    participantes = sorted(
-        res["participacao"].items(), key=lambda x: x[1], reverse=True
-    )
-    if not participantes:
-        st.caption("Sem histórico disponível para este segmento.")
-        aviso_lacuna("Sem dados suficientes para reconstrução histórica.",
-                     codigo="tela.portfolio_b3.segmento_sem_reconstrucao",
-                     entidade=str(res.get("segmento") or ""))
-        return
-
-    ano_atual = pd.Timestamp.now().year
-    cols = st.columns(min(len(participantes), 4), gap="small")
-    for j, (tk, part) in enumerate(participantes[:4]):
-        anos_lid = res["liderancas_hist"].get(tk, [])
-        nome_row = df_set[df_set["ticker"] == tk]
-        nome = nome_row["nome_empresa"].iloc[0][:24] if not nome_row.empty else tk
-        n_lids  = len(anos_lid)
-        anos_str = ", ".join(str(a) for a in sorted(anos_lid))
-        ultimo  = res["ultimo_lid"].get(tk, 0)
-        anos_desde = ano_atual - ultimo if ultimo else 99
-        cor_part = _COR_POS if anos_desde <= max_anos_lid else _COR_NEU
-        with cols[j % 4]:
-            st.markdown(
-                f'<div class="pb3-emp-card">'
-                f'{company_logo_html(tk, _logo_url(tk), css_class="pb3-logo")}'
-                f'<div class="pb3-emp-ticker">{tk}</div>'
-                f'<div class="pb3-emp-nome">{nome}</div>'
-                f'<div class="pb3-emp-hist">'
-                f'{"{}x Líder: {}".format(n_lids, anos_str) if anos_lid else "Sem lideranças"}'
-                f'</div>'
-                f'<div class="pb3-emp-part" style="color:{cor_token(cor_part)};">'
-                f'{part*100:.1f}% participação'
-                f'</div>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-
-    st.markdown("<hr style='margin:16px 0;border-color:var(--app-border);'>", unsafe_allow_html=True)
-
-
 def _render_paineis_analiticos(
-    resultados: list[dict],
     proximos_uniq: list[dict],
     df_precos_all: pd.DataFrame,
-    *,
-    rota_valor: bool = False,
 ) -> None:
-    """Paineis analiticos leves, sem dependencias extras.
+    """Três quadros da carteira: convicção, concentração e qualidade.
 
-    Com ``rota_valor=True`` (carteira rota de valor, 28/11/2026), a régua do
-    Patch 1 usa a nota da própria rota (``nota_rota`` de cada item) em vez
-    do score do segmento, e os Patches 2 e 4 dizem que medem a estratégia de
-    líder, não a rota.
+    A régua usa a nota da própria rota (``nota_rota`` de cada item). Os
+    quadros de dominância e de benchmark do segmento saíram em 30/12/2026:
+    mediam a estratégia de líder, que foi superada.
     """
     if not proximos_uniq:
         return
-
-    score_global = pd.DataFrame([row for r in resultados for row in r.get("score_rows", [])])
-    lideres_global = pd.DataFrame([row for r in resultados for row in r.get("lideres_rows", [])])
-    selecionados = {p["tk"] for p in proximos_uniq}
 
     st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>", unsafe_allow_html=True)
     detalhe_tecnico("Painéis analíticos complementares do backtest.",
                     codigo="portfolio_b3.paineis_app1_nota")
 
-    with st.expander("🧩 Patch 1 — Régua de Convicção", expanded=False):
+    with st.expander("🧩 Régua de Convicção", expanded=False):
         _notas_rv = pd.DataFrame([
             {"ticker": p["tk"], "Nota da rota": p.get("nota_rota"),
              "SETOR": p.get("setor"), "SEGMENTO": p.get("segmento")}
             for p in proximos_uniq if _finite(p.get("nota_rota"))
-        ]) if rota_valor else pd.DataFrame()
-        if rota_valor and _notas_rv.empty:
+        ])
+        if _notas_rv.empty:
             aviso_lacuna("Régua de convicção indisponível: nenhuma empresa da "
                          "carteira tem nota da rota.",
                          codigo="tela.b3.regua_conviccao_rota_sem_nota")
-        elif rota_valor:
+        else:
             st.caption("Nota da rota de valor, de 0 a 100: 60% pela margem de "
                        "segurança e 40% pela folga de solvência.")
             _notas_rv = _notas_rv.sort_values(["Nota da rota", "ticker"],
                                               ascending=[False, True])
+            # Escala literal de propósito: o Plotly desenha em canvas e não
+            # resolve `var(--…)`. No tema claro quem converte é
+            # `design/tema_canvas.py`, que precisa do valor resolvido.
             fig = px.bar(
                 _notas_rv, x="ticker", y="Nota da rota", color="Nota da rota",
                 color_continuous_scale=["#FC5C7D", "#F6C90E", "#00C896"],
@@ -483,59 +291,8 @@ def _render_paineis_analiticos(
             fig.update_layout(coloraxis_showscale=False)
             st.plotly_chart(fig, width="stretch",
                             config={"displayModeBar": False}, key="pb3_patch1")
-        elif score_global.empty:
-            aviso_lacuna("Régua de convicção indisponível para esta execução.",
-                         codigo="tela.b3.regua_conviccao_indisponivel")
-        else:
-            ultimo_ano = int(pd.to_numeric(score_global["Ano"], errors="coerce").max())
-            df_ano = score_global[
-                (score_global["Ano"] == ultimo_ano)
-                & (score_global["ticker"].isin(selecionados))
-            ].copy()
-            if df_ano.empty:
-                st.caption("Esta análise não está disponível no momento.")
-                aviso_lacuna("Nenhum ticker selecionado encontrado no score mais recente.",
-                             codigo="tela.portfolio_b3.regua_sem_ticker_no_score")
-            else:
-                smin = float(df_ano["Score_Ajustado"].min())
-                smax = float(df_ano["Score_Ajustado"].max())
-                df_ano["Convicção"] = (
-                    (df_ano["Score_Ajustado"] - smin) / ((smax - smin) + 1e-9) * 100
-                )
-                df_ano = df_ano.sort_values(
-                    ["Score_Ajustado", "ticker"], ascending=[False, True])
-                # Escala literal de propósito: o Plotly desenha em canvas e
-                # não resolve `var(--…)`. No tema claro quem converte é
-                # `design/tema_canvas.py`, que precisa do valor resolvido.
-                fig = px.bar(
-                    df_ano, x="ticker", y="Convicção", color="Convicção",
-                    color_continuous_scale=["#FC5C7D", "#F6C90E", "#00C896"],
-                    hover_data=["SETOR", "SEGMENTO", "Score_Ajustado"],
-                )
-                fig.update_layout(**_plot_layout(320))
-                fig.update_layout(coloraxis_showscale=False)
-                st.plotly_chart(fig, width="stretch",
-                                config={"displayModeBar": False}, key="pb3_patch1")
 
-    with st.expander("🧩 Patch 2 — Dominância", expanded=False):
-        if rota_valor:
-            st.caption("Quantas vezes a empresa foi líder do segmento pela nota "
-                       "do app. A rota de valor não exige isso; quem nunca foi "
-                       "líder não aparece.")
-        if lideres_global.empty:
-            aviso_lacuna("Mapa de dominância indisponível para esta execução.",
-                         codigo="tela.b3.mapa_dominancia_indisponivel")
-        else:
-            dom = (
-                lideres_global[lideres_global["ticker"].isin(selecionados)]
-                .groupby(["ticker", "SETOR", "SEGMENTO"], dropna=False)["Ano"]
-                .agg(["count", lambda s: ", ".join(map(str, sorted(set(s.astype(int)))))]).reset_index()
-            )
-            dom.columns = ["Ticker", "Setor", "Segmento", "Anos como líder", "Anos"]
-            dom = dom.sort_values("Anos como líder", ascending=False)
-            st.dataframe(dom, width="stretch", hide_index=True)
-
-    with st.expander("🧩 Patch 3 — Diversificação e Concentração", expanded=False):
+    with st.expander("🧩 Diversificação e Concentração", expanded=False):
         df_sel = pd.DataFrame(proximos_uniq)
         if df_sel.empty:
             aviso_lacuna("Diversificação indisponível.",
@@ -559,24 +316,7 @@ def _render_paineis_analiticos(
             c2.plotly_chart(fig_seg, width="stretch",
                             config={"displayModeBar": False}, key="pb3_patch3_seg")
 
-    with st.expander("🧩 Patch 4 — Benchmark do Segmento", expanded=False):
-        if rota_valor:
-            st.caption("Resultado medido da estratégia de líder no segmento de "
-                       "cada empresa; não mede a rota de valor, que tem a "
-                       "medição acima.")
-        rows = []
-        for p in proximos_uniq:
-            rows.append({
-                "Ticker": p["tk"],
-                "Setor": p.get("setor"),
-                "Segmento": p.get("segmento"),
-                "Rank score": p.get("rank_score"),
-                "Alfa vs Selic (%)": round(p["alpha_selic"], 1) if _finite(p.get("alpha_selic")) else None,
-                "Alfa vs Pesos Iguais (%)": round(p["alpha_ew"], 1) if _finite(p.get("alpha_ew")) else None,
-            })
-        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
-
-    with st.expander("🧩 Patch 5 — Qualidade das Empresas", expanded=False):
+    with st.expander("🧩 Qualidade das Empresas", expanded=False):
         _render_patch5_qualidade(proximos_uniq, df_precos_all)
 
 
@@ -609,7 +349,7 @@ def _fmt_ratio(v: object) -> str:
 def _avisar_proventos_velhos(dre_batch: dict) -> None:
     """A resposta da brapi que parou de renovar entra na fila de Restrições.
 
-    O crescimento dos dividendos do Patch 5 sai da coluna ``Dividendos`` de
+    O crescimento dos dividendos do quadro de qualidade sai da coluna ``Dividendos`` de
     ``load_demonstracoes_batch``; o ticker que a brapi deixou de renovar segue
     nela com o valor antigo. O mesmo aviso da Análise de Empresa.
     """
@@ -636,7 +376,7 @@ def _pos_class(v: object) -> str:
 def _render_patch5_qualidade(proximos_uniq: list[dict], df_precos_all: pd.DataFrame) -> None:
     if not proximos_uniq:
         st.caption("Esta análise não está disponível no momento.")
-        aviso_lacuna("Sem líderes finais para exibir no Patch 5.",
+        aviso_lacuna("Sem líderes finais para exibir o quadro de qualidade.",
                      codigo="tela.portfolio_b3.patch5_sem_lideres")
         return
 
@@ -668,11 +408,11 @@ def _render_patch5_qualidade(proximos_uniq: list[dict], df_precos_all: pd.DataFr
     nomes = {str(p.get("tk", "")).strip().upper(): p.get("nome") or p.get("tk") for p in proximos_uniq}
     if not tickers:
         st.caption("Esta análise não está disponível no momento.")
-        aviso_lacuna("Patch 5 indisponível: tickers inválidos.",
+        aviso_lacuna("Qualidade das empresas indisponível: tickers inválidos.",
                      codigo="tela.portfolio_b3.patch5_tickers_invalidos")
         return
 
-    with st.spinner("Carregando indicadores do Patch 5..."):
+    with st.spinner("Carregando indicadores das empresas..."):
         mult_batch = _db.load_multiplos_historico_batch(tuple(tickers))
         dre_batch = _db.load_demonstracoes_batch(tuple(tickers))
     _avisar_proventos_velhos(dre_batch)
@@ -693,7 +433,7 @@ def _render_patch5_qualidade(proximos_uniq: list[dict], df_precos_all: pd.DataFr
         """
         <div class="cf-header">
           <div>
-            <div class="cf-title">🏢 Patch 5 • Qualidade das Empresas</div>
+            <div class="cf-title">🏢 Qualidade das Empresas</div>
             <div class="cf-subtitle">Indicadores a partir do <strong>Supabase</strong> (financeiros e múltiplos) com fallback para <strong>yfinance</strong> (preços).</div>
           </div>
           <div><span class="cf-pill">Janela: 5 anos (quando houver)</span></div>
@@ -813,7 +553,7 @@ def _render_patch5_qualidade(proximos_uniq: list[dict], df_precos_all: pd.DataFr
 
     dfm = pd.DataFrame(rows)
     if dfm.empty:
-        aviso_lacuna("Sem dados suficientes para exibir o Patch 5.",
+        aviso_lacuna("Sem dados suficientes para exibir a qualidade das empresas.",
                      codigo="tela.b3.patch5_sem_dados")
         return
 
@@ -947,453 +687,13 @@ def _semear_perfil_padrao() -> None:
 # SAÚDE DAS SELECIONADAS — cruzamento entre a rota de segmentos e a de valor
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _render_resiliencia_medida(tickers: list[str], df_set: pd.DataFrame) -> None:
-    """Como cada selecionada se comportou nas recessões de 2015-16 e 2020.
-
-    Exibe, não decide. O teto de cíclicos continua na taxonomia setorial porque
-    são só duas recessões e a de 2020 teve formato atípico — favoreceu
-    exportador. Medido por setor em 30/07/2026, Materiais Básicos (0,89) sairia
-    MAIS resiliente que Utilidade Pública (0,87), e deixar isso reclassificar
-    afrouxaria justamente a proteção contra concentração em commodity.
-    """
-    from core.b3_cycle_evidence import (
-        FRAGIL,
-        RESILIENTE,
-        Resiliencia,
-        classificar_resiliencia,
-        divergencias_de_ciclo,
-    )
-    from core.b3_holdings_health import classify_cycle
-
-    try:
-        bruto = _db.load_resiliencia_ciclo()
-    except Exception:
-        return
-    if not bruto:
-        return
-
-    medidas = {
-        t: Resiliencia(t, d["razao"], d["margem_normal"], d["margem_crise"],
-                       d["anos"], classificar_resiliencia(d["razao"], d["anos"]))
-        for t, d in bruto.items()
-    }
-    presentes = [t for t in tickers if t in medidas and medidas[t].confiavel]
-    if not presentes:
-        return
-
-    mapa_setor: dict[str, str] = {}
-    if df_set is not None and not df_set.empty and "SETOR" in df_set.columns:
-        _ctk = "ticker" if "ticker" in df_set.columns else "Ticker"
-        if _ctk in df_set.columns:
-            mapa_setor = {str(r[_ctk]).upper(): str(r["SETOR"] or "")
-                          for _, r in df_set.iterrows()}
-
-    with st.expander("📉 Como se comportaram nas recessões (2015-16 e 2020)",
-                     expanded=False):
-        st.caption(
-            "Margem operacional mediana nos anos de recessão, dividida pela dos "
-            "anos normais, no histórico da própria empresa. Acima de 1,00, a "
-            "margem SUBIU na crise."
-        )
-        detalhe_tecnico(
-            "Isto informa e não altera o teto de cíclicos: são duas recessões, e "
-            "a de 2020 favoreceu exportador — por ela, commodity mediria como mais "
-            "defensiva que saneamento.",
-            codigo="portfolio_b3.resiliencia_limitacao")
-        linhas = []
-        for t in sorted(presentes, key=lambda x: -medidas[x].razao):
-            m = medidas[t]
-            rotulo = {RESILIENTE: "🟢 segurou", FRAGIL: "🔴 desabou"}.get(
-                m.classe, "🟡 intermediária")
-            linhas.append({
-                "Ticker": t,
-                "Setor (taxonomia)": classify_cycle(mapa_setor.get(t)),
-                "Margem normal": f"{m.margem_normal:.1%}",
-                "Margem na crise": f"{m.margem_crise:.1%}",
-                "Resiliência": f"{m.razao:.2f}",
-                "Leitura": rotulo,
-            })
-        st.dataframe(pd.DataFrame(linhas), hide_index=True,
-                     width="stretch")
-
-        tax = {t: classify_cycle(mapa_setor.get(t)) for t in presentes}
-        for tk, classe, m in divergencias_de_ciclo(tax, medidas):
-            st.info(
-                f"**{tk}** é {classe} pela taxonomia da B3, mas segurou a margem "
-                f"na crise ({m.razao:.2f}).",
-                icon="🔎")
-            detalhe_tecnico(
-                "O teto de cíclicos continua tratando como cíclica — evidência de "
-                "duas recessões não derruba estrutura, mas vale saber ao julgar a "
-                "concentração.",
-                codigo="portfolio_b3.resiliencia_divergencia_ciclo", entidade=str(tk))
-
-
-def _render_saude_da_carteira(tickers: list[str], df_mult_todos: pd.DataFrame,
-                              df_set: pd.DataFrame, taxa_selic_aa: float,
-                              pesos: dict[str, float] | None = None) -> None:
-    """Alerta sobre as empresas que a carteira REALMENTE escolheu.
-
-    Lacuna encontrada em 27/07/2026: a rota de segmentos aprovava um nome que a
-    rota de valor — na mesma tela — classificava como armadilha potencial
-    (payout de 318%, endividamento 3,2×), e nada avisava. Os gates existentes
-    são de SEGMENTO (margem vs Selic, resiliência dos líderes históricos) ou de
-    score; nenhum olhava solvência e dividendo da empresa escolhida.
-    """
-    from core.b3_holdings_health import ATENCAO, CRITICO, check_portfolio
-
-    if not tickers or df_mult_todos is None or df_mult_todos.empty:
-        return
-
-    mapa_setor: dict[str, str] = {}
-    if df_set is not None and not df_set.empty:
-        _col_tk = ("ticker" if "ticker" in df_set.columns
-                   else ("Ticker" if "Ticker" in df_set.columns else None))
-        if _col_tk and "SETOR" in df_set.columns:
-            mapa_setor = {str(r[_col_tk]).upper(): r["SETOR"]
-                          for _, r in df_set.iterrows()}
-
-    saude = check_portfolio(df_mult_todos, list(tickers), mapa_setor,
-                            selic=float(taxa_selic_aa), pesos=pesos)
-    if not saude.holdings:
-        return
-
-    st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                unsafe_allow_html=True)
-    _sec_hdr("🩺 Saúde das empresas selecionadas")
-    st.caption(
-        "Verificação da EMPRESA escolhida: dívida que cabe no caixa, dividendo "
-        "que se sustenta e retorno acima da renda fixa. O resultado é "
-        "comparado com o veredito da rota de valor. Os outros filtros da "
-        "carteira julgam o segmento, não a empresa."
-    )
-
-    k1, k2, k3, k4 = st.columns(4)
-    with k1:
-        card_metrica("Críticos", str(len(saude.criticos)))
-    with k2:
-        card_metrica("Atenção", str(len(saude.atencao)))
-    with k3:
-        # O rótulo diz a BASE porque o teto de ciclo limita peso: sem isso, um
-        # card em contagem e um teto em peso são grandezas diferentes exibidas
-        # como se fossem a mesma.
-        card_metrica(f"Cíclicos ({saude.base_medida})", f"{saude.pct_ciclico:.0%}")
-    with k4:
-        card_metrica(
-            f"Decisão de governo ({saude.base_medida})",
-            f"{saude.pct_regulado:.0%}",
-            positivo=(False if saude.pct_regulado >= 0.30 else None),
-            ajuda="Peso cuja receita ou preço depende de agência reguladora ou "
-                  "de controlador estatal. Nenhum indicador contábil desta tela "
-                  "mede esse risco.",
-        )
-
-    for alerta in saude.alertas:
-        st.warning(alerta, icon="⚠️")
-
-    _render_resiliencia_medida([h.ticker for h in saude.holdings], df_set)
-
-    for holding in saude.holdings:
-        if holding.nivel == CRITICO:
-            st.error(f"**{holding.ticker}** — {holding.resumo}", icon="🚨")
-        elif holding.nivel == ATENCAO:
-            st.warning(f"**{holding.ticker}** — {holding.resumo}", icon="⚠️")
-
-    if not saude.criticos and not saude.atencao and not saude.alertas:
-        st.success("Nenhum alerta de solvência, dividendo ou concentração.",
-                   icon="✅")
-    else:
-        st.caption(
-            "Estes alertas NÃO tiram ativos sozinhos: a decisão é sua. Eles "
-            "mostram a diferença entre as duas rotas no lugar onde você decide, "
-            "e não numa seção separada."
-        )
-
-
 # ══════════════════════════════════════════════════════════════════════════════
 # EVIDÊNCIA NO UNIVERSO — o teste que tem amplitude
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _render_evidencia_universo(resultados: list[dict]) -> None:
-    """Um teste com N>300 no lugar de 78 testes com mediana de 3 empresas.
-
-    O Rank-IC por segmento responde "este segmento tem sinal?" — pergunta que a
-    amostra brasileira não sustenta. Aqui a pergunta é "o meu score ordena
-    vencedores acima de perdedores no mercado?", que a mesma base responde com
-    amplitude real. As estimativas por segmento aparecem encolhidas em direção
-    ao universo, na medida da incerteza de cada uma.
-    """
-    from core.b3_evidence import A_FAVOR, CONTRA
-    from core.b3_pooled_evidence import (
-        SegmentSample,
-        pooled_yearly_ics,
-        shrink_segment_estimates,
-        universe_evidence,
-    )
-    from core.glossario import (
-        EFEITO_MINIMO_DETECTAVEL_AJUDA,
-        ajuda_rank_ic,
-        faixa_rank_ic,
-        leitura_rank_ic,
-    )
-
-    todos_pares: list[tuple] = []
-    for res in resultados:
-        todos_pares.extend(res.get("ic_pairs") or [])
-    if not todos_pares:
-        return
-
-    ics_universo = pooled_yearly_ics(todos_pares)
-    n_medio = (len(todos_pares) / len(ics_universo)) if ics_universo else 0.0
-    evidencia = universe_evidence(ics_universo, n_medio_ativos=n_medio)
-
-    st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                unsafe_allow_html=True)
-    _sec_hdr("🔬 Evidência no universo — o teste com amplitude")
-    detalhe_tecnico(
-        "Testar cada segmento isoladamente é inviável na B3: a mediana é de 3 "
-        "empresas por segmento. Este teste agrupa TODAS as empresas de cada ano "
-        "num único Rank-IC — mesma base, amplitude real, sem multiplicidade a "
-        "corrigir.",
-        codigo="portfolio_b3.evidencia_universo_metodo")
-
-    icone = {A_FAVOR: "✅", CONTRA: "❌"}.get(evidencia.estado, "🟡")
-    _ic_ok = np.isfinite(evidencia.ic_medio)
-    _faixa = faixa_rank_ic(evidencia.ic_medio) if _ic_ok else None
-    st.caption(
-        "Pergunta deste bloco: **a ordem que o score dá às empresas prevê a "
-        "ordem dos retornos do ano seguinte?** Em cada ano, as empresas são "
-        "ordenadas pelo score e, depois, pelo retorno que tiveram. O Rank-IC é "
-        "a correlação entre as duas ordens (−1 a +1, 0 = ordem aleatória)."
-    )
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        card_metrica("Rank-IC do universo",
-                     f"{evidencia.ic_medio:+.3f}" if _ic_ok else "—",
-                     delta=(f"ordenação {_faixa[0]}" if _faixa else None),
-                     ajuda=ajuda_rank_ic(evidencia.ic_medio if _ic_ok else None,
-                                         periodo="no ano seguinte"))
-    with c2:
-        card_metrica("valor-p",
-                     f"{evidencia.p_value:.3f}" if evidencia.p_value is not None else "—",
-                     delta="chance de ser acaso",
-                     ajuda="Probabilidade de um Rank-IC médio deste tamanho "
-                           "aparecer só por acaso, se o score não tivesse poder "
-                           "nenhum. Abaixo de 0,10 = aprovado neste app.")
-    with c3:
-        card_metrica("Anos × empresas/ano",
-                     f"{evidencia.anos} × ~{evidencia.n_medio_ativos:.0f}",
-                     delta="tamanho da amostra",
-                     ajuda="Quantos anos entraram na média e quantas empresas, "
-                           "em média, foram ordenadas em cada ano.")
-    with c4:
-        card_metrica("Efeito mín. detectável",
-                     f"{evidencia.efeito_minimo_detectavel:.3f}"
-                     if evidencia.efeito_minimo_detectavel is not None else "—",
-                     delta="detectado em 80% das vezes",
-                     ajuda=EFEITO_MINIMO_DETECTAVEL_AJUDA)
-    st.markdown(f"{icone} {evidencia.explicacao}")
-    _leitura = leitura_rank_ic(evidencia.ic_medio if _ic_ok else None,
-                               periodo="no ano seguinte")
-    if _leitura:
-        st.markdown(f"🧭 **Em português claro:** {_leitura}")
-    explicar_rank_ic(evidencia.ic_medio if _ic_ok else None, periodo="no ano seguinte")
-
-    amostras = [
-        SegmentSample(
-            key=f'{res["setor"]} · {res["segmento"]}',
-            ic_values=tuple(res.get("rank_ic_values") or []),
-            n_assets=float(res.get("n_empresas_medio") or 0.0),
-        )
-        for res in resultados
-    ]
-    encolhidas = shrink_segment_estimates(
-        amostras,
-        universe_mean=evidencia.ic_medio if np.isfinite(evidencia.ic_medio) else None,
-    )
-    if not encolhidas:
-        return
-
-    with st.expander(
-        "📐 Estimativas por segmento após empréstimo de força (empirical Bayes)",
-        expanded=False,
-    ):
-        st.caption(
-            "Cada segmento é puxado para a média do universo, na medida da "
-            "própria incerteza. Segmento com 3 empresas e IC alto quase some no "
-            "ajuste, porque isso é ruído. Com muitas empresas, o valor se "
-            "mantém. Sem observação, o segmento recebe a estimativa do universo, "
-            "que é a melhor leitura disponível e não uma reprovação. *IC bruto* = "
-            "Rank-IC medido só com as empresas do segmento. *IC encolhido* = o "
-            "mesmo valor depois de puxado para a média do universo."
-        )
-        tabela = pd.DataFrame([{
-            "Segmento": e.key,
-            "IC bruto": round(e.ic_bruto, 3) if e.ic_bruto is not None else None,
-            "IC encolhido": round(e.ic_encolhido, 3),
-            "Peso próprio (%)": round(e.peso_proprio * 100, 0),
-            "Anos medidos": e.anos,
-        } for e in encolhidas])
-        st.dataframe(
-            tabela.sort_values("IC encolhido", ascending=False),
-            hide_index=True, width="stretch",
-            height=min(420, 60 + 35 * len(tabela)),
-        )
-        _sem_dado = sum(1 for e in encolhidas if e.ic_bruto is None)
-        if _sem_dado:
-            detalhe_tecnico(
-                f"{_sem_dado} segmento(s) sem observação própria receberam a "
-                "estimativa do universo.",
-                codigo="portfolio_b3.evidencia_segmentos_sem_observacao")
-
-
 # ══════════════════════════════════════════════════════════════════════════════
 # ROTA DE VALOR — distorção de preço com disciplina de solvência
 # ══════════════════════════════════════════════════════════════════════════════
-
-def _render_rota_de_valor(df_mult_todos: pd.DataFrame, df_set: pd.DataFrame,
-                          taxa_selic_aa: float) -> None:
-    """Caminho paralelo ao dos segmentos, que não depende de amplitude.
-
-    A rota por segmento pergunta "meu processo de escolha tem skill comprovado?"
-    — pergunta que exige amplitude cross-seccional, e a B3 tem mediana de 3
-    empresas por segmento. Esta seção responde outra: "está barata frente ao
-    valor intrínseco E sobrevive para realizar esse valor?". Por isso continua
-    útil justamente quando a rota de segmentos fica muda.
-    """
-    from core.b3_value_route import (
-        ARMADILHA,
-        OPORTUNIDADE,
-        SEM_EVIDENCIA,
-        SEM_MARGEM,
-        ValuePolicy,
-        blocked_by_missing_data,
-        rank_value_opportunities,
-        route_summary,
-    )
-
-    st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                unsafe_allow_html=True)
-    _sec_hdr("💎 Rota de valor — distorção com solvência")
-    st.caption(
-        "Não depende de significância estatística nem de ter muitas empresas: "
-        "avalia empresa a empresa. O filtro de solvência (a empresa aguenta "
-        "pagar as dívidas) separa o preço baixo por engano da armadilha de "
-        "valor. Cerca de 20% das ações brasileiras perderam mais de 90% em 15 "
-        "anos."
-    )
-
-    if df_mult_todos is None or df_mult_todos.empty:
-        st.info("Esta análise não está disponível no momento.")
-        aviso_lacuna("Sem fundamentos carregados para avaliar a rota de valor.",
-                     codigo="tela.portfolio_b3.rota_valor_sem_fundamentos")
-        return
-
-    col1, col2, col3 = st.columns(3)
-    margem_min = col1.slider(
-        "Margem de segurança mínima (%)", 0, 100, 20, 5, key="pb3_vr_margem",
-        help="Quanto o valor justo (média de Graham e Bazin disponíveis) precisa "
-             "estar acima do preço. Não é a margem vs Selic da rota de segmentos.",
-    ) / 100.0
-    max_div = col2.slider(
-        "Endividamento máximo (dívida/PL)", 0.5, 5.0, 2.5, 0.5, key="pb3_vr_div")
-    min_liq = col3.slider(
-        "Liquidez corrente mínima", 0.5, 3.0, 1.0, 0.1, key="pb3_vr_liq")
-
-    policy = ValuePolicy(margem_minima=margem_min, max_endividamento=max_div,
-                         min_liquidez_corrente=min_liq)
-    ranked = rank_value_opportunities(df_mult_todos, policy=policy,
-                                      selic=float(taxa_selic_aa))
-    resumo = route_summary(ranked)
-
-    k1, k2, k3, k4 = st.columns(4)
-    with k1:
-        card_metrica("Oportunidades", str(resumo[OPORTUNIDADE]))
-    with k2:
-        card_metrica("Armadilhas barradas", str(resumo[ARMADILHA]))
-    with k3:
-        card_metrica("Sem desconto", str(resumo[SEM_MARGEM]))
-    with k4:
-        card_metrica("Sem evidência", str(resumo[SEM_EVIDENCIA]))
-
-    # load_setores devolve a coluna em MINÚSCULO ('ticker'); procurar 'Ticker'
-    # fazia o merge falhar em silêncio e Setor/Segmento saíam como None.
-    setores = pd.DataFrame(columns=["Ticker", "SETOR", "SEGMENTO"])
-    if df_set is not None and not df_set.empty:
-        _col_tk = ("ticker" if "ticker" in df_set.columns
-                   else ("Ticker" if "Ticker" in df_set.columns else None))
-        if _col_tk and {"SETOR", "SEGMENTO"}.issubset(df_set.columns):
-            setores = (df_set[[_col_tk, "SETOR", "SEGMENTO"]]
-                       .drop_duplicates(_col_tk)
-                       .rename(columns={_col_tk: "Ticker"}))
-
-    oportunidades = ranked[ranked["classificacao"] == OPORTUNIDADE]
-    if oportunidades.empty:
-        st.info(
-            "Nenhuma empresa tem o desconto exigido e, ao mesmo tempo, aguenta "
-            "suas dívidas nos parâmetros atuais. Na rota de segmentos a falta é "
-            "de prova estatística. Aqui a falta é de PREÇO baixo."
-        )
-    else:
-        show = oportunidades.merge(setores, on="Ticker", how="left")
-        # A margem é FRAÇÃO (1,97 = 197%). Formatar direto como "%.0f%%" exibia
-        # "2%" ao lado de uma explicação dizendo 197% — converter antes.
-        show["margem_valor"] = show["margem_valor"] * 100.0
-        cols = [c for c in ("Ticker", "SETOR", "SEGMENTO", "margem_valor",
-                            "valor_score", "forca_solvencia", "explicacao")
-                if c in show.columns]
-        st.dataframe(
-            show[cols].head(40).rename(columns={
-                "SETOR": "Setor", "SEGMENTO": "Segmento",
-                "margem_valor": "Margem de segurança",
-                "valor_score": "Score de valor",
-                "forca_solvencia": "Folga de solvência",
-                "explicacao": "Por quê"}),
-            hide_index=True, width="stretch",
-            column_config={
-                "Margem de segurança": st.column_config.NumberColumn(format="%.0f%%"),
-            },
-        )
-        st.caption(
-            "Score de valor = 60% desconto + 40% folga de solvência. A hora de "
-            "comprar continua sendo sua decisão: a rota mostra o que está barato "
-            "e aguenta, não quando comprar."
-        )
-
-    armadilhas = ranked[ranked["classificacao"] == ARMADILHA]
-    if not armadilhas.empty:
-        with st.expander(
-            f"🪤 Armadilhas de valor barradas ({len(armadilhas)}) — desconto sem solvência",
-            expanded=False,
-        ):
-            st.caption(
-                "Estas apareceriam como 'baratas' em qualquer filtro de múltiplos. "
-                "O gate de solvência é justamente o que as separa das oportunidades."
-            )
-            trap = armadilhas.copy()
-            trap["motivo"] = trap["falhas_solvencia"].apply(lambda v: "; ".join(v))
-            trap["margem_valor"] = trap["margem_valor"] * 100.0   # fração → %
-            st.dataframe(
-                trap[["Ticker", "margem_valor", "motivo"]].head(40).rename(columns={
-                    "margem_valor": "Valor justo acima do preço", "motivo": "Reprovação"}),
-                hide_index=True, width="stretch",
-                column_config={
-                    "Valor justo acima do preço": st.column_config.NumberColumn(format="%.0f%%"),
-                },
-            )
-
-    bloqueadas = blocked_by_missing_data(ranked, policy=policy)
-    if not bloqueadas.empty:
-        faltantes = bloqueadas.copy()
-        faltantes["falta"] = faltantes["criticos_ausentes"].apply(
-            lambda v: ", ".join(v))
-        aviso_lacuna(
-            f"Teses não julgadas por falta de dado ({len(bloqueadas)}): desconto "
-            "relevante, mas falta insumo crítico de solvência — "
-            + "; ".join(f"{r['Ticker']} ({r['falta']})"
-                        for _, r in faltantes.head(40).iterrows()),
-            codigo="tela.portfolio_b3.rota_valor_teses_sem_dado")
-
 
 def _render_b3_portfolio_version_history(key: str) -> None:
     """Histórico e restauração da carteira-modelo B3 (achado A-006).
@@ -1454,8 +754,8 @@ def render(show_header: bool = True) -> None:
         )
 
     st.caption(
-        "Escolha um perfil e clique em **Gerar portfólio B3**. A carteira padrão é a "
-        "rota de valor; as outras estratégias ficam no seletor que aparece depois."
+        "Escolha um perfil e clique em **Gerar portfólio B3**. O app monta a "
+        "carteira de ações com até 20 empresas, todas com o mesmo peso."
     )
     estrategia_referencia.nota("b3")
 
@@ -1475,12 +775,7 @@ def render(show_header: bool = True) -> None:
 
         with st.container(border=True):
             st.markdown("#### Simulação histórica")
-            left, right = st.columns(2)
-            aporte = left.number_input(
-                "Aporte mensal (R$)", 100.0, 50000.0, 1000.0, 100.0,
-                key="pb3_aporte",
-            )
-            ano_inicio = right.number_input(
+            ano_inicio = st.number_input(
                 "Ano início da reconstrução", 2010, 2022, _ANO_INICIO_DEFAULT, 1,
                 key="pb3_ano_ini",
             )
@@ -1499,104 +794,6 @@ def render(show_header: bool = True) -> None:
                      "próximo ano. Quando a empresa sai, a posição vira caixa pelo "
                      "último fechamento e é reinvestida no mês.",
             )
-
-        with st.container(border=True):
-            st.markdown("#### Aprovação dos segmentos")
-            left, right = st.columns(2)
-            _criterio = left.selectbox(
-                "Critério de aprovação",
-                ["Econômico (Brasil)", "Sinal fundamental (Rank-IC)", "Retorno de 24m (FDR)"],
-                key="pb3_criterio_aprov2",
-                help="Econômico (Brasil) — padrão dos perfis: o segmento passa se "
-                     "render mais que a Selic no histórico. Atenção: isso mede se o "
-                     "SEGMENTO rendeu mais que a renda fixa, não se a escolha das "
-                     "empresas dentro dele foi boa. A estatística só barra o sinal "
-                     "claramente anti-preditivo (o score ordenando ao contrário) e "
-                     "não exige prova de significância. Sinal fundamental "
-                     "(Rank-IC): o score precisa acertar a ORDEM dos retornos "
-                     "seguintes (correlação de ranking positiva), com "
-                     "significância. Isso pede muitas empresas, e a B3 tem poucas. "
-                     "Retorno de 24m (FDR): exige significância do retorno "
-                     "recente. É o critério mais frágil aqui.",
-            )
-            _janela_label = right.selectbox(
-                "Janela de validação",
-                ["~24 meses", "~36 meses", "Walk-forward (todos os ciclos)"],
-                key="pb3_janela_val",
-                help="Teste em período que o modelo não viu (fora da amostra). "
-                     "24 ou 36 meses = uma única janela, a mais recente. "
-                     "Walk-forward = repete o teste ao longo de TODO o histórico, "
-                     "usando só o que se sabia em cada data (vários cenários de "
-                     "mercado). É mais robusto e depende menos de um período recente "
-                     "fora do normal.",
-            )
-            criterio_modo = _criacao.modo_criterio(_criterio)
-            usar_gate_sinal = criterio_modo == "sinal"
-            walk_forward, janela_val_anos = _criacao.janela_validacao(_janela_label)
-            left, right = st.columns(2)
-            thr_selic = left.number_input(
-                "Margem mín. vs Selic · histórico (%)", 0.0, 500.0, 0.0, 5.0,
-                key="pb3_thr_selic_hist",
-                help="No modo 'Econômico (Brasil)' esta é a RÉGUA de aprovação: a "
-                     "estratégia precisa bater a Selic por esta margem no histórico "
-                     "(0 = empatar; 20 = ganhar 20% a mais que a renda fixa). Nos "
-                     "modos estatísticos serve só de diagnóstico.",
-            )
-            min_empresas_grupo = right.number_input(
-                "Mín. empresas por grupo", 1, 15, 5, 1,
-                key="pb3_min_empresas",
-                help="Segmentos com menos empresas elegíveis que este mínimo são "
-                     "juntados no subsetor. Assim há empresas suficientes para medir "
-                     "o poder preditivo (Rank-IC: se a ordem do score acerta a ordem "
-                     "dos retornos seguintes). Use 1 para desligar o agrupamento.",
-            )
-            left, right = st.columns(2)
-            uso_ew = left.selectbox(
-                "Piso de magnitude vs Pesos Iguais",
-                ["Apenas significância estatística", "Exigir margem mínima"],
-                key="pb3_ew_floor_mode2",
-                help="Decide se a estratégia precisa superar a carteira de Pesos "
-                     "Iguais pela margem ao lado. 'Apenas significância estatística' "
-                     "NÃO cobra piso nenhum sobre Pesos Iguais. No modo 'Econômico "
-                     "(Brasil)', o único teste estatístico é Rank-IC ≥ −0,05. Nos "
-                     "modos estatísticos, vale a significância do critério escolhido "
-                     "(Rank-IC ou retorno de 24m com FDR). Rank-IC = correlação, de "
-                     "−1 a +1, entre a ordem do score e a ordem dos retornos que as "
-                     "empresas tiveram depois. −0,05 é ordenar levemente ao "
-                     "contrário.",
-            )
-            thr_ew = right.number_input(
-                "Margem mín. vs Pesos Iguais (%)", 0.0, 300.0, 0.0, 5.0,
-                key="pb3_thr_ew_oos24",
-                help="Quanto a estratégia precisa render a mais que a carteira de "
-                     "Pesos Iguais. Vale só quando o campo ao lado for 'Exigir "
-                     "margem mínima'. No modo 'Econômico (Brasil)' usa o histórico "
-                     "inteiro; nos modos estatísticos, a janela de validação. "
-                     "Com ou sem este campo, TODOS os modos passam pelo teste de "
-                     "seleção: o excesso mensal sobre Pesos Iguais na validação vira "
-                     "um intervalo de 90%, e o intervalo inteiro abaixo de zero "
-                     "reprova.",
-            )
-            usar_ew_como_criterio = _criacao.usa_piso_ew(uso_ew)
-            exigir_vantagem_selecao = st.checkbox(
-                "Exigir vantagem de seleção comprovada (IC 90% do excesso sobre "
-                "Pesos Iguais acima de zero)",
-                value=False,
-                key="pb3_exigir_vantagem_sel",
-                help="Por padrão, o teste de seleção só REPROVA quando a validação "
-                     "mostra a seleção pior que comprar o segmento inteiro "
-                     "(intervalo todo abaixo de zero). Ligado, só passa quem mostra "
-                     "vantagem: o intervalo inteiro acima de zero. Com ~24 meses de "
-                     "validação, isso reprova a maioria dos segmentos. É a prova "
-                     "mais honesta de que 'a escolha acrescenta algo', mas não é a "
-                     "regra comum.",
-            )
-            with st.expander(_criacao.TITULO_APROVACAO):
-                _aprov = _criacao.textos_aprovacao(criterio_modo, usar_ew_como_criterio)
-                for _legenda in _aprov["legendas"]:
-                    st.caption(_legenda)
-                for _detalhe in _aprov["detalhes"]:
-                    detalhe_tecnico(_detalhe, codigo="portfolio_b3.modo_estatistico_amplitude")
 
         with st.container(border=True):
             st.markdown("#### Elegibilidade das empresas")
@@ -1629,175 +826,25 @@ def render(show_header: bool = True) -> None:
             min_mcap = _criacao.TAMANHOS[_liq_label]
             min_adtv = _criacao.LIQUIDEZES[_adtv_label]
             left, right = st.columns(2)
-            max_anos_lid = left.number_input(
-                "Máx. anos desde última liderança", 1, 20, 5, 1,
-                key="pb3_max_anos",
+            min_empresas_grupo = left.number_input(
+                "Mín. empresas por grupo", 1, 15, 5, 1,
+                key="pb3_min_empresas",
+                help="Segmentos com menos empresas que este mínimo são juntados com "
+                     "os vizinhos, para cada empresa ter com quem ser comparada. "
+                     "Use 1 para desligar o agrupamento.",
             )
-            min_anos_dre = right.number_input("Histórico mínimo de DRE (anos)", 4, 20, 10, 1,
-                                            key="pb3_min_anos_dre")
-            exigir_resiliencia = st.checkbox(
-                "Exigir resiliência (ROIC > risco-livre)",
-                value=False,
-                key="pb3_resiliencia",
-                help="Teste de resistência (método de Damodaran): além do sinal, "
-                     "as líderes do segmento precisam ter ROIC (retorno sobre o "
-                     "capital investido) acima da Selic, de forma constante ao "
-                     "longo dos ciclos. A Selic é o piso do custo do capital. É um "
-                     "filtro EXTRA: aprova menos segmentos e dá mais confiança. "
-                     "EFEITO COLATERAL medido em 29/07/2026: o corte por ROIC "
-                     "favorece setores que precisam de pouco capital e prejudica "
-                     "os REGULADOS. Só 20% das empresas de utilidade pública "
-                     "superam a Selic em 5 p.p., contra 27% das cíclicas. Com "
-                     "spread alto, este filtro tende a deixar a carteira mais "
-                     "dependente do ciclo da economia.",
-            )
-            thr_roic_spread_pct = st.number_input(
-                "Spread mín. ROIC − Selic (média, p.p.)", -20.0, 30.0, 0.0, 1.0,
-                key="pb3_roic_spread", disabled=not exigir_resiliencia,
-                help="Quanto o ROIC médio das líderes precisa superar a Selic, em "
-                     "pontos percentuais. 0 = apenas empatar; positivo = criar valor "
-                     "acima da renda fixa. Exige também ROIC > Selic na maioria dos anos.",
-            )
-            thr_roic_spread = float(thr_roic_spread_pct) / 100.0
-            st.checkbox(
-                "Piso absoluto de qualidade — reprova e substitui no mesmo segmento",
-                value=True,
-                key="pb3_piso_qualidade",
-                help="A carteira escolhe o LÍDER de cada segmento aprovado. Por "
-                     "isso a qualidade é medida DENTRO do segmento, nunca contra o "
-                     "mercado: uma empresa entre as 10% mais endividadas da bolsa "
-                     "pode entrar só por ser a melhor das suas pares. Ligado, quem "
-                     "a seção de Saúde marca como CRÍTICO é reprovado, e o PRÓXIMO "
-                     "do mesmo segmento fica com a vaga. Assim a mistura de setores "
-                     "não se perde. Se nenhum candidato do segmento passar, a vaga "
-                     "fica vazia e o app avisa, em vez de baixar a exigência sem "
-                     "dizer. A régua é a mesma da seção de Saúde. Dado que falta "
-                     "NUNCA reprova (uma holding não tem margem operacional "
-                     "própria).",
-            )
-            _quali_ok = quali_gate_disponivel()
-            st.checkbox(
-                "Parecer qualitativo (LLM) na seleção — veto com substituição",
-                value=_quali_ok,
-                disabled=not _quali_ok,
-                key="pb3_gate_quali",
-                help="Para cada líder escolhida pela estatística, o app monta um "
-                     "DOSSIÊ fixo (fundamentos de vários anos, dividendo recorrente "
-                     "e extraordinário, valuation calculado dos dados brutos, "
-                     "eventos societários da CVM e alertas de qualidade dos dados) e "
-                     "pede um parecer à IA. O veto é só para caso grave e "
-                     "documentado: a empresa sai, e o PRÓXIMO do ranking DO MESMO "
-                     "segmento fica com a vaga, com o motivo registrado. Vem DEPOIS "
-                     "da estatística e nunca altera score, FDR ou Rank-IC. Se a IA "
-                     "falhar, ninguém é vetado. Sem IA configurada, a opção fica "
-                     "desligada.",
+            min_anos_dre = right.number_input(
+                "Histórico mínimo de DRE (anos)", 4, 20, 10, 1,
+                key="pb3_min_anos_dre",
             )
 
-        with st.container(border=True):
-            st.markdown("#### Pesos e diversificação")
-            left, right = st.columns(2)
-            left.number_input(
-                "Teto por setor (%)", 20, 100, 100, 5,
-                key="pb3_teto_setor",
-                help="Peso máximo somado dos ativos de um MESMO setor da B3. "
-                     "Segmento não é setor: quatro segmentos podem estar em dois "
-                     "setores e correr o mesmo risco (indústria e commodities). "
-                     "FIIs e Empresas Americanas já tinham este teto; a carteira B3 "
-                     "não. 100% = desligado. Se o teto for impossível de cumprir "
-                     "(poucos setores), o app avisa em vez de furá-lo sem dizer.",
-            )
-            right.number_input(
-                "Teto para setores cíclicos (%)", 30, 100, 100, 5,
-                key="pb3_teto_ciclico",
-                help="Peso máximo somado dos ativos de setores CÍCLICOS (materiais "
-                     "básicos, bens industriais, consumo cíclico, petróleo e gás). "
-                     "Cíclico é o setor que sobe e cai com a economia. Limitar cada "
-                     "setor a 30% pode deixar a carteira 82% cíclica, se quase todos "
-                     "os setores forem cíclicos. 100% = desligado. Se faltarem "
-                     "empresas não cíclicas, o app avisa que o problema está na "
-                     "escolha das empresas, não nos pesos.",
-            )
-            left, right = st.columns(2)
-            cheapness_pct = left.number_input(
-                "Peso de barganha no score (%)", 0, 50, 0, 5,
-                key="pb3_cheapness",
-                help="Soma ao score de qualidade os múltiplos de preço (P/L, P/VP, "
-                     "EV/EBIT: menor = melhor). 0% = só qualidade (padrão). Ex.: 30% "
-                     "dá 30% de peso a 'estar barato' e 70% à qualidade. Serve para "
-                     "comprar boas empresas quando estão baratas.",
-            )
-            macro_mode = right.selectbox(
-                "Influência da economia nos pesos da carteira",
-                ["fundamental", "moderate", "scenario"],
-                index=1,
-                format_func={
-                    "fundamental": "Sem ajuste pela economia",
-                    "moderate": "Ajuste moderado (padrão)",
-                    "scenario": "Ajuste ampliado",
-                }.get,
-                key="pb3_macro_mode",
-                help=(
-                    "O peso é a fatia da carteira dedicada a cada empresa. O app "
-                    "pode ajustar essas fatias conforme o efeito estimado de juros, "
-                    "inflação e câmbio em cada setor.\n\n"
-                    "- **Sem ajuste pela economia** usa os pesos originais.\n"
-                    "- **Ajuste moderado (padrão)** limita a influência da economia.\n"
-                    "- **Ajuste ampliado** dá mais influência à economia do que o modo moderado.\n\n"
-                    "As empresas selecionadas e os limites de concentração são mantidos. "
-                    "Se o ajuste estiver indisponível, o app usa os pesos originais."
-                ),
-            )
-            cheapness_weight = float(cheapness_pct) / 100.0
-            cap_adaptativo = st.checkbox(
-                "Cap adaptativo (relaxa o teto por ativo quando faltam nomes)",
-                value=True,
-                key="pb3_cap_adaptativo",
-                help="O mercado da B3 é pequeno: muitos segmentos têm 2 ou 3 "
-                     "empresas, e um teto de 25% exige 4. Ligado, o teto por ativo "
-                     "sobe até ficar possível de cumprir (ex.: 2 empresas → até 50% "
-                     "cada). Assim some o erro de 'restrição impossível'. Desligado, "
-                     "vale o teto fixo (o padrão de um mercado grande).",
-            )
-            diversificar_corr = st.checkbox(
-                "Diversificar por correlação (reduz peso / substitui ativos correlacionados)",
-                value=True,
-                key="pb3_diversificar_corr",
-                help="Cada segmento escolhe seu líder olhando só para os PRÓPRIOS "
-                     "fundamentos, nunca para o que os outros segmentos já "
-                     "escolheram. Isso dá uma diversificação só de nome: 5 "
-                     "segmentos diferentes podem correr o mesmo risco (ex.: "
-                     "mineração + petroquímica + autopeças = mesmo ciclo de "
-                     "commodities). Ligado, a carteira final passa por dois "
-                     "ajustes. (1) No par mais correlacionado acima do limiar, a "
-                     "empresa mais fraca sai e entra a PRÓXIMA do ranking DO MESMO "
-                     "segmento, se isso baixar a correlação média. (2) Os pesos são "
-                     "refeitos pelo método de mínima variância (Ledoit-Wolf): "
-                     "ativos que ajudam pouco a diversificar perdem peso, mesmo "
-                     "sem serem trocados. Nunca troca entre segmentos diferentes: "
-                     "só desempata dentro do ranking do próprio segmento, como o "
-                     "filtro qualitativo já faz.",
-            )
-            left, right = st.columns(2)
-            corr_threshold = left.slider(
-                "Limiar de correlação p/ substituição (ρ)", 0.40, 0.90, 0.65, 0.05,
-                key="pb3_corr_threshold", disabled=not diversificar_corr,
-                help="Pares com correlação (valor absoluto) acima deste limiar "
-                     "disparam a tentativa de substituição do mais fraco dos dois.",
-            )
-            corr_alpha_pct = right.slider(
-                "Peso da nota fundamentalista no reajuste (%)", 0, 100, 60, 5,
-                key="pb3_corr_alpha", disabled=not diversificar_corr,
-                help="100% = pesos só pela nota e pelo orçamento do segmento "
-                     "(ignora a correlação). 0% = pesos só pela mínima variância "
-                     "(ignora a nota e busca o menor risco). 60% é o meio-termo: dá "
-                     "mais peso a quem pontuou melhor, mas reduz quem repete o "
-                     "risco de outro ativo.",
-            )
-            corr_alpha = float(corr_alpha_pct) / 100.0
-
-        mostrar_audit = st.checkbox(
-            "Mostrar segmentos aprovados", value=True, key="pb3_audit",
-        )
+    # Os demais números que o motor da base recebe não têm controle na tela:
+    # vêm do perfil e dos padrões (``PARAMETROS_FIXOS``), iguais aos da web.
+    _valores = _criacao.normalizar_valores({
+        _p["chave"]: st.session_state[_p["chave"]]
+        for _p in (*_criacao.PARAMETROS, *_criacao.PARAMETROS_FIXOS)
+        if _p["chave"] in st.session_state})
+    _params = _criacao.params_de_valores(_valores)
 
     rodar = st.button("Gerar portfólio B3", type="primary", key="pb3_rodar")
 
@@ -1835,8 +882,6 @@ def render(show_header: bool = True) -> None:
     df_set        = _universo.df_set
     df_mult_todos = _universo.df_mult_todos
     selic_macro   = _universo.selic_macro
-    _mapa_troca   = _universo.mapa_troca
-    _trocas       = _universo.trocas
     _doc_saidas   = _universo.doc_saidas
     _saidas_eleg  = _universo.saidas_eleg
     taxa_selic_aa = _universo.taxa_selic_aa
@@ -1845,24 +890,6 @@ def render(show_header: bool = True) -> None:
         # Sem mensagem: o botão de rodar está logo acima e diz o que fazer.
         # Repetir a instrução embaixo dele era ruído.
         return
-
-    # Gamma/cap/soft são os padrões do motor. Até 30/10/2026 a calibração
-    # walk-forward da Análise Avançada os gravava na sessão e esta tela os
-    # herdava: a mesma carteira saía diferente conforme o usuário tivesse ou não
-    # calibrado um segmento antes. A aba saiu e a herança com ela. Definidos FORA
-    # do `if rodar:` porque as seções de exibição (líderes do próximo ano) usam
-    # `cap` a cada rerun, mesmo sem reprocessar. A geração
-    # (core.b3_geracao_runner.gerar) usa os mesmos três padrões.
-    cap   = _CAP_DEF
-    # Teto por setor: 100% = desligado. Lido aqui (fora do `if rodar:`) pelo
-    # mesmo motivo dos demais — as seções de exibição usam a cada rerun.
-    teto_setor = float(st.session_state.get("pb3_teto_setor", 100)) / 100.0
-    teto_ciclico = float(st.session_state.get("pb3_teto_ciclico", 100)) / 100.0
-
-    # Selic do backtest sem futuro: a média da série inteira entrava como
-    # caixa de anos sem observação (look-ahead, auditoria app4). taxa_selic_aa
-    # segue para o valuation de HOJE, onde a média é premissa declarada.
-    selic_hist = _selic_sem_futuro(selic_macro, pd.Timestamp.now().year)
 
     if rodar:
         _barra: list = []
@@ -1875,14 +902,14 @@ def render(show_header: bool = True) -> None:
 
         _geracao = _runner.gerar(
             _universo,
-            aporte=aporte,
+            aporte=_params["aporte_mensal"],
             ano_inicio=ano_inicio,
             min_anos_dre=min_anos_dre,
             min_empresas_grupo=min_empresas_grupo,
-            janela_val_anos=janela_val_anos,
-            cheapness_weight=cheapness_weight,
-            walk_forward=walk_forward,
-            cap_adaptativo=cap_adaptativo,
+            janela_val_anos=_params["janela_val_anos"],
+            cheapness_weight=_params["cheapness_weight"],
+            walk_forward=_params["walk_forward"],
+            cap_adaptativo=_params["cap_adaptativo"],
             carregar_precos=lambda *a, **k: _batch_yf_precos_mensais(*a, **k),
             avisar_fonte_precos=lambda df, alvo: _avisar_fonte_precos(df, alvo),
             etapa=lambda texto: st.spinner(texto),
@@ -1892,7 +919,6 @@ def render(show_header: bool = True) -> None:
             _barra[0].empty()
         resultados      = _geracao.resultados
         df_precos_all   = _geracao.df_precos_all
-        hist_batch      = _geracao.hist_batch
         df_mult_todos   = _geracao.df_mult_todos
         quality_summary = _geracao.quality_summary
         audit_recon     = _geracao.audit_recon
@@ -1905,37 +931,20 @@ def render(show_header: bool = True) -> None:
         guardar_fonte_do_resultado_b3("pb3_fonte_reserva")
         st.session_state["pb3_df_set"]     = _geracao.df_set_atual
         st.session_state["pb3_precos_all"] = df_precos_all
-        # Carteira ampla "nota + fatores" (opção do seletor; padrão de 20/11 a
-        # 26/11/2026): o histórico de fundamentos não fica na sessão, então ela se forma
-        # aqui, no Rodar. Falha nela não derruba a rodada: a seção diz que falta.
-        try:
-            from core.b3_portfolio_presets import PRESETS as _PRESETS_NF
-            from core.b3_portfolio_presets import identificar_perfil as _perfil_nf
-            _perfil_rodada = _perfil_nf({
-                _ch: st.session_state.get(_ch)
-                for _pr in _PRESETS_NF.values() for _ch in _pr.valores})
-            st.session_state[_nota_fatores.CHAVE_ESTADO] = _nota_fatores.formar_hoje(
-                resultados, df_precos_all, hist_batch, perfil=_perfil_rodada)
-        except Exception as exc:  # noqa: BLE001 -- seção opcional, nomeada na tela
-            logger.warning("carteira nota + fatores indisponivel (%s)", exc)
-            st.session_state.pop(_nota_fatores.CHAVE_ESTADO, None)
-            _perfil_rodada = None
-        # Carteira "rota de valor" (estratégia padrão desde 26/11/2026): lê o
-        # quadro de decisão enriquecido, gêmeo do `quadro_decisao_pit` que a
-        # medição da §29 usou, com a Selic do ano anterior à safra.
+        # A carteira da tela: até 20 empresas pela rota de valor. Lê o quadro de
+        # decisão enriquecido, gêmeo do `quadro_decisao_pit` da medição, com a
+        # Selic do ano anterior à safra.
         try:
             _ano_rv = int(pd.Timestamp.now().year)
-            st.session_state[_rota_valor.CHAVE_ESTADO] = _rota_valor.formar_hoje(
-                resultados, df_mult_todos,
-                selic=_rota_valor.selic_da_safra(selic_macro, _ano_rv, taxa_selic_aa),
-                perfil=_perfil_rodada or "")
-            st.session_state[_lista_estudo.CHAVE_ESTADO] = _lista_estudo.estado_do_estudo(
-                st.session_state[_rota_valor.CHAVE_ESTADO],
-                _universo.adtvs, _universo.parados_hoje)
-        except Exception as exc:  # noqa: BLE001 -- seção opcional, nomeada na tela
+            st.session_state[_rota_valor.CHAVE_ESTADO] = _lista_estudo.carteira_da_tela(
+                _rota_valor.formar_hoje(
+                    resultados, df_mult_todos,
+                    selic=_rota_valor.selic_da_safra(selic_macro, _ano_rv, taxa_selic_aa),
+                    perfil=_criacao.estado_perfil(st.session_state)["ativo"] or ""),
+                _universo.adtvs, _universo.parados_hoje, _geracao.df_set_atual)
+        except Exception as exc:  # noqa: BLE001 -- nomeada na tela pelo render
             logger.warning("carteira rota de valor indisponivel (%s)", exc)
             st.session_state.pop(_rota_valor.CHAVE_ESTADO, None)
-            st.session_state.pop(_lista_estudo.CHAVE_ESTADO, None)
         st.session_state["pb3_quality_summary"] = quality_summary
         st.session_state["pb3_quality_audit"]   = audit_recon
         st.session_state["pb3_hist_audit"]      = hist_audit
@@ -1967,13 +976,13 @@ def render(show_header: bool = True) -> None:
                 _params_validation = {
                     "score_version": SCORE_VERSION,
                     "model_schema_version": MODEL_SCHEMA_VERSION,
-                    "approval_mode": criterio_modo,
-                    "validation_window": _janela_label,
-                    "walk_forward": bool(walk_forward),
+                    "approval_mode": _params["criterio_modo"],
+                    "validation_window": _valores["pb3_janela_val"],
+                    "walk_forward": bool(_params["walk_forward"]),
                     "start_year": int(ano_inicio),
                     "minimum_income_history_years": int(min_anos_dre),
                     "minimum_companies_group": int(min_empresas_grupo),
-                    "cheapness_weight": float(cheapness_weight),
+                    "cheapness_weight": float(_params["cheapness_weight"]),
                     "minimum_market_cap": float(min_mcap),
                     "rebalance_month": int(_REBAL_MONTH),
                     "delisted_included": bool(_saidas_eleg),
@@ -1983,7 +992,8 @@ def render(show_header: bool = True) -> None:
                     engine=_eng_validation,
                     methodology_version=str(MODEL_SCHEMA_VERSION),
                     score_version=SCORE_VERSION,
-                    validation_mode=("walk_forward" if walk_forward else _janela_label),
+                    validation_mode=("walk_forward" if _params["walk_forward"]
+                                     else _valores["pb3_janela_val"]),
                     input_params=_params_validation,
                     result_summary=_summary_validation,
                     status="completed" if resultados else "blocked",
@@ -2005,7 +1015,6 @@ def render(show_header: bool = True) -> None:
     df_precos_all = st.session_state.get("pb3_precos_all", pd.DataFrame())
     quality_summary = st.session_state.get("pb3_quality_summary", {})
     hist_audit = st.session_state.get("pb3_hist_audit", pd.DataFrame())
-    entry_guard = st.session_state.get("pb3_entry_guard", {})
 
     # Resultados ficam em session_state e sobrevivem a deploys. Execuções feitas
     # antes do overhaul (holdout OOS + FDR) não têm as chaves _oos e quebrariam o
@@ -2021,10 +1030,8 @@ def render(show_header: bool = True) -> None:
         ):
             st.session_state.pop(_k, None)
         st.info(
-            "O método mudou: agora há uma janela de teste com dados que o modelo "
-            "não viu, um controle de falsos positivos e o poder de previsão "
-            "(Rank-IC). Clique em **Gerar portfólio B3** para "
-            "recalcular com o novo modelo."
+            "A forma de montar a carteira mudou. Clique em **Gerar portfólio B3** "
+            "para refazer."
         )
         return
 
@@ -2038,728 +1045,19 @@ def render(show_header: bool = True) -> None:
 
     aviso_resultado_da_reserva_b3("pb3_fonte_reserva", "gere o portfólio")
     _registrar_qualidade_dos_fundamentos(quality_summary, hist_audit)
-    # A guarda de entrada filtra as recomendações abaixo; se o score ou o
-    # risco dela saiu degradado, a tela precisa dizer — antes ficava só no log.
-    _avisar_degradacoes(st.session_state.get("pb3_entry_guard_df", pd.DataFrame()))
-    _avisar_segmentos_sem_resiliencia(resultados)
-
     # Saneamento por scraping (Fundamentus/Status Invest) DESCONTINUADO (2026-07):
     # fundamentos vêm exclusivamente do market.* (brapi) — não há o que sanear
     # por fonte externa; ausência = N/D (rank neutro). O expander foi removido.
 
-    # ── FILTROS DE APROVAÇÃO ──────────────────────────────────────────────────
-    ano_atual = pd.Timestamp.now().year
-
-    _aprovacao.marcar_fdr(resultados)
-
-    def _aprovado(res: dict) -> bool:
-        # A regra mora em core/b3_aprovacao_segmento.py, que a web também
-        # usa para escolher a base das safras.
-        return _aprovacao.aprovado(
-            res, ano_atual=ano_atual, criterio_modo=criterio_modo,
-            usar_gate_sinal=usar_gate_sinal, thr_selic=thr_selic, thr_ew=thr_ew,
-            usar_ew_como_criterio=usar_ew_como_criterio,
-            exigir_vantagem_selecao=exigir_vantagem_selecao,
-            max_anos_lid=max_anos_lid, exigir_resiliencia=exigir_resiliencia,
-            thr_roic_spread=thr_roic_spread)
-
-    aprovados  = [r for r in resultados if _aprovado(r)]
-    reprovados = [r for r in resultados if not _aprovado(r)]
-
-    # ── CUSTO DO FILTRO DE RESILIÊNCIA ───────────────────────────────────────
-    # Medido em 29/07/2026 rodando o motor sem navegador: com o filtro
-    # DESLIGADO a carteira saiu com 10 nomes e 23% defensivos; ligado a 5 p.p.,
-    # caiu para 6 nomes e 83% cíclicos. Não é bug — é o corte por ROIC pesando
-    # contra setores regulados (só 20% das utilities superam a Selic em 5 p.p.,
-    # contra 27% das cíclicas). O usuário precisa VER esse custo, não deduzi-lo.
-    if exigir_resiliencia and resultados:
-        from core.b3_holdings_health import classify_cycle
-
-        def _sem_resiliencia(res: dict) -> bool:
-            _rs = float(res.get("roic_spread_mean", float("nan")))
-            _hr = float(res.get("roic_hit_rate", float("nan")))
-            reprova_rs = (not np.isfinite(_rs)) or _rs < thr_roic_spread
-            reprova_hr = np.isfinite(_hr) and _hr < 0.5
-            return reprova_rs or reprova_hr
-
-        _cortados = [r for r in reprovados if _sem_resiliencia(r)]
-        if _cortados:
-            _por_classe: dict[str, int] = {}
-            for _res in _cortados:
-                _classe = classify_cycle(_res.get("setor"))
-                _por_classe[_classe] = _por_classe.get(_classe, 0) + 1
-            _def = _por_classe.get("defensivo", 0)
-            _cic = _por_classe.get("ciclico", 0)
-            _detalhe = (f" — {_def} defensivo(s) e {_cic} cíclico(s)"
-                        if (_def or _cic) else "")
-            st.info(
-                f"**Custo do filtro de resiliência**: {len(_cortados)} segmento(s) "
-                f"reprovado(s) por ROIC abaixo de Selic + {thr_roic_spread:.0%}"
-                f"{_detalhe}. O corte por ROIC prejudica setores REGULADOS "
-                "(utilidade pública, saneamento), cujo retorno tem limite por "
-                "contrato de concessão. Desligue o filtro para comparar a "
-                "carteira sem ele.",
-                icon="🔎")
-
-    # ── AUDITORIA DE SEGMENTOS: a tabela saiu da tela ─────────────────────────
-    # Pedido do dono do projeto (30/10/2026). A aprovação acima é a mesma; o
-    # que a tabela declarava sobre os limites dela vai para Configurações →
-    # Restrições.
-    cobertura_validacao_total = PITCoverage()
-    for resultado in resultados:
-        cobertura = resultado.get("pit_coverage_validacao")
-        if isinstance(cobertura, PITCoverage):
-            cobertura_validacao_total = cobertura_validacao_total + cobertura
-    if cobertura_validacao_total.cobertura_medida < 1.0:
-        detalhe_tecnico(
-            "A aprovação quantitativa dos segmentos permanece uma "
-            "diligência/simulação metodológica na parcela sem vintage medido; "
-            "não é validação point-in-time integral.",
-            codigo="portfolio_b3.validacao_pit_parcial")
-    if criterio_modo == "economico":
-        _modo_txt = (
-            "**Critério: Econômico (Brasil).** A aprovação é ECONÔMICA e medida "
-            "no **histórico cheio** — ou seja, **dentro da amostra** (*in-sample*): "
-            "a estratégia precisa bater a Selic pela margem configurada e, se o "
-            "piso vs Pesos Iguais estiver ligado, também o ingênuo 1/N. É robusto "
-            "a amostra pequena e adequado a mercado instável, mas **não é prova "
-            "fora da amostra**: parte da margem pode ser ajuste ao passado. A "
-            "estatística vira **guarda-corpo** — só reprova sinal claramente "
-            "anti-preditivo (Rank-IC < −0,05); **não exige** significância. "
-            "⚠️ Para medir quanto do resultado é ajuste ao passado, rode também "
-            "em **Sinal fundamental (Rank-IC)** e compare os aprovados."
-        )
-    elif usar_gate_sinal:
-        _modo_txt = (
-            "**Critério: Sinal fundamental (Rank-IC).** A aprovação exige que o poder "
-            "preditivo (Rank-IC) seja estatisticamente significativo — **valor-p do "
-            "sinal abaixo de 10%** — medido em muitos anos × nomes (macro-neutro, alto "
-            "poder). São **três** desfechos, não dois: **(1)** valor-p abaixo de 10% → "
-            "aprova; **(2)** valor-p de 10% ou mais → não aprova, porque o Rank-IC "
-            "médio não se distingue do acaso nesta amostra; **(3)** **sem valor-p** → "
-            "os Rank-ICs anuais não variaram o bastante entre si para estimar o "
-            "erro-padrão, então **o teste não chegou a ser feito**. No terceiro caso o "
-            "segmento também não é aprovado — um critério que exige prova positiva não "
-            "aprova sem teste —, mas isso é **ausência de medição, não evidência "
-            "contra**: o segmento fica 🟡 *Inconclusivo (sem significância)*, nunca "
-            "❌ *Reprovado (evidência contra)* por esse motivo. "
-            "O valor-p do retorno de 24m vira **diagnóstico** e não reprova."
-        )
-    else:
-        _modo_txt = (
-            "**Critério: Retorno de 24m (FDR).** A aprovação exige **q-valor ≤ 10%** "
-            "após o controle de falsos positivos de Benjamini-Hochberg sobre o retorno "
-            "recente. Mais frágil: penaliza empresas boas num ciclo macro adverso."
-        )
-    _resil_txt = (
-        " **+ Resiliência (Damodaran):** também exige ROIC das líderes acima da "
-        "Selic (piso do custo de capital) — na média (spread mínimo configurado) e "
-        "em pelo menos metade dos anos — para separar deterioração real de "
-        "adversidade conjuntural."
-        if exigir_resiliencia else ""
-    )
-    _wf_txt = (
-        " **Validação: walk-forward.** As margens e o valor-p do retorno cobrem "
-        "TODO o histórico point-in-time (vários regimes), não só os últimos meses."
-        if walk_forward else ""
-    )
-    _comum_txt = (
-        " Todos os modos exigem liderança recente e passam pelo teste de "
-        "seleção: excesso mensal sobre Pesos Iguais na validação com intervalo "
-        "de 90% inteiro abaixo de zero reprova"
-        + (" — e, com a opção ligada, só aprova intervalo inteiro acima de zero."
-           if exigir_vantagem_selecao else ".")
-        if criterio_modo == "economico" else
-        " Os modos estatísticos exigem ainda pelo menos 2 anos de poder preditivo "
-        "(Rank-IC) com média positiva, bater os Pesos Iguais do segmento e "
-        "liderança recente; segmentos sem retornos mensais úteis ficam reprovados "
-        "por dados insuficientes."
-    )
-    detalhe_tecnico(_modo_txt + _comum_txt + _resil_txt + _wf_txt,
-                    codigo="portfolio_b3.criterio_de_aprovacao")
-    # A tabela que mostrava o efeito mínimo detectável saiu da tela; o limite
-    # do teste continua valendo e segue registrado em Restrições.
-    detalhe_tecnico(
-        "O teste de poder preditivo (Rank-IC) por segmento tem efeito mínimo "
-        "detectável alto: com mediana de 3 empresas por segmento na B3, fica "
-        "cego para efeitos moderados.",
-        codigo="portfolio_b3.efeito_minimo_detectavel")
-
-    # ── SEGMENTOS APROVADOS ───────────────────────────────────────────────────
-    if aprovados and mostrar_audit:
-        st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                    unsafe_allow_html=True)
-        _sec_hdr(f"✅ Segmentos Aprovados ({len(aprovados)})")
-        for res in sorted(aprovados,
-                          key=lambda r: _margem_pct(r["val_est"], r["val_selic"]),
-                          reverse=True):
-            _bloco_segmento(res, df_set, thr_selic, thr_ew, max_anos_lid)
-
-    # ── EVIDÊNCIA NO UNIVERSO (amplitude real, sem multiplicidade) ───────────
-    _render_evidencia_universo(resultados)
-
-    # ── ESTRATÉGIA: rota de valor é a padrão (decisão de 26/11/2026) ─────────
-    # A escolha vem antes do portão qualitativo: a rota de valor e a nota +
-    # fatores não passam por ele, e abrir a aba na padrão não gasta chamada
-    # de LLM. A líder de cada segmento continua inteira atrás da terceira opção.
-    st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                unsafe_allow_html=True)
-    _estrategia = _nota_fatores.escolher_estrategia()
-    _nota_fatores.render_comparacao()
-    if _estrategia == _nota_fatores.ESTRATEGIA_ROTA_VALOR:
-        _rota_rota_valor(
-            aprovados or resultados, df_precos_all,
-            selic_hist=selic_hist, taxa_selic_aa=taxa_selic_aa,
-            resultados=resultados, df_set=df_set,
-        )
-        return
-    if _estrategia == _nota_fatores.ESTRATEGIA_NOTA_FATORES:
-        _rota_nota_fatores(
-            aprovados or resultados, df_precos_all,
-            selic_hist=selic_hist, taxa_selic_aa=taxa_selic_aa,
-            resultados=resultados, df_set=df_set,
-        )
-        return
-
-    # ── EMPRESAS LÍDERES PARA O PRÓXIMO ANO ──────────────────────────────────
-    st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                unsafe_allow_html=True)
-    _sec_hdr(f"📋 Empresas líderes para o próximo ano ({ano_atual})")
-    st.caption(f"Apenas segmentos aprovados · Para compra em {ano_atual}")
-    # Filtro nota + fatores (em teste, 22/11/2026): os piores 30% do sinal do
-    # universo não entram; o próximo do mesmo segmento herda a vaga. Desligado
-    # por padrão até a medição fora da amostra mostrar ganho.
-    _filtro_nf_ligado, _piores_nf = _nota_fatores.escolher_filtro_lider()
-    _barra_nf = _piores_nf.__contains__ if _piores_nf else None
-    filtro_nf_log: list[dict] = []
-
-    # ── Gate qualitativo: pré-avalia as candidatas com barra de progresso ────
-    # (as avaliações são cacheadas — reruns e substitutos reaproveitam)
-    quali_log: dict = {"vetados": [], "substituicoes": [], "ressalvas": {},
-                       "nao_avaliados": {}, "avisos_ancoragem": {}}
-    _gate_ativo = bool(st.session_state.get("pb3_gate_quali")) and quali_gate_disponivel()
-    # Piso absoluto de qualidade (determinístico, sem rede). Ligado por padrão:
-    # sem ele o app entrega o líder do segmento seja ele qual for, e a única
-    # defesa é o usuário ler a seção de saúde.
-    piso_log: dict = {"reprovados": [], "substituicoes": [], "sem_substituto": [],
-                "afrouxado_por_viabilidade": []}
-    _piso_ativo = bool(st.session_state.get("pb3_piso_qualidade", True))
-    intel_log: dict = veredito.novo_log_selecao()
-    if aprovados:
-        # Pré-avalia as candidatas do portão da Inteligência: a primeira
-        # montagem lê fundamentos, valuation e notícias de cada uma.
-        _pend_i = []
-        for res in aprovados:
-            _rp = sorted(res["score_proximo"].items(),
-                         key=lambda x: (-float(x[1]), str(x[0])))
-            _pend_i += [(str(t), res.get("setor")) for t, _ in _rp[:2]]
-        _cache_i = st.session_state.get("pb3_intel_cache", {})
-        _pend_i = [(t, s_) for t, s_ in dict.fromkeys(_pend_i)
-                   if t.upper().replace(".SA", "") not in _cache_i]
-        if _pend_i:
-            with st.spinner("Inteligência dos Ativos: avaliando "
-                            f"{len(_pend_i)} candidatas…"):
-                for _tk, _st in _pend_i:
-                    try:
-                        _intel_avaliar_cached(_tk, _st)
-                    except Exception:  # noqa: BLE001 - o portão nomeia a falha
-                        pass
-    if _gate_ativo and aprovados:
-        _pend: list[str] = []
-        for res in aprovados:
-            _rp = sorted(res["score_proximo"].items(),
-                         key=lambda x: (-float(x[1]), str(x[0])))
-            if _rp:
-                _pend.append(str(_rp[0][0]))
-                _tm = res.get("ticker_maior_part")
-                if _tm and str(_tm) != str(_rp[0][0]):
-                    _pend.append(str(_tm))
-        _pend = [t for t in dict.fromkeys(_pend)
-                 if t not in st.session_state.get("pb3_quali_cache", {})]
-        if _pend:
-            _pg = st.progress(0, text="Parecer qualitativo (LLM) das líderes…")
-            for _i, _tk in enumerate(_pend):
-                _pg.progress(_i / len(_pend), text=f"Parecer qualitativo: {_tk}…")
-                _quali_avaliar_cached(_tk)
-            _pg.empty()
-
-    # Seleção, orçamento e duplicatas: ponto único em core.b3_lider_selecao,
-    # o mesmo que a web usa (sem o portão de LLM, que só a tela chama).
-    _logs = _lider.LogsLider(piso=piso_log, intel=intel_log,
-                             filtro_nf=filtro_nf_log, quali=quali_log)
-    proximos = _lider.selecionar_por_segmento(
-        aprovados, entry_guard=entry_guard, df_mult_todos=df_mult_todos,
-        df_set=df_set, taxa_selic_aa=float(taxa_selic_aa), ano_atual=ano_atual,
-        max_anos_lid=int(max_anos_lid), piso_ativo=_piso_ativo,
-        piores_nf=_piores_nf,
-        avaliador_intel=lambda tk, setor: _intel_avaliar_cached(tk, setor),
-        logs=_logs,
-        gate_quali=((lambda sel, rk, pp, lbl: _aplicar_gate_qualitativo(
-            sel, rk, entry_guard, pp, lbl, quali_log, exclui_extra=_barra_nf))
-            if _gate_ativo else None),
-        parecer_quali=lambda tk: st.session_state.get("pb3_quali_cache", {}).get(tk),
-    )
-    proximos_uniq = _lider.orcamento_e_dedup(proximos)
-
-    # ── PISO DE NEGOCIABILIDADE POR CLASSE ───────────────────────────────────
-    # ANTES da correlação, porque dali em diante o ticker é usado para buscar
-    # série de preços: trocar depois mediria a correlação de um papel que não
-    # está na carteira.
-    #
-    # Sem toggle, de propósito. Os perfis existem porque parâmetro demais degrada
-    # a carteira em silêncio; este não tem contrapartida a calibrar — troca ON
-    # por PN da MESMA empresa quando a irmã negocia muito mais. A tese não muda,
-    # só a facilidade de sair. Nunca exclui ativo: isso sim custaria
-    # diversificação e seria decisão do usuário.
-    _giro: dict = {}
-    _irmas: dict = {}
-    if proximos_uniq:
-        try:
-            _giro = _db.load_giro_diario(trocas=_trocas)
-            # o código substituído ainda ativo não é classe irmã do atual
-            _irmas = _troca.dobrar_irmas(_db.load_classes_irmas(), _mapa_troca)
-        except Exception:  # noqa: BLE001 - dado ausente não decide, mas é nomeado
-            logger.exception("Giro diário/classes irmãs indisponíveis; piso de "
-                             "negociabilidade não aplicado")
-            _giro, _irmas = {}, {}
-    _vetados_quali = _lider.vetados_do_gate(quali_log)
-    proximos_uniq, liq_trocas, liq_avisos = _lider.aplicar_liquidez(
-        proximos_uniq, _giro, _irmas, df_mult_todos=df_mult_todos,
-        df_set=df_set, taxa_selic_aa=float(taxa_selic_aa), barra_nf=_barra_nf,
-        vetados_quali=_vetados_quali,
-    )
-
-    # ── DIVERSIFICAÇÃO POR CORRELAÇÃO ────────────────────────────────────────
-    # A seleção por segmento é decidida sem olhar para os OUTROS segmentos —
-    # produz diversificação nominal (segmentos distintos, mesmo fator de risco
-    # macro). Aqui, sobre a lista já deduplicada: (1) troca o mais fraco de um
-    # par muito correlacionado pelo próximo do ranking do MESMO segmento, se
-    # isso reduzir a correlação média; (2) repondera por min-variance
-    # (Ledoit-Wolf), encolhendo quem carrega risco redundante mesmo sem sair
-    # da carteira. Ponto único em core.b3_lider_selecao.aplicar_correlacao.
-    proximos_uniq, corr_log, corr_diag = _lider.aplicar_correlacao(
-        proximos_uniq, aprovados, df_precos_all, entry_guard,
-        ativo=bool(diversificar_corr), threshold=corr_threshold,
-        alpha=corr_alpha, cap=cap, barra_nf=_barra_nf,
-        vetados_quali=_vetados_quali,
-    )
-    if _gate_ativo:
-        _lider.marcar_entradas_sem_parecer(quali_log, corr_log, proximos_uniq)
-
-    # Limites que não fecham NÃO trocam mais a carteira pela composição para
-    # revisão (decisão do usuário de 16/11/2026): a tela fica na rota normal,
-    # com os líderes dos segmentos aprovados, e diz quais limites ficaram de
-    # fora. A revisão escolhe por outra regra (uma por segmento, inclusive dos
-    # reprovados), que nenhuma medição cobre. Os pesos aqui seguem a conta de
-    # `core.b3_oos_carteira.montar_carteira`: poucos ativos para o cap -> sem
-    # projeção, normalizado; tetos que não fecham -> o que a projeção conjunta
-    # devolve, normalizado. Como a carteira relaxada não pode ser salva, a
-    # medição OOS (achado D1: poucos ativos desde a oos-carteira-2.4.0, tetos
-    # desde a 2.6.0) conta a safra relaxada nos DOIS casos como CAIXA a Selic;
-    # estes pesos entram só na sensibilidade. A regra mora em
-    # `core.b3_oos_carteira.carteira_salvavel`, que espelha o `disabled` do
-    # botão de salvar abaixo. A revisão fica só para quando não sobra nenhum
-    # líder.
-    # A rota de revisão mostra a composição possível e, em seguida, os MESMOS
-    # painéis analíticos da rota normal. De 10/09 a 13/11/2026 ela dava
-    # `return` logo após os cards, e a tela perdia os Patches 1-5, o desempenho
-    # da safra vigente e as safras ano a ano contra Selic/EW sem aviso nenhum.
-    _args_revisao = dict(
-        resultados=resultados, aprovados=aprovados, proximos_uniq=proximos_uniq,
-        df_mult_todos=df_mult_todos, df_set=df_set, entry_guard=entry_guard,
-        cap=cap, teto_setor=float(teto_setor), teto_ciclico=float(teto_ciclico),
-        taxa_selic_aa=float(taxa_selic_aa),
-        vetados={item["tk"] for item in quali_log["vetados"]},
-        df_precos_all=df_precos_all, selic_hist=selic_hist,
-    )
-    _lim = _lider.aplicar_limites(
-        proximos_uniq, cap=cap, teto_setor=float(teto_setor),
-        teto_ciclico=float(teto_ciclico), df_set=df_set,
-        corr_aplicado=bool(corr_diag.get("aplicado")),
-    )
-    _required_global = _lim.required_global
-    _portfolio_viavel = _lim.portfolio_viavel
-    _limites_relaxados = _lim.limites_relaxados
-    for _aviso in _lim.avisos_tetos:
-        st.warning(_aviso, icon="⚠️")
-
-    if not proximos_uniq:
-        _rota_revisao(**_args_revisao)
-        return
-
-    _rota_relaxada = bool(_limites_relaxados)
-    if _rota_relaxada:
-        st.warning(_lider.texto_relaxada(proximos_uniq, _limites_relaxados),
-                   icon="⚠️")
-
-    # ── CAMADA MACRO LOCAL ────────────────────────────────────────────────
-    # É aplicada depois da correlação e novamente projetada nos mesmos tetos.
-    # Assim, o contexto não escolhe empresas nem enfraquece restrições.
-    # A regra mora em core.b3_lider_selecao.aplicar_macro, a mesma da web.
-    macro_snapshot = None
-    macro_turnover = 0.0
-    macro_fonte = None
-    if proximos_uniq and _portfolio_viavel and not _rota_relaxada:
-        _macro = _lider.aplicar_macro(
-            proximos_uniq, modo=macro_mode, cap=cap, teto_setor=float(teto_setor),
-            teto_ciclico=float(teto_ciclico), fonte_macro=get_macro_source,
-            carregar_snapshot=load_portfolio_macro_snapshot)
-        macro_snapshot = _macro.snapshot
-        macro_turnover = _macro.turnover
-        macro_fonte = _macro.fonte
-        for warning in _macro.avisos:
-            aviso_lacuna("Projeção macro: " + str(warning),
-                         codigo="tela.portfolio_b3.projecao_macro_aviso")
-        st.session_state["pb3_macro_snapshot"] = macro_snapshot
-
-    if proximos_uniq and not _rota_relaxada:
-        if macro_snapshot is None:
-            aviso_lacuna(
-                _lider.MACRO_INDISPONIVEL,
-                codigo="tela.portfolio_b3.camada_macro_indisponivel")
-        else:
-            st.info(_lider.MACRO_NAO_PREVISAO)
-            detalhe_tecnico(
-                _lider.texto_macro_fonte(_macro, descrever_fonte_macro(macro_fonte)),
-                codigo="portfolio_b3.macro_fonte_corte")
-            from functools import partial
-
-            from core.macro_data.b3_weights import apply_b3_macro
-            from design.macro_portfolio import render_historical_macro_path
-
-            render_historical_macro_path(
-                asset_class="b3",
-                holdings=pd.DataFrame(proximos_uniq).rename(columns={
-                    "tk": "symbol", "setor": "sector", "peso": "weight",
-                }),
-                symbol_column="symbol", sector_column="sector",
-                score_column="score", mode=macro_mode,
-                key="b3_portfolio_macro_history",
-                rebuild=partial(apply_b3_macro, cap=cap, sector_cap=float(teto_setor),
-                                cyclical_cap=float(teto_ciclico)),
-                signature_context={"caps": [cap, teto_setor, teto_ciclico],
-                                   "snapshot": macro_snapshot.snapshot_id},
-            )
-
-    _constraint_warnings = sorted({
-        warning
-        for result in resultados
-        for warning in (result.get("constraint_warnings") or [])
-    })
-    if _constraint_warnings:
-        detalhe_tecnico(
-            f"Restrições inviáveis em {len(_constraint_warnings)} combinação(ões): "
-            "esses casos usaram a carteira de Pesos Iguais apenas dentro do "
-            "diagnóstico do segmento. O limite máximo por ativo é reaplicado à "
-            "carteira global antes de salvar.\n"
-            + "\n".join(_constraint_warnings[:100]),
-            codigo="portfolio_b3.restricoes_inviaveis")
-
-    if proximos_uniq:
-        _render_cards_empresas(proximos_uniq, ano_atual)
-    else:
-        st.info("Nenhum líder identificado com os parâmetros atuais.")
-
-    if _piores_nf:
-        _nota_fatores.render_trocas_filtro(filtro_nf_log, len(_piores_nf))
-        for _t in filtro_nf_log:
-            if not _t.get("entra"):
-                aviso_lacuna(
-                    _nota_fatores.aviso_vaga_perdida(_t),
-                    codigo="tela.portfolio_b3.filtro_nf_vaga_sem_substituto",
-                    entidade=_t["segmento"], nivel="warning")
-
-    # ── PISO ABSOLUTO: a seção de transparência saiu da tela ─────────────────
-    # Pedido do dono do projeto (30/10/2026). Quem entrou pelo piso, ou por
-    # afrouxamento, segue etiquetado no card da líder; o que o card não mostra
-    # — o afrouxamento por segmento e a vaga que ficou sem substituto — vai
-    # para Configurações → Restrições, para não virar silêncio.
-    if _piso_ativo:
-        for _msg_afr in _avisos_afrouxamento_piso(piso_log):
-            aviso_lacuna(_msg_afr, codigo="tela.portfolio_b3.piso_afrouxado",
-                         nivel="warning")
-        for vazio in piso_log["sem_substituto"]:
-            aviso_lacuna(
-                f"Segmento {vazio['segmento']} ficou sem representante: "
-                f"{vazio['tk']} foi reprovado pelo piso de qualidade e nenhum "
-                "candidato do mesmo segmento passou.",
-                codigo="tela.portfolio_b3.piso_vaga_sem_substituto",
-                entidade=vazio["segmento"], nivel="warning")
-
-    # ── PORTÃO DA INTELIGÊNCIA: a seção de transparência saiu da tela ────────
-    # Mesmo pedido e mesmo critério do piso: a troca segue no card da líder;
-    # a vaga que o veto esvaziou e o nome que entrou sem ser avaliado vão
-    # para Configurações → Restrições.
-    for vazio in intel_log["vagas_vazias"]:
-        aviso_lacuna(
-            f"Segmento {vazio['segmento']} ficou sem representante: "
-            f"{vazio['sai']} foi barrado pela Inteligência dos Ativos e nenhum "
-            "candidato do mesmo segmento passou.",
-            codigo="tela.portfolio_b3.inteligencia_vaga_vazia",
-            entidade=vazio["segmento"], nivel="warning")
-    for indisp in intel_log["indisponiveis"]:
-        detalhe_tecnico(f"Avaliação indisponível: {indisp['erro']}",
-                        codigo="inteligencia.portao_avaliacao_indisponivel",
-                        entidade=str(indisp["tk"]))
-
-    # ── SAÚDE DAS SELECIONADAS (cruza as duas rotas) ─────────────────────────
-    _render_saude_da_carteira(
-        [item["tk"] for item in proximos_uniq] if proximos_uniq else [],
-        df_mult_todos, df_set, taxa_selic_aa,
-        # Pesos JÁ projetados pelos tetos (project_dual_capped roda acima), que
-        # é o que torna a concentração comparável com o limite configurado.
-        pesos={item["tk"]: float(item.get("peso") or 0.0)
-               for item in (proximos_uniq or [])},
-    )
-
-    # ── TRANSPARÊNCIA DO GATE QUALITATIVO ────────────────────────────────────
-    if _gate_ativo:
-        st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                    unsafe_allow_html=True)
-        _sec_hdr("🧠 Gate qualitativo (parecer LLM) — vetos e substituições")
-        st.caption(
-            "Vem DEPOIS do ranking estatístico. A IA lê o dossiê fixo "
-            "(fundamentos, dividendo recorrente e extraordinário, eventos "
-            "societários da CVM e alertas sobre os dados) e só veta caso grave "
-            "e documentado. Quem entra no lugar é o próximo do ranking do MESMO "
-            "segmento. Nada aqui altera score, FDR ou Rank-IC. Se a IA falhar, "
-            "ninguém é vetado, mas ninguém é aprovado também: o ativo fica "
-            "marcado como não avaliado."
-        )
-        if quali_log["nao_avaliados"]:
-            st.warning(
-                f"{len(quali_log['nao_avaliados'])} ativo(s) da carteira NÃO "
-                "foram avaliados pelo portão: "
-                + ", ".join(f"**{_tk}**" for _tk in quali_log["nao_avaliados"])
-                + ". Estão na carteira só pela estatística.",
-                icon="⚠️")
-            for _tk, _mot in quali_log["nao_avaliados"].items():
-                detalhe_tecnico(f"Não avaliado pelo portão (parecer LLM indisponível): {_mot}",
-                                codigo="portfolio_b3.gate_nao_avaliado", entidade=str(_tk))
-        if not (quali_log["vetados"] or quali_log["substituicoes"]
-                or quali_log["ressalvas"] or quali_log["nao_avaliados"]):
-            st.markdown("✅ Nenhum veto ou ressalva — todas as líderes "
-                        "estatísticas passaram no parecer qualitativo.")
-        for v in quali_log["vetados"]:
-            st.markdown(f"❌ **{v['tk']}** ({v['segmento']}) — vetada: "
-                        f"{v['motivo'] or 'sem motivo declarado'}")
-        for s in quali_log["substituicoes"]:
-            st.markdown(f"🔁 **{s['entra']}** herda a vaga de **{s['sai']}** "
-                        f"({s['segmento']})")
-        if quali_log["ressalvas"]:
-            with st.expander(
-                f"⚠️ Aprovadas com ressalva ({len(quali_log['ressalvas'])})",
-                expanded=False,
-            ):
-                for _tk, _mot in quali_log["ressalvas"].items():
-                    st.markdown(f"• **{_tk}**: {_mot}")
-        # Conferência dos números do parecer (LLM-A9): alerta, não veto -- o
-        # portão é fail-open e a classificação acima não muda por isso.
-        _avisos_anc = quali_log.get("avisos_ancoragem") or {}
-        for _tk, _aviso in _avisos_anc.items():
-            detalhe_tecnico(
-                f"Parecer com número a conferir: {_aviso}",
-                codigo="portfolio_b3.gate_numero_a_conferir", entidade=str(_tk))
-
-    # ── TRANSPARÊNCIA DO PISO DE NEGOCIABILIDADE ─────────────────────────────
-    for _av in liq_avisos:
-        aviso_lacuna(str(_av), codigo="tela.portfolio_b3.piso_negociabilidade_aviso")
-    if liq_trocas:
-        st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                    unsafe_allow_html=True)
-        from core.b3_liquidity import formata_reais as _liq_reais
-        _sec_hdr("💧 Negociabilidade — troca de classe da mesma empresa")
-        st.caption(
-            "O filtro de porte olha o valor de mercado da EMPRESA, que é o mesmo "
-            "para todas as classes de ação. Por isso uma ordinária que quase não "
-            "negocia passava junto com a companhia. Aqui a carteira troca para a "
-            "classe irmã mais negociada da mesma empresa. A tese não muda, só a "
-            "facilidade de entrar e sair. Nenhum ativo é excluído por falta de "
-            "liquidez (facilidade de negociar)."
-        )
-        for _t in liq_trocas:
-            _cA, _cB = st.columns(2)
-            with _cA:
-                card_metrica(f"Saiu · {_t['sai']}",
-                             f"R$ {_liq_reais(_t['giro_sai'] / 1000)} mil/dia",
-                             positivo=False)
-            with _cB:
-                card_metrica(f"Entrou · {_t['entra']}",
-                             f"R$ {_liq_reais(_t['giro_entra'] / 1000)} mil/dia",
-                             delta=f"{_t['giro_entra'] / max(_t['giro_sai'], 1.0):.0f}× mais negociável",
-                             positivo=True)
-        if liq_trocas:
-            st.caption(
-                "A troca NÃO resolve tudo: ordinária e preferencial diferem no "
-                "direito a voto e no tag-along (a venda do controle com a mesma "
-                "oferta aos minoritários). Aqui a escolha é pela facilidade de "
-                "negociar, não pelos direitos de sócio."
-            )
-
-    # ── TRANSPARÊNCIA DA DIVERSIFICAÇÃO POR CORRELAÇÃO ───────────────────────
-    if diversificar_corr and proximos_uniq:
-        st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                    unsafe_allow_html=True)
-        _sec_hdr("🔗 Diversificação por correlação")
-        if corr_diag.get("motivo_pulado"):
-            aviso_lacuna(
-                f"Diversificação por correlação não aplicada: "
-                f"{corr_diag['motivo_pulado']}. A carteira segue com os pesos "
-                "de orçamento por segmento, sem ajuste de correlação — trate "
-                "como não verificada quanto a risco redundante entre segmentos.",
-                codigo="tela.portfolio_b3.diversificacao_correlacao_nao_aplicada")
-        elif corr_diag.get("aplicado"):
-            st.caption(
-                "Vem DEPOIS da estatística e do parecer qualitativo, sobre a "
-                "lista final. Nunca troca ativos entre segmentos diferentes: "
-                "só desempata dentro do ranking do próprio segmento, como o "
-                "filtro qualitativo já faz."
-            )
-            _d_corr = (corr_diag["avg_corr_apos_substituicao"]
-                       - corr_diag["avg_corr_antes"])
-            _d_div = corr_diag["div_index_depois"] - corr_diag["div_index_antes"]
-            _mcol1, _mcol2 = st.columns(2)
-            with _mcol1:
-                card_metrica(
-                    "Correlação média da seleção",
-                    f"{corr_diag['avg_corr_apos_substituicao']:.2f}",
-                    delta=(f"{_d_corr:+.2f} vs "
-                           f"{corr_diag['avg_corr_antes']:.2f} antes"),
-                    # Correlação MENOR é melhor: queda diversifica.
-                    positivo=(None if abs(_d_corr) < 5e-3 else _d_corr < 0),
-                    ajuda="Média dos pares de correlação (Pearson, retornos "
-                          "mensais) entre os ativos finais. Quanto menor, menos "
-                          "os ativos repetem o mesmo risco.",
-                )
-            with _mcol2:
-                card_metrica(
-                    "Índice de diversificação (1−HHI)",
-                    f"{corr_diag['div_index_depois']:.2f}",
-                    delta=(f"{_d_div:+.2f} vs "
-                           f"{corr_diag['div_index_antes']:.2f} antes"),
-                    positivo=(None if abs(_d_div) < 5e-3 else _d_div > 0),
-                    ajuda="0 = tudo num único ativo; perto de 1 = peso bem "
-                          "espalhado entre os ativos da carteira.",
-                )
-            # O NOME do otimizador (slsqp etc.) não diz nada a quem investe.
-            # O que importa é se os pesos são confiáveis: só avisa quando NÃO
-            # são, e em português.
-            if corr_diag.get("markowitz_method") and not corr_diag.get("markowitz_convergiu"):
-                detalhe_tecnico(
-                    "O ajuste fino de pesos não convergiu — a carteira usa uma "
-                    "aproximação. Os ativos escolhidos não mudam; só a divisão "
-                    "entre eles fica menos precisa.",
-                    codigo="portfolio_b3.markowitz_nao_convergiu")
-            if corr_diag.get("reponderacao_pulada"):
-                detalhe_tecnico(
-                    f"{corr_diag['reponderacao_pulada']} — os pesos vieram só da "
-                    "substituição de ativos, sem ajuste fino.",
-                    codigo="portfolio_b3.reponderacao_pulada")
-            if corr_log:
-                for s in corr_log:
-                    st.markdown(
-                        f"🔁 **{s['entra']}** herda a vaga de **{s['sai']}** "
-                        f"({s['segmento']}) — correlação {s['rho']:.2f}"
-                    )
-            else:
-                st.markdown("✅ Nenhuma substituição necessária — nenhum par "
-                            f"da seleção passou de ρ={corr_threshold:.2f}.")
-            _pares_restantes = corr_diag.get("pares_alta_correlacao_restantes") or []
-            if _pares_restantes:
-                with st.expander(
-                    f"⚠️ Pares ainda correlacionados após o ajuste ({len(_pares_restantes)})",
-                    expanded=False,
-                ):
-                    st.caption(
-                        "Não havia substituto no próprio segmento, ou a troca não "
-                        "baixava a correlação média. O peso desses ativos já "
-                        "foi reduzido pelo ajuste de mínima variância, mas o risco "
-                        "continua. Considere não comprar os dois juntos."
-                    )
-                    for tk_a, tk_b, rho in _pares_restantes:
-                        st.markdown(f"• **{tk_a}** × **{tk_b}**: ρ = {rho:.2f}")
-
-    if proximos_uniq:
-        st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                    unsafe_allow_html=True)
-        _sec_hdr(_b3_grav.TITULO)
-        st.caption(_b3_grav.LEGENDA)
-        params_modelo = _b3_grav.params_modelo(
-            cap=cap, ano=ano_atual, thr_selic=thr_selic, thr_ew=thr_ew,
-            uso_ew=uso_ew, max_anos_lideranca=max_anos_lid, aporte=aporte,
-            ano_inicio=ano_inicio, min_anos_dre=min_anos_dre,
-            n_resultados=len(resultados), n_aprovados=len(aprovados),
-            quality_summary=quality_summary, gate_ativo=_gate_ativo,
-            filtro_nf_ligado=bool(_piores_nf),
-            filtro_nf_versao=_nota_fatores.nf.VERSAO_FILTRO_LIDER,
-            filtro_nf_log=filtro_nf_log, quali_log=quali_log, intel_log=intel_log,
-            diversificar_corr=diversificar_corr, corr_threshold=corr_threshold,
-            corr_alpha=corr_alpha, corr_log=corr_log, macro_mode=macro_mode,
-            macro_snapshot=macro_snapshot, macro_turnover=macro_turnover,
-        )
-        metrics_modelo = _b3_grav.metrics_modelo(
-            proximos_uniq, aprovados, corr_diag,
-            macro_snapshot=macro_snapshot, macro_turnover=macro_turnover,
-        )
-        c_save, c_info = st.columns([1, 3], gap="medium")
-        with c_save:
-            # Grava no on_click, antes do rerun: com ``if st.button`` o clique
-            # só valia quando o script chegava a esta linha, e trocar de tela
-            # antes disso perdia a gravação sem erro (design/gravacao_carteira.py).
-            st.button(
-                _b3_grav.ROTULO_SALVAR,
-                type="primary",
-                key="pb3_save_model",
-                disabled=not _b3_grav.pode_salvar(_portfolio_viavel, _rota_relaxada),
-                on_click=_gravacao.ao_clicar_gravar(
-                    "pb3_save_model",
-                    lambda: save_b3_portfolio_model(
-                        proximos_uniq,
-                        params=params_modelo,
-                        metrics=metrics_modelo,
-                        name=_b3_grav.nome_modelo(ano_atual),
-                    ),
-                    sucesso=_b3_grav.SALVAR_SUCESSO,
-                    falha=_b3_grav.SALVAR_FALHA,
-                ),
-            )
-            _gravacao.mostrar_resultado("pb3_save_model")
-        with c_info:
-            _r1, _r2, _r3 = st.columns(3)
-            with _r1:
-                card_metrica("Empresas selecionadas", str(len(proximos_uniq)),
-                             accent="#4A9EFF")
-            with _r2:
-                card_metrica("Segmentos aprovados", str(len(aprovados)),
-                             accent="#4A9EFF")
-            with _r3:
-                card_metrica("Score médio",
-                             _b3_grav.texto_score_medio(metrics_modelo["score_medio"]),
-                             accent="#4A9EFF")
-        _render_b3_portfolio_version_history("pb3_save_model")
-
-    # Carteira final exposta para auditoria automatizada (scripts/audit_portfolio_b3.py
-    # varre configurações e verifica invariantes). Só leitura — nada aqui muda a
-    # carteira; a exposição é o que permite testar o motor sem navegador.
-    st.session_state["pb3_carteira_final"] = [
-        {"tk": item.get("tk"), "peso": float(item.get("peso") or 0.0)}
-        for item in (proximos_uniq or [])
-    ]
-
-    _render_analises_da_carteira(
-        resultados, aprovados, proximos_uniq, df_precos_all,
-        selic_hist=selic_hist, taxa_selic_aa=taxa_selic_aa,
-    )
+    _rota_rota_valor(resultados, df_precos_all, df_set=df_set)
 
 
 def _render_cards_empresas(itens: list[dict], ano_atual: int,
-                           motivo_padrao: str = "Líder do segmento") -> None:
+                           motivo_padrao: str = "Rota de valor") -> None:
     """Cartões das empresas da carteira, três por linha: logo, ticker, nome
     e motivos.
 
-    Função única da líder e da rota de valor (28/11/2026): até então os
-    cartões só existiam no corpo da líder, e a rota de valor, padrão desde
-    26/11, mostrava só a tabela. Item sem motivo mostra ``motivo_padrao``.
+    Item sem motivo mostra ``motivo_padrao``.
     """
     for i in range(0, len(itens), 3):
         cols_p = st.columns(3, gap="small")
@@ -2822,164 +1120,12 @@ def _render_distribuicao_setorial(proximos_uniq: list[dict]) -> None:
                     config={"displayModeBar": False}, key="pb3_pie")
 
 
-def _render_analises_da_carteira(
-    resultados: list[dict],
-    aprovados: list[dict],
-    proximos_uniq: list[dict],
-    df_precos_all: pd.DataFrame,
-    *,
-    selic_hist: dict[int, float],
-    taxa_selic_aa: float,
-    safras_base: list[dict] | None = None,
-) -> None:
-    """Painéis analíticos que acompanham qualquer carteira desta aba.
-
-    Patches 1-5, desempenho da safra vigente, safras ano a ano contra Selic e
-    Pesos Iguais e a metodologia. É chamada pela rota normal e pela rota de
-    revisão (`_rota_revisao`): as duas mostram os mesmos painéis, a começar
-    pela distribuição setorial.
-    """
-    _render_distribuicao_setorial(proximos_uniq)
-    _render_paineis_analiticos(resultados, proximos_uniq, df_precos_all)
-
-    # ── DESEMPENHO PARCIAL ANO ATUAL ─────────────────────────────────────────
-    if proximos_uniq and "pb3_precos_all" not in st.session_state:
-        st.session_state["pb3_precos_all"] = st.session_state.get(
-            "pb3_precos_all", pd.DataFrame()
-        )
-
-    st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                unsafe_allow_html=True)
-    _hoje_vig = pd.Timestamp.now()
-    _safra_vig = safra_vigente_em(_hoje_vig)
-    _ini_vig, _fim_vig = janela_de_vigencia(_safra_vig)
-    _sec_hdr(
-        f"📈 Desempenho da safra {_safra_vig} "
-        f"(balanços de {ano_base_do_score(_safra_vig)})"
-    )
-    st.caption(
-        f"Aportes mensais de R$1.000 desde **abril/{_safra_vig}**, quando a "
-        f"safra entrou em vigor. A janela vai até {_fim_vig:%m/%Y}. Antes de "
-        "abril a carteira não existia: os balanços do ano-base só ficam "
-        "públicos até 31/03. Começar em janeiro mostraria o resultado de "
-        "uma carteira que ninguém poderia ter montado."
-    )
-    detalhe_tecnico(
-        "Look-ahead residual: a carteira aqui simulada usa o piso de "
-        "liquidez e a diversificação por correlação com dados de hoje, "
-        "não de abril. A distorção é a do intervalo abril→hoje, não a do ano "
-        "inteiro — mas não é zero.",
-        codigo="portfolio_b3.safra_vigente_lookahead_residual")
-
-    if proximos_uniq:
-        tks_prox = tuple(sorted({p["tk"] for p in proximos_uniq}))
-        df_prec_prox = _batch_yf_precos_mensais(tks_prox, period="1y")
-        _avisar_fonte_precos(df_prec_prox, "a simulação do ano vigente")
-
-        if not df_prec_prox.empty:
-            df_ano = df_prec_prox[
-                (df_prec_prox.index >= _ini_vig) & (df_prec_prox.index <= _fim_vig)
-            ].copy()
-            if not df_ano.empty:
-                aporte_sim  = 1000.0
-                taxa_m_sim  = (1 + taxa_selic_aa) ** (1 / 12) - 1
-                # Portfolio sugerido: igual weight entre os proximos_uniq
-                cotas_pf: dict[str, float]   = {tk: 0.0 for tk in tks_prox if tk in df_ano.columns}
-                cotas_selic: float            = 0.0
-                rows_perf: list[dict]         = []
-
-                for dt, row in df_ano.iterrows():
-                    cotas_selic = cotas_selic * (1 + taxa_m_sim) + aporte_sim
-                    disp = [tk for tk in cotas_pf
-                            if pd.notna(row.get(tk)) and float(row.get(tk, 0) or 0) > 0]
-                    if disp:
-                        for tk in disp:
-                            cotas_pf[tk] += aporte_sim / len(disp) / float(row[tk])
-                    val_pf = sum(
-                        cotas_pf[tk] * float(row[tk])
-                        for tk in cotas_pf
-                        if pd.notna(row.get(tk)) and float(row.get(tk, 0) or 0) > 0
-                    )
-                    rows_perf.append({"Data": dt,
-                                      "Estratégia de Aporte": val_pf,
-                                      "Tesouro Selic": cotas_selic})
-
-                df_perf = pd.DataFrame(rows_perf)
-                if not df_perf.empty:
-                    st.markdown(
-                        f'<div style="font-weight:700;font-size:0.9rem;'
-                        f'color:var(--app-text);margin-bottom:8px;">'
-                        f'Safra {_safra_vig} — abril/{_safra_vig} em diante</div>',
-                        unsafe_allow_html=True,
-                    )
-                    melt_p = df_perf.melt("Data", var_name="Carteira",
-                                          value_name="Valor acumulado (R$)")
-                    fig_perf = px.line(
-                        melt_p, x="Data", y="Valor acumulado (R$)", color="Carteira",
-                        color_discrete_map={
-                            "Estratégia de Aporte": _COR_INF,
-                            "Tesouro Selic":        _COR_ALT,
-                        },
-                    )
-                    fig_perf.update_traces(line_width=2)
-                    fig_perf.update_layout(**_plot_layout(360))
-                    st.plotly_chart(fig_perf, width="stretch",
-                                    config={"displayModeBar": False},
-                                    key="pb3_perf_chart")
-            else:
-                st.caption("Esta análise não está disponível no momento.")
-                aviso_lacuna(
-                    f"Sem preços mensais na janela da safra {_safra_vig} "
-                    f"(a partir de abril/{_safra_vig}).",
-                    codigo="tela.portfolio_b3.safra_vigente_sem_precos")
-        else:
-            st.caption("Esta análise não está disponível no momento.")
-            aviso_lacuna("Não foi possível baixar preços para as empresas selecionadas.",
-                         codigo="tela.portfolio_b3.safra_vigente_preco_indisponivel")
-    else:
-        st.caption("Nenhuma empresa selecionada para mostrar desempenho.")
-
-    # `aprovados` (nao `resultados`) e a carteira que esta aba publica: as
-    # safras do Bloco 1 tem que ser reconstruidas com o MESMO conjunto de
-    # segmentos que a tela recomenda. Na rota de revisao sem nenhum segmento
-    # aprovado, a composicao sai de todos os segmentos analisados
-    # (`b3_review`), e as safras seguem esse mesmo conjunto -- dito na tela.
-    selic_mensal = _selic_mensal()
-    render_safras(
-        safras_base if safras_base is not None else aprovados,
-        df_precos_all,
-        selic_por_ano=selic_hist,
-        taxa_selic_aa=taxa_selic_aa,
-        selic_mensal=selic_mensal,
-    )
-
-    # A rota de valor (padrão desde 26/11/2026) e a nota + fatores têm rotas
-    # próprias (`_rota_rota_valor`, `_rota_nota_fatores`); aqui só a líder de
-    # cada segmento.
-
-    # ── Metodologia e referências científicas ────────────────────────────────
-    _render_metodologia_portfolio()
-
-
-def _selic_mensal() -> dict[tuple[int, int], float]:
-    """Selic realizada mês a mês para as safras (achado D13, 17/11/2026).
-
-    A meta do fim do ano não é o que o caixa rendeu na janela abr->mar. Falha
-    de leitura não derruba a tela: `render_safras` cai na meta e a legenda
-    diz isso.
-    """
-    try:
-        return _db.load_selic_mensal()
-    except Exception as exc:  # noqa: BLE001 -- fonte opcional, nomeada na legenda
-        logger.warning("Selic mensal indisponivel (%s); safras usam a meta", exc)
-        return {}
-
-
 def _render_salvar_pesos_iguais(itens: list[dict], estado: dict,
-                                estrategia: str, *, historico: bool = True) -> None:
-    """Botão de salvar da rota de valor e da nota + fatores, como na web.
+                                estrategia: str) -> None:
+    """Botão de salvar a carteira em pesos iguais, como na web.
 
-    Grava no ``on_click``, pelo mesmo motivo do botão da líder."""
+    Grava no ``on_click``: o clique roda antes do redesenho da página, então a
+    gravação não se perde."""
     modelo = _b3_grav.modelo_pesos_iguais(itens, estado, estrategia)
     if modelo is None:
         return
@@ -2999,41 +1145,31 @@ def _render_salvar_pesos_iguais(itens: list[dict], estado: dict,
         ),
     )
     _gravacao.mostrar_resultado(chave)
-    # Uma vez por tela: o histórico é o mesmo para as duas listas da rota.
-    if historico:
-        _render_b3_portfolio_version_history(chave)
+    _render_b3_portfolio_version_history(chave)
 
 
 def _rota_rota_valor(
-    base_safras: list[dict],
+    resultados: list[dict],
     df_precos_all: pd.DataFrame,
     *,
-    selic_hist: dict[int, float],
-    taxa_selic_aa: float,
-    resultados: list[dict] | None = None,
     df_set: pd.DataFrame | None = None,
 ) -> None:
-    """Estratégia padrão da aba (26/11/2026): a carteira rota de valor.
+    """A carteira da aba: a rota de valor com até 20 empresas.
 
-    Mostra a medição da §29 e a lista de hoje; depois, os cartões das
-    empresas, a pizza por setor e os Patches 1-5 (de volta em 28/11/2026, a
-    pedido do usuário: até então só a líder os tinha), as safras ano a ano
-    (referência de pesos iguais, Selic e Ibovespa) e a metodologia. Como na
-    medição, não passa pelo portão qualitativo, pela guarda de entrada nem
-    pelos tetos, e por isso não chama LLM. `base_safras` tem o mesmo papel
-    que em `_rota_nota_fatores`; `resultados` são todos os segmentos
-    analisados, aprovados ou não, porque o universo da rota é esse.
+    Desde 30/12/2026 a aba tem uma carteira só, por pedido do usuário: as
+    opções superadas saíram da tela. Mostra os cartões da medição, a lista de
+    hoje, os cartões das empresas, a pizza por setor, os painéis, um botão de
+    salvar e as safras ano a ano. Não passa pelo portão qualitativo e não
+    chama LLM. `resultados` são todos os segmentos analisados, porque o
+    universo da rota é esse.
     """
     _estado_rv = st.session_state.get(_rota_valor.CHAVE_ESTADO) or {}
     _rota_valor.render_rota_valor(perfil_ativo=_estado_rv.get("perfil") or None)
-    _res = resultados if resultados is not None else base_safras
     _set = df_set if df_set is not None else pd.DataFrame()
-    _estudo = st.session_state.get(_lista_estudo.CHAVE_ESTADO)
-    if _estudo and _estado_rv:
-        _rota_valor.render_lista_estudo(_estudo)
-        _render_salvar_pesos_iguais(_itens_rota_valor(_estudo, _res, _set), _estudo,
-                                    _lista_estudo.ESTRATEGIA, historico=False)
-    itens_rv = _itens_rota_valor(_estado_rv, _res, _set)
+    itens_rv = _itens_rota_valor(_estado_rv, resultados, _set)
+    # Lida por scripts/audit_portfolio_b3.py, que roda a tela sem navegador.
+    st.session_state["pb3_carteira_final"] = [
+        {"tk": i.get("tk"), "peso": float(i.get("peso") or 0.0)} for i in itens_rv]
     if itens_rv:
         st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
                     unsafe_allow_html=True)
@@ -3043,157 +1179,6 @@ def _rota_rota_valor(
                    "da rota de valor.")
         _render_cards_empresas(itens_rv, _safra_rv, motivo_padrao="Rota de valor")
         _render_distribuicao_setorial(itens_rv)
-        _render_paineis_analiticos(_res, itens_rv, df_precos_all,
-                                   rota_valor=True)
+        _render_paineis_analiticos(itens_rv, df_precos_all)
         _render_salvar_pesos_iguais(itens_rv, _estado_rv, "rota_valor")
-    render_safras(
-        base_safras,
-        df_precos_all,
-        selic_por_ano=selic_hist,
-        taxa_selic_aa=taxa_selic_aa,
-        selic_mensal=_selic_mensal(),
-        estrategia="rota_valor",
-    )
-    _render_metodologia_portfolio()
-
-
-def _rota_nota_fatores(
-    base_safras: list[dict],
-    df_precos_all: pd.DataFrame,
-    *,
-    selic_hist: dict[int, float],
-    taxa_selic_aa: float,
-    resultados: list[dict] | None = None,
-    df_set: pd.DataFrame | None = None,
-) -> None:
-    """Opção do seletor: a carteira ampla nota + fatores.
-
-    Mostra a lista de hoje e a medição dela; depois, as safras ano a ano
-    (onde a nota + fatores aparece ao lado da líder, de pesos iguais, da Selic
-    e do Ibovespa) e a metodologia. Não passa pelo portão qualitativo, pela
-    guarda de entrada nem pelos tetos -- a medição também não passou --, e
-    por isso não chama LLM.
-
-    `base_safras` só alimenta a reconstrução de reserva de `render_safras`
-    (quando falta a medição gravada da líder): os segmentos aprovados, ou
-    todos os analisados se nenhum foi aprovado, como na rota de revisão.
-    """
-    _estado_nf = st.session_state.get(_nota_fatores.CHAVE_ESTADO) or {}
-    _nota_fatores.render_nota_fatores(perfil_ativo=_estado_nf.get("perfil"))
-    _itens_nf = _itens_da_revisao(
-        {"items": [{"ticker": tk, "weight": peso}
-                   for tk, peso in (_estado_nf.get("pesos") or {}).items()]},
-        [], resultados if resultados is not None else base_safras,
-        df_set if df_set is not None else pd.DataFrame())
-    _render_salvar_pesos_iguais(_itens_nf, _estado_nf, "nota_fatores")
-    selic_mensal = _selic_mensal()
-    render_safras(
-        base_safras,
-        df_precos_all,
-        selic_por_ano=selic_hist,
-        taxa_selic_aa=taxa_selic_aa,
-        selic_mensal=selic_mensal,
-    )
-    _render_metodologia_portfolio()
-
-
-def _barrado_inteligencia(tk: str, setor: str | None) -> bool:
-    """O mesmo veto da Inteligência dos Ativos que a rota normal aplica em
-    ``_aplicar_portao_inteligencia``. Exceção sobe: ``b3_review`` a trata
-    como fail-open e nomeia o ticker nos motivos."""
-    cod, _motivo = veredito.limite(_intel_avaliar_cached(tk, setor))
-    return cod in veredito.VETA_SELECAO
-
-
-_normalizar_pesos_relaxados = _lider.normalizar_pesos_relaxados
-
-
-def _rota_revisao(
-    *,
-    resultados: list[dict],
-    aprovados: list[dict],
-    proximos_uniq: list[dict],
-    df_mult_todos: pd.DataFrame,
-    df_set: pd.DataFrame,
-    entry_guard: dict,
-    cap: float,
-    teto_setor: float,
-    teto_ciclico: float,
-    taxa_selic_aa: float,
-    vetados: set[str],
-    df_precos_all: pd.DataFrame,
-    selic_hist: dict[int, float],
-) -> None:
-    """Composição para revisão seguida dos mesmos painéis da rota normal."""
-    from core.portfolio_review_routes import b3_review
-    from design.portfolio_review import render_portfolio_review
-
-    proposal = b3_review(resultados, df_mult_todos, entry_guard, cap=cap,
-                         sector_cap=teto_setor, cycle_cap=teto_ciclico,
-                         selic=taxa_selic_aa, vetoed=vetados, approved=aprovados,
-                         barrado=_barrado_inteligencia)
-    render_portfolio_review(proposal, key="b3_review")
-
-    itens = _itens_da_revisao(proposal, proximos_uniq, resultados, df_set)
-    safras_base = None
-    if not aprovados:
-        safras_base = resultados
-        aviso_lacuna(
-            AVISO_SAFRAS_SEM_APROVADOS,
-            codigo="tela.portfolio_b3.revisao_safras_sem_aprovados")
-    _render_analises_da_carteira(
-        resultados, aprovados, itens, df_precos_all,
-        selic_hist=selic_hist, taxa_selic_aa=taxa_selic_aa,
-        safras_base=safras_base,
-    )
-
-
-def _render_metodologia_portfolio() -> None:
-    """Análises aplicadas para chegar às empresas do portfólio + referências.
-
-    Lista apenas as técnicas efetivamente usadas por ESTA aba (engine
-    PORTFOLIO), reforçando a credibilidade da seleção sem alegar métodos de
-    outras abas.
-    """
-    try:
-        from core import metodologia as _met
-    except Exception:
-        return
-
-    st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
-                unsafe_allow_html=True)
-    _sec_hdr("🔬 Como chegamos a estas empresas — metodologia e referências")
-    st.caption(
-        f"A carteira sugerida vem de "
-        f"**{_met.total_metodos(_met.ENG_PF)} análises quantitativas** em "
-        "sequência, cada uma baseada em estudos acadêmicos de finanças. "
-        "Abaixo, o que cada etapa faz e o estudo que a apoia, para você ver "
-        "o porquê de cada ticker selecionado."
-    )
-
-    with st.expander("📚 Ver as análises aplicadas e suas referências científicas",
-                     expanded=False):
-        for etapa, metodos in _met.catalogo_por_etapa(_met.ENG_PF).items():
-            st.markdown(f"#### {etapa}")
-            linhas = [
-                f"- **{m.nome}** — {m.o_que_faz}  \n"
-                f"  <span style='color:var(--app-muted);font-size:0.85em'>📖 {m.referencia}</span>"
-                for m in metodos
-            ]
-            st.markdown("\n".join(linhas), unsafe_allow_html=True)
-            st.markdown("")
-
-        st.divider()
-        st.markdown("#### 📑 Referências bibliográficas")
-        st.caption("Estudos e autores que fundamentam as técnicas acima "
-                   "(ordem alfabética):")
-        refs = "\n".join(
-            f"{i}. {r}" for i, r in enumerate(_met.referencias_ordenadas(_met.ENG_PF), 1)
-        )
-        st.markdown(refs)
-
-        st.info(
-            "⚠️ Um método sólido melhora a triagem, mas não elimina o risco de "
-            "mercado. Use como apoio à decisão, não como recomendação "
-            "automática."
-        )
+    render_safras()

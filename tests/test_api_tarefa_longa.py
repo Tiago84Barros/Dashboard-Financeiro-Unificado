@@ -15,7 +15,6 @@ from fastapi.testclient import TestClient
 
 from api import tarefa_longa as tl
 from api.main import app
-from api.seguranca_escrita import CABECALHO, TOKEN
 
 cliente = TestClient(app, base_url="http://127.0.0.1")
 CHAVE = UUID(int=7)
@@ -119,8 +118,6 @@ ROTAS = [
     ("api.telas.empresas_americanas.montar_trajetoria",
      "/api/empresas-americanas/criacao/trajetoria?"),
     ("api.telas.empresas_b3.rodar", "/api/empresas-b3/criacao/rodar?"),
-    ("api.telas.empresas_b3.montar_trajetoria",
-     f"/api/empresas-b3/criacao/trajetoria?execucao={'a' * 32}&"),
     ("api.fiis_carteira_payload.montar_liquidez", f"/api/fiis/carteira/liquidez/montar?{_FII}&"),
     ("api.fiis_carteira_integrada.montar_integrada", "/api/fiis/carteira/integrada/montar?"),
     ("api.telas.portfolio_global.montar_portfolio_global", "/api/portfolio-global?"),
@@ -143,24 +140,6 @@ def test_rotas_de_criacao_respondem_202_e_depois_o_resultado(alvo, url, lenta, m
     assert (segunda.status_code, segunda.json()) == (200, {"ok": True})
     assert len(lenta.vezes) == 1
     assert "acompanhamento" not in str(lenta.vezes)
-
-
-def test_portao_por_ia_repetido_nao_paga_duas_vezes(lenta, monkeypatch):
-    monkeypatch.setattr("api.empresas_b3_criacao.rodar_com_portao", lenta.funcao)
-    alarme = threading.Timer(1, lenta.solta.set)
-    alarme.start()
-
-    def pedir():
-        return cliente.post("/api/chat/empresas-b3/criacao/rodar-com-portao",
-                            headers={CABECALHO: TOKEN},
-                            json={"controles": {"n": "5"}, "acompanhamento": str(CHAVE)})
-    assert pedir().status_code == 202
-    assert pedir().status_code == 202
-    alarme.cancel()
-    lenta.solta.set()
-    monkeypatch.setattr(tl, "ESPERA_S", 5)
-    assert pedir().json() == {"ok": True}
-    assert lenta.vezes == [({"n": "5"},)]
 
 
 def test_controle_invalido_segue_422(monkeypatch):

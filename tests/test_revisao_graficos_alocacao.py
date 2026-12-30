@@ -57,12 +57,9 @@ def _fatias(fig) -> dict[str, float]:
 
 # ── B3 ────────────────────────────────────────────────────────────────────────
 
-def test_b3_pizza_mora_numa_funcao_chamada_pelos_paineis_compartilhados():
+def test_b3_pizza_mora_numa_funcao_chamada_pela_carteira_da_tela():
     funcoes = _funcoes("views/portfolio_b3.py")
-    assert _chama(funcoes["_render_analises_da_carteira"], "_render_distribuicao_setorial"), (
-        "a pizza tem de sair de _render_analises_da_carteira, que as duas rotas chamam")
-    assert _chama(funcoes["_rota_revisao"], "_render_analises_da_carteira")
-    assert _chama(funcoes["render"], "_render_analises_da_carteira")
+    assert _chama(funcoes["_rota_rota_valor"], "_render_distribuicao_setorial")
     assert _donas_da_chave("views/portfolio_b3.py", "pb3_pie") == {
         "_render_distribuicao_setorial"}, "cópia da pizza fora da função única"
 

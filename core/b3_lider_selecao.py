@@ -21,9 +21,9 @@ A ordem dos passos é a de sempre:
 6. a camada macro nos pesos, de novo projetada nos mesmos tetos
    (``aplicar_macro``), só na carteira viável e dentro dos limites.
 
-O parecer de LLM é pago e só roda quando quem chama liga o portão: a tela
-pela caixa "Parecer qualitativo (LLM) na seleção" e a web pela rota de
-escrita ``/api/chat/empresas-b3/criacao/rodar-com-portao``. Os dois passam
+O parecer de LLM é pago e só roda quando quem chama liga o portão. Desde
+30/12/2026 nenhuma tela liga: a líder saiu da Criação de Portfólio e a conta
+serve à medição mensal em papel. Quem ligava passava
 ``gate_quali`` montado sobre ``aplicar_gate_qualitativo``, cada um com o seu
 avaliador (cache de sessão na tela, cache do pedido na web); sem ele, o passo
 não roda.

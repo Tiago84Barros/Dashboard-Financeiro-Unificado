@@ -1,4 +1,4 @@
-"""Cenários sintéticos da Carteira-modelo "Diversificada por liquidez".
+"""Cenários sintéticos da criação de carteira de FIIs.
 
 Nenhum dado real: fundos, administradores, inquilinos e posições são
 inventados. Serve ao AppTest e à inspeção visual local
@@ -100,8 +100,10 @@ def render_liquidez_preview(cenario: str = "normal", fonte_carteira: str = "real
         mocked("views.fiis._mr.load_fii_rendimentos",
                side_effect=_sem_rendimentos if cenario == "sem_rendimentos"
                else rendimentos_sinteticos)
-        mocked("core.investimentos.get_carteira",
-               return_value=carteira_sintetica(fonte_carteira))
+        carteira = carteira_sintetica(fonte_carteira)
+        if "_teste_posicoes" in st.session_state:
+            carteira["posicoes"] = st.session_state["_teste_posicoes"]
+        mocked("core.investimentos.get_carteira", return_value=carteira)
         mocked("core.fii_portfolio_model.load_active_fii_portfolio_model",
                return_value={})
         mocked("views.fiis._render_portfolio_version_history", return_value=None)
@@ -112,5 +114,5 @@ def render_liquidez_preview(cenario: str = "normal", fonte_carteira: str = "real
 
 
 if __name__ == "__main__":
-    st.set_page_config(layout="wide", page_title="FIIs · liquidez sintética")
+    st.set_page_config(layout="wide", page_title="FIIs · carteira sintética")
     render_liquidez_preview(st.query_params.get("cenario", "normal"))

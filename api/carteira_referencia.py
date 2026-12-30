@@ -37,5 +37,5 @@ def na_edicao() -> dict[str, Any]:
 def na_criacao(mercado: str) -> dict[str, Any]:
     def acao() -> dict[str, Any]:
         politica, motivo = encaixe_llm.estrategia_vigente()
-        return fluxo.nota_de_criacao(mercado, politica, motivo)
+        return fluxo.nota_de_criacao(mercado, politica, motivo, _ler_carteira())
     return como_dono(acao)

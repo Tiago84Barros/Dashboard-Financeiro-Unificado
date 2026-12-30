@@ -1,4 +1,4 @@
-"""Métricas do Patch 5 compartilhadas entre Streamlit e Web."""
+"""Métricas da Qualidade das Empresas compartilhadas entre Streamlit e Web."""
 import numpy as np
 import pandas as pd
 

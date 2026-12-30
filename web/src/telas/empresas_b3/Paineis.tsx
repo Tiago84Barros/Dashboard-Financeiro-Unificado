@@ -18,17 +18,15 @@ export interface PainelB3 {
   empresas: (Empresa & { peso: number | null; logo: string; motivos: string[] })[]
   pizza: Grupo[]
   conviccao: Grupo[]
-  dominancia: (Omit<Empresa, "nome"> & { anos: number[] })[]
   setores: Grupo[]
   segmentos: Grupo[]
-  benchmark: (Omit<Empresa, "nome"> & { rank: number | null; selic: number | null; iguais: number | null })[]
   qualidade: Qualidade[]
 }
 
 const caixa = { background: "var(--cartao)", borderColor: "var(--borda)" }
 const suave = { color: "var(--texto-suave)" }
 
-function Patch({ titulo, children }: { titulo: string; children: ReactNode }) {
+function Quadro({ titulo, children }: { titulo: string; children: ReactNode }) {
   const [aberto, abrir] = useState(false)
   return (
     <details className="rounded-xl border text-sm" style={caixa} onToggle={e => abrir(e.currentTarget.open)}>
@@ -83,12 +81,12 @@ function QualidadeEmpresas({ linhas }: { linhas: Qualidade[] }) {
   )
 }
 
-export function Paineis({ p, rota }: { p: PainelB3; rota: boolean }) {
+export function Paineis({ p }: { p: PainelB3 }) {
   return (
     <div className="mt-6 space-y-3">
-      {rota && <>
+      <div>
         <h3 className="font-semibold">Empresas da carteira ({p.empresas.length}){p.ano && ` · ${p.ano}`}</h3>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {p.empresas.map(c => (
             <li key={c.ticker} className="rounded-xl border p-4 text-sm" style={caixa}>
               <div className="flex items-center gap-2">
@@ -103,47 +101,24 @@ export function Paineis({ p, rota }: { p: PainelB3; rota: boolean }) {
             </li>
           ))}
         </ul>
-      </>}
+      </div>
       <section className="rounded-xl border p-4" style={caixa}>
         <h3 className="mb-3 font-semibold">Distribuição setorial do portfólio sugerido</h3>
         <GraficoPizza rotulo="Peso da carteira por setor" dados={p.pizza} formatar={percentual} rosca={false} />
       </section>
-      <Patch titulo="Patch 1 — Régua de Convicção">
-        <p style={suave}>{rota ? "Nota da rota de valor, de 0 a 100." : "Score ajustado mais recente, em escala relativa de 0 a 100."}</p>
+      <Quadro titulo="🧩 Régua de Convicção">
+        <p style={suave}>Nota da rota de valor, de 0 a 100.</p>
         <Barras dados={p.conviccao} escala={100} />
-      </Patch>
-      <Patch titulo="Patch 2 — Dominância">
-        <p style={suave}>Anos em que cada empresa foi líder do segmento pela nota do app.</p>
-        {!p.dominancia.length && <p>Sem registros de liderança para a seleção.</p>}
-        {p.dominancia.map(d => (
-          <div key={[d.ticker, d.setor, d.segmento].join("-")}>
-            <strong>{d.ticker}</strong> · {d.segmento ?? d.setor ?? "N/D"} · {d.anos.length} ano(s)
-            <p className="text-xs" style={suave}>{d.anos.join(", ")}</p>
-          </div>
-        ))}
-      </Patch>
-      <Patch titulo="Patch 3 — Diversificação e Concentração">
+      </Quadro>
+      <Quadro titulo="🧩 Diversificação e Concentração">
         <div className="grid gap-6 lg:grid-cols-2">
           <div><h4 className="mb-3 font-semibold">Empresas por setor</h4><Barras dados={p.setores} /></div>
           <div><h4 className="mb-3 font-semibold">Empresas por segmento · 12 maiores</h4><Barras dados={p.segmentos} /></div>
         </div>
-      </Patch>
-      <Patch titulo="Patch 4 — Benchmark do Segmento">
-        <p style={suave}>Desempenho da estratégia de líder em cada segmento na janela de validação.</p>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {p.benchmark.map(b => (
-            <div key={b.ticker} className="rounded-lg border p-3" style={caixa}>
-              <strong>{b.ticker}</strong> · {b.segmento ?? b.setor ?? "N/D"}
-              <p className="mt-1 text-xs" style={suave}>Posição no segmento: {b.rank ?? "N/D"}</p>
-              <p className="mt-1">Alfa vs. Selic: {percentual(b.selic, true)}</p>
-              <p>Alfa vs. pesos iguais: {percentual(b.iguais, true)}</p>
-            </div>
-          ))}
-        </div>
-      </Patch>
-      <Patch titulo="Patch 5 — Qualidade das Empresas">
+      </Quadro>
+      <Quadro titulo="🧩 Qualidade das Empresas">
         <QualidadeEmpresas linhas={p.qualidade} />
-      </Patch>
+      </Quadro>
     </div>
   )
 }

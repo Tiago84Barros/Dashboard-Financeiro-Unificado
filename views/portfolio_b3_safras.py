@@ -1,17 +1,14 @@
 """
 views/portfolio_b3_safras.py — relatorio de desempenho safra a safra.
 
-Renderizacao apenas: a aritmetica de safra mora em core/b3_safras.py, e as
-tabelas, cartoes, legendas e dados dos graficos da secao moram em
-core/b3_safras_tela.py, que a web (api/empresas_b3_criacao.py) tambem le.
-views/portfolio_b3.py ja tem 4.400+ linhas e nao recebe logica nova.
+Renderizacao apenas: as tabelas, cartoes, legendas e dados dos graficos da
+secao moram em core/b3_safras_tela.py, que a web (api/empresas_b3_safras.py)
+tambem le, e saem das medicoes gravadas da rota de valor com ate 20 empresas.
 
-`_column_config_retorno` e `_grafico_barras` seguem aqui, puros (sem
-streamlit, sem banco) para poder ser testados direto; o Bloco 3 (expectativa)
-mora em core/b3_safras_expectativa.py, que a web também lê — nesta
-base, teste via Streamlit AppTest vaza atribuicao de modulo e falha só
-dentro da suíte completa no CI, nunca isolado (nota de memória
-`apptest-vaza-atribuicao-de-modulo`).
+O Bloco 2 (`render_vies_universo`, "Tamanho do vies de universo") saiu da tela
+por pedido do dono do projeto (30/10/2026); a funcao continua aqui e testada.
+O Bloco 3 ("O que esperar da safra vigente") media a carteira da lider de cada
+segmento e saiu com ela em 30/12/2026.
 """
 from __future__ import annotations
 
@@ -24,142 +21,40 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from core.b3_safras import (
-    tabela_de_safras,
-)
-
-# O Bloco 3 (expectativa) mora em `core/b3_safras_expectativa.py` desde que
-# a seção foi para a web; a tela reexporta os nomes que os testes leem.
-from core.b3_safras_expectativa import (  # noqa: F401
-    PERIODO_RANK_IC,
-    TITULO_EXPECTATIVA,
-    _ajuda_ordena,
-    _expectativa,
-    _fmt_p,
-    _frase,
-    _ics_por_ano,
-    _nota_independencia,
-    _observacoes_por_ano,
-    _pares_de_ic,
-    _texto_banda_p,
-    expectativa_para_tela,
-)
-
-# O cálculo da seção mora em `core/b3_safras_tela.py` desde a migração
-# para a web; a tela reexporta os nomes que os testes e a rota leem.
-from core.b3_safras_tela import (  # noqa: F401
-    _AJUDA_ACUMULADO,
-    _CARTAO_ACUMULADO,
+from core.b3_safras import tabela_de_safras
+from core.b3_safras_tela import (
     _CASAS_TABELA,
-    _COLUNAS_1CASA,
-    _COLUNAS_MEDIDAS,
-    _COLUNAS_MEDIDAS_PCT,
-    _COLUNAS_RETORNO,
-    _COLUNAS_ROTA,
-    _COLUNAS_ROTA_PCT,
-    _COR_IBOV,
-    _COR_ROTA,
-    _CORES_SERIE,
-    _EXCESSO_EW,
-    _EXCESSO_SELIC,
     _FORMATO_TABELA,
-    _PERFIL_MEDIDO,
-    _ROTULOS_BRUTOS,
     _SERIES_ACUMULADO,
-    _TOLERANCIA_REGUA,
     _VISAO_ACUMULADA,
     _VISAO_ANUAL,
-    ESTRATEGIA_LIDER,
-    ESTRATEGIA_ROTA_VALOR,
-    LEGENDA_BARRAS_RECONSTRUIDAS,
     LEGENDA_LINHA_ACUMULADA,
-    LEGENDA_LIQUIDO_RECONSTRUIDO,
-    SUFIXO_TOPO_RECONSTRUIDO,
     TEXTO_SEM_PRECO_MEDIDO,
-    VAZIO_SEM_ANALISE,
-    VAZIO_SEM_SAFRA,
-    _carregar_fontes_expectativa,
+    VAZIO_SEM_MEDICAO,
     _carregar_medidas,
-    _coluna_excesso,
-    _fracao,
-    _frase_caixa_da_rota,
-    _frase_fonte_da_rota,
-    _legenda_resumo,
-    _legenda_selic,
-    _legenda_tabela_da_rota,
-    _pct,
-    _resumo_safras,
-    _serie_da_rota,
-    _tabela_da_rota,
-    _tabela_para_exibicao,
-    _tela_toda_medida,
-    _texto_premissas_liquido_b3,
     acumulado_medido,
     cartoes_acumulado,
     cartoes_topo_medido,
-    cartoes_topo_reconstruido,
     dados_da_curva_acumulada,
     dados_das_barras_medidas,
-    fontes_medidas_da_expectativa,
-    frase_selic_pela_meta,
     legenda_barras_medidas,
     legenda_colunas_medida,
     legenda_medidas,
     legenda_tabela_medida,
     premissas_medidas,
     resumo_medido,
-    series_medidas,
-    series_tem_rota,
     tabela_medida,
-    texto_peso_sem_preco,
-    topo_da_estrategia,
-    vitorias_sobre_pesos_iguais,
 )
-from design.componentes import card_metrica, explicar_rank_ic
-from design.lacunas import aviso_lacuna, detalhe_tecnico
+from design.componentes import card_metrica
+from design.lacunas import detalhe_tecnico
 from views.empresas_b3 import _plot_layout
 
 
-def _column_config_retorno() -> dict:
-    """Config de exibição das 4 colunas de retorno — 1 casa decimal, sem
-    alterar o dtype numérico da coluna (convenção já usada 3x em
-    `views/portfolio_b3.py`, linhas 2370/2397/2422, via
-    `st.column_config.NumberColumn`)."""
-    return {
-        col: st.column_config.NumberColumn(_ROTULOS_BRUTOS.get(col, col),
-                                           format=_FORMATO_TABELA)
-        for col in _COLUNAS_1CASA
-    }
-
-
-def _grafico_barras(completas: pd.DataFrame):
-    """Barras Estratégia/Equal-weight/Selic por safra, no mesmo tema
-    transparente e nas mesmas cores dos demais gráficos da aba (achado
-    I-3): sem isso este era o único gráfico com papel branco opaco e Selic
-    trocando de cor em relação ao gráfico vizinho."""
-    series = [c for c in ("Estratégia líquida (%)", "Estratégia (%)",
-                          "Equal-weight (%)", "Selic (%)")
-              if c in completas.columns]
-    longo = completas.melt(
-        id_vars="Safra",
-        value_vars=series,
-        var_name="Série", value_name="Retorno da safra (%)",
-    )
-    longo["Série"] = longo["Série"].map(lambda c: _ROTULOS_BRUTOS.get(c, c))
-    fig = px.bar(longo, x="Safra", y="Retorno da safra (%)",
-                 color="Série", barmode="group",
-                 color_discrete_map=_CORES_SERIE)
-    fig.update_layout(**_plot_layout(360))
-    return fig
-
-
-def _column_config_medida(tabela: pd.DataFrame | None = None) -> dict:
-    """Uma casa decimal nas colunas numéricas, sem mudar o dtype. Com a
-    ``tabela``, formata as colunas em % e pp que ela tem (serve à da rota)."""
-    colunas = (_COLUNAS_MEDIDAS_PCT if tabela is None else
-               [c for c in tabela.columns if c.endswith(("(%)", "(pp)"))])
+def _column_config_medida(tabela: pd.DataFrame) -> dict:
+    """Uma casa decimal nas colunas em % e pp da ``tabela``, sem mudar o
+    dtype."""
     cfg = {col: st.column_config.NumberColumn(col, format=_FORMATO_TABELA)
-           for col in colunas}
+           for col in tabela.columns if col.endswith(("(%)", "(pp)"))}
     cfg["Safra"] = st.column_config.NumberColumn("Safra", format="%d")
     cfg["Ações"] = st.column_config.NumberColumn("Ações", format="%d")
     return cfg
@@ -176,18 +71,14 @@ def _render_cartoes(cartoes: list[dict], n_colunas: int) -> None:
                          positivo=c["positivo"], ajuda=c["ajuda"])
 
 
-def _render_topo_medido(medidas: dict, tabela_m: pd.DataFrame,
-                        bloco3_medido: bool,
-                        estrategia: str = ESTRATEGIA_LIDER) -> None:
+def _render_topo_medido(medidas: dict, tabela_m: pd.DataFrame) -> None:
     """Legenda, os três cartões e a tabela das safras medidas."""
     resumo = resumo_medido(tabela_m)
-    st.caption(legenda_tabela_medida(medidas, resumo, estrategia))
-    _render_cartoes(cartoes_topo_medido(resumo, estrategia), 3)
+    st.caption(legenda_tabela_medida(medidas, resumo))
+    _render_cartoes(cartoes_topo_medido(resumo), 3)
     st.dataframe(tabela_m, width="stretch", hide_index=True,
                  column_config=_column_config_medida(tabela_m))
-    st.caption(legenda_colunas_medida(bloco3_medido, estrategia))
-    detalhe_tecnico(premissas_medidas(medidas, estrategia),
-                    codigo="portfolio_b3.safras_premissas_medidas")
+    st.caption(legenda_colunas_medida())
 
 
 def _grafico_barras_medidas(medidas: dict):
@@ -227,71 +118,32 @@ def _render_acumulado(acum: dict, medidas: dict) -> None:
     st.caption(legenda_medidas(acum, medidas))
 
 
-def _render_grafico_safras(completas: pd.DataFrame, medidas: dict) -> None:
+def _render_grafico_safras(medidas: dict) -> None:
     """Um gráfico só, com a escolha entre cada safra sozinha (barras) e o
-    R$ 1 encadeado pelas carteiras escolhidas ano a ano (linha).
-
-    As duas visões saem das medições gravadas (``medidas``, de
-    `series_medidas`): cada safra com a carteira escolhida naquele abril.
-    Sem medição nenhuma, as barras caem para a tabela acima (segmentos de
-    hoje), com a legenda dizendo isso, e não há acumulado."""
+    R$ 1 encadeado (linha), das medições gravadas (``medidas``)."""
     acum = acumulado_medido(medidas)
-    barras_medidas = not dados_das_barras_medidas(medidas).empty
     opcoes = [_VISAO_ANUAL] + ([_VISAO_ACUMULADA] if acum["n"] else [])
     visao = st.segmented_control(
         "Ver o desempenho", opcoes, default=_VISAO_ANUAL,
         key="pb3_safras_visao", label_visibility="collapsed",
     ) or _VISAO_ANUAL
-    if barras_medidas or visao == _VISAO_ACUMULADA:
-        for aviso in medidas.get("avisos") or []:
-            st.warning(aviso, icon="⚠️")
     if visao == _VISAO_ACUMULADA:
         st.plotly_chart(_grafico_acumulado(acum), width="stretch",
                         config={"displayModeBar": False},
                         key="pb3_safras_acumulado")
         st.caption(LEGENDA_LINHA_ACUMULADA)
         _render_acumulado(acum, medidas)
-    elif barras_medidas:
+    else:
         st.plotly_chart(_grafico_barras_medidas(medidas), width="stretch",
                         config={"displayModeBar": False},
                         key="pb3_safras_barras")
         st.caption(legenda_barras_medidas(medidas))
-    else:
-        st.plotly_chart(_grafico_barras(completas), width="stretch",
-                        config={"displayModeBar": False},
-                        key="pb3_safras_barras")
-        st.caption(LEGENDA_BARRAS_RECONSTRUIDAS)
 
 
-def render_safras(resultados: list[dict], df_precos: pd.DataFrame, *,
-                  selic_por_ano: dict[int, float],
-                  taxa_selic_aa: float,
-                  selic_mensal: dict[tuple[int, int], float] | None = None,
-                  estrategia: str = ESTRATEGIA_LIDER) -> None:
-    """Bloco 1: cartões, tabela e gráfico por safra das carteiras escolhidas
-    ano a ano (medições gravadas) contra pesos iguais, Selic e Ibovespa. Sem
-    medição da líder, o topo cai para a reconstrução com os segmentos de hoje
-    (`tabela_de_safras`), com a legenda dizendo isso.
-    Ao fim, chama `render_expectativa` (Bloco 3), que lê as mesmas safras
-    medidas e o Rank-IC por ano do universo gravado em `data/vantagem_oos.json`;
-    a reconstrução só entra no que faltar medição, e o bloco diz onde.
-
-    `resultados` e a lista JA FILTRADA pelo gate de aprovacao -- e a
-    carteira que a tela publica.
-
-    `estrategia` diz qual carteira o topo mede: na rota de valor (padrão da
-    aba, ``"rota_valor"``) a tabela e os cartões medem a rota, e a líder e a
-    nota + fatores ficam ao lado; sem a rota gravada, o topo volta à líder
-    e um aviso diz isso. O gráfico mostra todas as séries medidas.
-
-    `selic_mensal` (achado D13) e a Selic realizada mes a mes de
-    `core.b3_data.load_selic_mensal`; sem ela, cada ano usa a meta de
-    `selic_por_ano`, como antes.
-
-    O Bloco 2 (`render_vies_universo`, "Tamanho do vies de universo")
-    saiu da tela por pedido do dono do projeto (30/10/2026). A funcao
-    continua aqui e testada; voltar com ela e uma chamada no fim desta.
-    """
+def render_safras() -> None:
+    """Cartões, tabela e gráfico das safras já fechadas da rota de valor
+    contra pesos iguais, Selic e Ibovespa. Premissas e avisos de medição
+    antiga vão para a aba Restrições."""
     st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
                 unsafe_allow_html=True)
     st.markdown(
@@ -299,100 +151,23 @@ def render_safras(resultados: list[dict], df_precos: pd.DataFrame, *,
         'margin-bottom:8px;">🗂️ Desempenho safra a safra</div>',
         unsafe_allow_html=True,
     )
-
-    if not resultados or df_precos is None or df_precos.empty:
-        st.caption(VAZIO_SEM_ANALISE)
-        return
-
-    tabela = tabela_de_safras(resultados, df_precos,
-                              selic_por_ano=selic_por_ano,
-                              taxa_selic_aa=taxa_selic_aa,
-                              selic_mensal=selic_mensal)
-    if tabela.empty:
-        st.caption(VAZIO_SEM_SAFRA)
-        return
-
-    resumo = _resumo_safras(tabela)
-    completas = resumo["completas"]
     medidas = _carregar_medidas()
-    fontes = _carregar_fontes_expectativa(medidas)
-    tabela_m, topo, aviso_rota = topo_da_estrategia(medidas, estrategia)
-    if aviso_rota:
-        aviso_lacuna(
-            aviso_rota, codigo="tela.portfolio_b3.safras_rota_sem_medicao")
-
-    if not tabela_m.empty:
-        _render_topo_medido(medidas, tabela_m,
-                            _tela_toda_medida(tabela_m, fontes), topo)
-    else:
-        _render_topo_reconstruido(resumo, tabela)
-
-    if not completas.empty or not tabela_m.empty:
-        _render_grafico_safras(completas, medidas)
-
-    render_expectativa(resultados, tabela, fontes)
-
-    # Com o topo e o Bloco 3 nas safras medidas, a reconstrução não aparece
-    # mais na tela, e o peso sem preço DELA não descreve nada que se vê. A
-    # medição não grava esse peso, mas aplica a mesma regra: ação sem preço
-    # na janela rende zero. A tela diz a regra e não inventa a fatia.
-    if _tela_toda_medida(tabela_m, fontes):
+    for aviso in medidas["avisos"]:
+        detalhe_tecnico(aviso, codigo="portfolio_b3.safras_aviso_medicao")
+    tabela_m = tabela_medida(medidas)
+    if tabela_m.empty:
+        st.caption(VAZIO_SEM_MEDICAO)
         detalhe_tecnico(
-            TEXTO_SEM_PRECO_MEDIDO,
-            codigo="portfolio_b3.safras_preco_ausente_medido")
+            "A medição gravada da rota de valor não está disponível; a tela não "
+            "mostra desempenho de outra carteira no lugar dela.",
+            codigo="portfolio_b3.safras_sem_medicao")
         return
-
-    # Mesma população das outras agregações (as safras medidas): incluir as
-    # não mensuráveis infla o aviso, porque nelas "Peso sem preço" vale
-    # 100,0 justamente por não ter havido observação nenhuma (achado I-1).
-    ausente = resumo["peso_ausente_max"]
-    if ausente > 0:
-        aviso_lacuna(
-            texto_peso_sem_preco(ausente, not tabela_m.empty),
-            codigo="tela.portfolio_b3.safras_peso_sem_preco",
-        )
-
-
-def _render_topo_reconstruido(resumo: dict, tabela: pd.DataFrame) -> None:
-    """Topo sem medição gravada da líder: legenda, cartões e tabela da
-    reconstrução com os segmentos aprovados hoje."""
-    st.caption(_legenda_resumo(resumo) + SUFIXO_TOPO_RECONSTRUIDO)
-    _render_cartoes(cartoes_topo_reconstruido(resumo), 3)
-
-    st.dataframe(_tabela_para_exibicao(tabela), width="stretch", hide_index=True,
-                column_config=_column_config_retorno())
-    st.caption(LEGENDA_LIQUIDO_RECONSTRUIDO)
-    st.caption(_legenda_selic(tabela))
-    detalhe_tecnico(_texto_premissas_liquido_b3(),
-                    codigo="portfolio_b3.safras_premissas_liquido")
-
-
-def render_expectativa(resultados: list[dict], tabela: pd.DataFrame,
-                       fontes: dict | None = None) -> None:
-    """Bloco 3: o motor ordena? supera? e quão frágil é a conclusão?
-
-    Só renderiza — a medição (`_expectativa`) e os cartões e textos
-    (`expectativa_para_tela`) moram em `core/b3_safras_expectativa.py`, que a
-    web também lê."""
-    st.markdown(
-        '<div style="font-weight:700;font-size:1.05rem;color:var(--app-text);'
-        f'margin:20px 0 8px;">{TITULO_EXPECTATIVA}</div>',
-        unsafe_allow_html=True,
-    )
-
-    tela = expectativa_para_tela(resultados, tabela, fontes)
-    _render_cartoes(tela["cartoes"], 4)
-
-    st.caption(tela["legenda"])
-    st.caption(tela["fonte"])
-    if tela["leitura"]:
-        st.caption(f"🧭 {tela['leitura']}")
-    explicar_rank_ic(tela["ic_medio"], periodo=PERIODO_RANK_IC)
-
-    # Avisos, ressalva e margem vão para a aba Restrições, não para o
-    # tooltip do card: `ajuda` vira `title=` e não existe no toque.
-    for item in tela["detalhes"]:
-        detalhe_tecnico(item["texto"], codigo=item["codigo"])
+    _render_topo_medido(medidas, tabela_m)
+    _render_grafico_safras(medidas)
+    detalhe_tecnico(premissas_medidas(medidas),
+                    codigo="portfolio_b3.safras_premissas_medidas")
+    detalhe_tecnico(TEXTO_SEM_PRECO_MEDIDO,
+                    codigo="portfolio_b3.safras_preco_ausente_medido")
 
 
 # ── Bloco 2: o tamanho do viés de universo ──────────────────────────────────
@@ -414,6 +189,12 @@ _COLUNAS_VIES = ["Estratégia (%) com gate", "Estratégia (%) sem gate",
 # Teto de casas da prosa. Alem dele a frase nao ganha precisao: ganha
 # ruido binario com cara de medicao.
 _CASAS_MAX = 6
+
+
+def _fmt_p(valor: float) -> str:
+    """p-valor sem perder a ordem de grandeza: abaixo de 0,001 vai em notação
+    científica, porque o `.3f` fixo imprimiria zero."""
+    return f"{valor:.1e}" if abs(valor) < 0.001 else f"{valor:.3f}"
 
 
 def _arredonda(valor: float, casas: int) -> float:

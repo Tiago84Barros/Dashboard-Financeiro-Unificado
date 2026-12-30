@@ -1,27 +1,31 @@
-"""Aba 🚀 Criação de Portfólio de Empresas B3 na API web (etapa 6c1). Sem dado real.
+"""Aba 🚀 Criação de Portfólio de Empresas B3 na API web. Sem dado real.
 
-A regra é a de ``core.criacao_portfolio_b3``, conferida contra a view em
-``tests/test_criacao_portfolio_b3.py``. Aqui se confere o caminho: a API
-entrega a mesma especificação, valida o que chega como a tela validaria,
-nunca chama IA pela geração comum e nunca grava lacuna. A geração com o
-parecer qualitativo (POST com token) mora em
-``tests/test_api_empresas_b3_portao.py``.
+A aba tem uma carteira só, a rota de valor com até 20 empresas. A regra mora
+no core; aqui se confere o caminho: a especificação, a validação do que
+chega, o payload que a tela recebe e o que vai só para ``detalhes``
+(Restrições).
 """
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
 
 import api.empresas_b3_criacao as ebc
 import api.empresas_b3_payload as ebp
+import api.empresas_b3_safras as saf
+import core.b3_lista_estudo as le
+import core.b3_oos_carteira as oos
 import core.criacao_portfolio_b3 as cr
 from api.main import app
 from core.fonte_b3 import AVISO_RESERVA_TELA
 from tests.test_api_investimentos_payload_analise import _sem_escrita_de_lacuna
 
 cliente = TestClient(app, base_url="http://127.0.0.1")
+_CARREGAR_REAL = oos.carregar
+_SECAO_REAL = saf.secao
 URL = "/api/empresas-b3/criacao"
 
 
@@ -61,6 +65,17 @@ def test_spec_entrega_a_especificacao_do_core():
     assert [p["nome"] for p in out["perfis"]] == [p["nome"] for p in cr.perfis()]
     assert out["metadados"][0] == {"rotulo": "Mercado", "valor": ebp.MERCADO}
     assert out["avisos"] == [] and out["vazio"] is None
+    assert set(out) == {"titulo", "metadados", "avisos", "detalhes", "vazio", "grupos",
+                        "parametros", "perfis", "valores", "perfil", "textos"}
+
+
+def test_perfis_mandam_evidencias_e_ressalva_so_para_as_restricoes():
+    out = _spec()
+    assert all(set(p) == {"nome", "resumo", "valores"} for p in out["perfis"])
+    for perfil in cr.perfis():
+        for texto in (*perfil["evidencias"], perfil["ressalva"]):
+            if texto:
+                assert any(texto in d for d in out["detalhes"]), texto
 
 
 def test_spec_comeca_no_perfil_recomendado():
@@ -76,40 +91,11 @@ def test_textos_sao_os_do_core():
     assert t["legenda_parametros"] == cr.LEGENDA_PARAMETROS
     assert t["titulo_perfil"] == cr.TITULO_PERFIL and t["ajuda_perfil"] == cr.AJUDA_PERFIL
     assert t["rotulo_aplicar"] == cr.ROTULO_APLICAR
-    assert t["titulo_aprovacao"] == cr.TITULO_APROVACAO
+    assert set(t) == {"intro", "titulo_parametros", "legenda_parametros", "rotulo_botao",
+                      "titulo_perfil", "ajuda_perfil", "rotulo_aplicar", "nota_streamlit",
+                      "nota_demora", "sem_execucao"}
+    assert t["sem_execucao"] == rv.SEM_LISTA
     assert t["nota_streamlit"] == ebc.NOTA_STREAMLIT and "Salvar" in t["nota_streamlit"]
-
-
-def test_gate_quali_sem_provedor_vai_indisponivel():
-    g = _spec()["gate_quali"]
-    assert g["chave"] == "pb3_gate_quali" and g["disponivel"] is False
-    assert g["aviso"] == ebc.AJUDA_GATE_WEB
-    assert "pb3_gate_quali" not in _spec()["valores"]
-
-
-def test_gate_quali_com_provedor_vai_disponivel(monkeypatch):
-    monkeypatch.setattr("core.dossie_b3.quali_gate_disponivel", lambda: True)
-    assert _spec()["gate_quali"]["disponivel"] is True
-
-
-def test_gate_quali_que_quebra_vai_indisponivel(monkeypatch):
-    def _quebra():
-        raise RuntimeError("x")
-    monkeypatch.setattr("core.dossie_b3.quali_gate_disponivel", _quebra)
-    assert _spec()["gate_quali"]["disponivel"] is False
-
-
-def test_aprovacao_segue_o_criterio():
-    valores = cr.valores_iniciais()
-    p = cr.params_de_valores(valores)
-    esperado = cr.textos_aprovacao(p["criterio_modo"], p["usar_ew_como_criterio"])
-    assert _spec()["aprovacao"] == esperado
-    opcoes = [o["valor"] for o in cr._POR_CHAVE["pb3_criterio_aprov2"]["opcoes"]]
-    for rotulo in opcoes:
-        r = cliente.get(f"{URL}/perfil", params={"pb3_criterio_aprov2": rotulo})
-        assert r.status_code == 200
-        modo = cr.modo_criterio(rotulo)
-        assert r.json()["aprovacao"] == cr.textos_aprovacao(modo, p["usar_ew_como_criterio"])
 
 
 def test_perfil_de_cada_perfil_medido_e_reconhecido():
@@ -170,7 +156,6 @@ def test_api_nao_tem_rota_de_escrita():
 import pandas as pd  # noqa: E402
 
 import core.b3_geracao_runner as runner  # noqa: E402
-import core.b3_nota_fatores_tela as nft  # noqa: E402
 import core.b3_rota_valor as rv  # noqa: E402
 from core.b3_value_route import OPORTUNIDADE  # noqa: E402
 
@@ -181,6 +166,7 @@ RODAR = f"{URL}/rodar"
 def geracao_falsa(monkeypatch):
     """Universo, seleção e rota de valor sintéticos; registra o que a API pediu."""
     ebc._resultado_cache.clear()
+    monkeypatch.setattr(saf, "secao", lambda _detalhes: saf.vazia("Sem medição."))
     chamadas: dict = {"preparar": 0, "gerar": 0, "precos": None}
     monkeypatch.setattr(ebc, "geracao", lambda: 7)
     monkeypatch.setattr("core.b3_data.load_demonstracoes_batch", lambda tickers: {})
@@ -216,6 +202,7 @@ def geracao_falsa(monkeypatch):
 
     def _formar(resultados, df, *, selic, perfil, hoje=None):
         chamadas["perfil"] = perfil
+        chamadas["quadro_rota"] = df
         return {"safra": 2026, "previa": False, "perfil": perfil, "selic": selic,
                 "n_universo": 2, "n_com_dado": 2,
                 "contagem": {OPORTUNIDADE: 1, "sem_margem": 1}, "pesos": {"AAAA3": 1.0},
@@ -224,34 +211,8 @@ def geracao_falsa(monkeypatch):
     monkeypatch.setattr(runner, "preparar_universo", _preparar)
     monkeypatch.setattr(runner, "gerar", _gerar)
     monkeypatch.setattr(rv, "formar_hoje", _formar)
-
-    tabela_nf = pd.DataFrame({
-        "sinal": [0.8, 0.2], "nota_pct": [0.9, 0.3], "fatores": [0.7, 0.1],
-        "mom": [0.123, -0.05], "lowvol": [-0.06, -0.12], "roe": [0.18, float("nan")],
-        "fica": [True, False]}, index=["AAAA3", "BBBB4"])
-
-    def _formar_nf(resultados, precos, hist_batch, *, perfil, hoje=None):
-        chamadas["perfil_nf"] = perfil
-        return {"safra": 2026, "previa": False, "perfil": perfil, "tabela": tabela_nf,
-                "pesos": {"AAAA3": 1.0},
-                "inicio": "2026-04-30", "mes_fatores": "2026-03",
-                "cobertura": {"n": 2, "nota": 2, "mom": 2, "lowvol": 2, "roe": 1}}
-
-    monkeypatch.setattr(nft, "formar_hoje", _formar_nf)
     yield chamadas
     ebc._resultado_cache.clear()
-
-
-def test_adiantar_gate_le_em_segundo_plano_e_nao_derruba_a_api(monkeypatch):
-    import threading
-    chamou = threading.Event()
-
-    def _quebra():
-        chamou.set()
-        raise RuntimeError("falha sintética")
-    monkeypatch.setattr(ebc, "_gate_disponivel", _quebra)
-    ebc.adiantar_gate()
-    assert chamou.wait(10)
 
 
 def test_progresso_isolado_e_removido_apos_geracao(geracao_falsa, monkeypatch):
@@ -276,32 +237,131 @@ def test_progresso_isolado_e_removido_apos_geracao(geracao_falsa, monkeypatch):
     assert cliente.get(caminho).json() == {}
 
 
-def test_carteiras_de_pesos_iguais_guardam_selecoes_independentes(geracao_falsa):
+def test_a_carteira_guarda_uma_selecao_para_salvar(geracao_falsa):
     from api import b3_gravacao
 
-    out = cliente.get(RODAR).json()
-    ids = set()
-    for estrategia in ("rota_valor", "nota_fatores"):
-        chave = out[estrategia]["salvar"]["execucao"]
-        ids.add(chave)
-        modelo = b3_gravacao.ler(chave)
-        assert modelo["params"]["estrategia"] == estrategia
-        assert [(i["tk"], i["peso"]) for i in modelo["itens"]] == [("AAAA3", 1.0)]
-    assert len(ids) == 2
-
-
-def test_rodar_traz_a_lista_do_estudo_com_gravacao_propria(geracao_falsa):
-    from api import b3_gravacao
-    from core import b3_lista_estudo as le
-
-    estudo = cliente.get(RODAR).json()["rota_valor"]["estudo"]
-    assert estudo["titulo"] == le.TITULO and estudo["limites"] == list(le.LIMITES)
-    assert [ln["Ticker"] for ln in estudo["tabela"]["linhas"]] == ["AAAA3"]
-    assert estudo["lista"].startswith("Safra 2026: **1**")
-    assert estudo["salvar"]["rotulo"] == "Salvar a lista do estudo como padrão"
-    modelo = b3_gravacao.ler(estudo["salvar"]["execucao"])
-    assert modelo["params"]["estrategia"] == le.ESTRATEGIA
+    bloco = cliente.get(RODAR).json()["rota_valor"]["salvar"]
+    modelo = b3_gravacao.ler(bloco["execucao"])
+    assert modelo["params"]["estrategia"] == "rota_valor"
     assert [(i["tk"], i["peso"]) for i in modelo["itens"]] == [("AAAA3", 1.0)]
+
+
+def test_rota_de_valor_le_o_quadro_enriquecido_como_no_streamlit(geracao_falsa, monkeypatch):
+    # Sem o histórico de dividendos nenhum banco entraria na carteira.
+    original = runner.gerar
+
+    def _enriquece(universo, **k):
+        g = original(universo, **k)
+        return replace(g, df_mult_todos=g.df_mult_todos.assign(n_anos_payout=7))
+    monkeypatch.setattr(runner, "gerar", _enriquece)
+    assert cliente.get(RODAR).json()["erro"] is None
+    assert list(geracao_falsa["quadro_rota"]["n_anos_payout"]) == [7]
+
+
+def _linha(ticker, classificacao=OPORTUNIDADE, **extra):
+    return {"Ticker": ticker, "classificacao": classificacao, "valor_score": 71.0,
+            "margem_valor": 0.4, "forca_solvencia": 80.0, "explicacao": "Barata.",
+            "falhas_solvencia": [], "criticos_ausentes": [], "ROE": 0.1,
+            "n_anos_payout": 9, **extra}
+
+
+def _rota_com(monkeypatch, linhas):
+    monkeypatch.setattr(rv, "formar_hoje", lambda *_a, **_k: {
+        "safra": 2026, "previa": False, "perfil": "p", "selic": 0.1,
+        "n_universo": len(linhas), "n_com_dado": len(linhas), "contagem": {},
+        "pesos": {ln["Ticker"]: 1.0 / len(linhas) for ln in linhas},
+        "tabela": pd.DataFrame(linhas), "versao": "t"})
+
+
+# Banco que só não tem dado de solvência: entra pela regra das financeiras.
+_BANCO = _linha("ITSA4", "sem_evidencia", valor_score=float("nan"), margem_valor=0.9,
+                forca_solvencia=float("nan"), explicacao="Falta dado",
+                criticos_ausentes=["P_FCO"], ROE=0.2)
+
+
+def test_banco_entra_na_carteira(geracao_falsa, monkeypatch):
+    _rota_com(monkeypatch, [_linha("AAAA3"), _BANCO])
+    rota = cliente.get(RODAR).json()["rota_valor"]
+    assert [ln["Ticker"] for ln in rota["tabela"]["linhas"]] == ["ITSA4", "AAAA3"]
+    assert [e["ticker"] for e in rota["painel"]["empresas"]] == ["ITSA4", "AAAA3"]
+
+
+def test_carteira_tem_ate_20_uma_classe_por_empresa_e_pesos_iguais(geracao_falsa, monkeypatch):
+    from api import b3_gravacao
+
+    # 22 empresas, a primeira com duas classes; a mais líquida (4) é a que fica.
+    empresas = [f"EM{chr(65 + i)}{chr(65 + i)}3" for i in range(22)]
+    outra_classe = empresas[0][:4] + "4"
+    _rota_com(monkeypatch, [_linha(t) for t in [*empresas, outra_classe]])
+    adtvs = {**{t: 10.0 for t in empresas}, outra_classe: 99.0}
+    original = runner.preparar_universo
+    monkeypatch.setattr(runner, "preparar_universo",
+                        lambda **k: replace(original(**k), adtvs=adtvs))
+
+    rota = cliente.get(RODAR).json()["rota_valor"]
+    tickers = [ln["Ticker"] for ln in rota["tabela"]["linhas"]]
+    assert len(tickers) == 20 and len({t[:4] for t in tickers}) == 20
+    assert outra_classe in tickers and empresas[0] not in tickers
+    itens = b3_gravacao.ler(rota["salvar"]["execucao"])["itens"]
+    assert sorted(i["tk"] for i in itens) == sorted(tickers)
+    assert {round(i["peso"], 9) for i in itens} == {0.05}
+    assert rota["safra"].startswith("Safra 2026: **20**")
+
+
+_SAIRAM = {"comparacao", "gate_quali", "filtro_nf", "estrategias", "nota_fatores",
+           "lider", "estudo"}
+
+
+def _chaves(no):
+    if isinstance(no, dict):
+        for chave, valor in no.items():
+            yield chave
+            yield from _chaves(valor)
+    elif isinstance(no, list):
+        for item in no:
+            yield from _chaves(item)
+
+
+def test_spec_e_resultado_nao_trazem_o_que_saiu(geracao_falsa):
+    out = cliente.get(RODAR).json()
+    assert set(out) == {"avisos", "detalhes", "erro", "vazio", "n_segmentos",
+                        "rota_valor", "safras", "execucao", "gerado_em"}
+    assert set(out["rota_valor"]) == {
+        "titulo", "legenda", "avisos", "cartoes", "renda", "previa", "safra",
+        "tabela", "vazio", "cuidados", "painel", "salvar"}
+    for payload in (out, _spec()):
+        assert not _SAIRAM & set(_chaves(payload))
+
+
+def test_painel_nao_traz_os_quadros_da_lider(geracao_falsa):
+    painel = cliente.get(RODAR).json()["rota_valor"]["painel"]
+    assert set(painel) == {"pizza", "conviccao", "setores", "segmentos", "ano",
+                           "empresas", "qualidade"}
+
+
+def test_ressalva_e_intervalo_de_confianca_ficam_so_nas_restricoes(geracao_falsa, monkeypatch):
+    # Com a medição gravada de verdade, a de hoje e a das safras.
+    monkeypatch.setattr("core.b3_oos_carteira.carregar", _CARREGAR_REAL)
+    monkeypatch.setattr(saf, "secao", _SECAO_REAL)
+    out = cliente.get(RODAR).json()
+    detalhes = json.dumps(out.pop("detalhes"), ensure_ascii=False)
+    tela = json.dumps([out, {**_spec(), "detalhes": []}], ensure_ascii=False)
+    assert out["rota_valor"]["cartoes"], "a medição gravada não foi lida"
+    for proibido in ("IC 95%", "aceitável, não provada"):
+        assert proibido in detalhes and proibido not in tela
+
+
+def test_rodar_traz_as_safras(geracao_falsa):
+    assert cliente.get(RODAR).json()["safras"] == saf.vazia("Sem medição.")
+
+
+def test_rodar_safras_que_quebram_so_somem(geracao_falsa, monkeypatch):
+    def _quebra(_detalhes):
+        raise KeyError("x")
+    monkeypatch.setattr(saf, "secao", _quebra)
+    out = cliente.get(RODAR).json()
+    assert out["erro"] is None and out["safras"] == saf.vazia(saf.FALHA)
+    assert "Safras: KeyError." in out["detalhes"]
 
 
 def test_rodar_monta_a_rota_de_valor(geracao_falsa):
@@ -319,7 +379,7 @@ def test_rodar_monta_a_rota_de_valor(geracao_falsa):
     assert painel["empresas"][0]["peso"] == 1.0
     assert painel["pizza"] == [{"nome": "Não classificado", "valor": 100.0}]
     assert painel["conviccao"] == [{"nome": "AAAA3", "valor": 71.234}]
-    assert painel["benchmark"][0]["selic"] is None
+    assert "benchmark" not in painel and "dominancia" not in painel
     assert painel["qualidade"][0]["roic"] is None
     linhas = rota["tabela"]["linhas"]
     assert [ln["Ticker"] for ln in linhas] == ["AAAA3"]
@@ -327,7 +387,8 @@ def test_rodar_monta_a_rota_de_valor(geracao_falsa):
     assert [c["chave"] for c in rota["tabela"]["colunas"]] == [
         "Ticker", "Nota da rota", rv.COL_MARGEM, "Folga de solvência", "Por quê"]
     assert rota["tabela"]["colunas"][1]["ajuda"] == rv.AJUDA["Nota da rota"]
-    assert rota["safra"].startswith("Safra 2026: **1** de 2")
+    assert rota["safra"].startswith("Safra 2026: **1**")
+    assert rota["cuidados"] == le.CUIDADO_DIVIDENDO
     assert "Aviso do universo." not in out["avisos"]
     assert "Detalhe do universo." in out["detalhes"]
     assert ebc.NOTA_PRECOS in out["detalhes"]
@@ -428,6 +489,7 @@ def test_rodar_sem_oportunidade(geracao_falsa, monkeypatch):
     monkeypatch.setattr(rv, "formar_hoje", _sem)
     out = cliente.get(RODAR).json()
     assert out["rota_valor"]["vazio"] == rv.SEM_OPORTUNIDADE
+    assert out["rota_valor"]["tabela"] is None and out["rota_valor"].get("salvar") is None
 
 
 def test_rodar_recusa_controle_invalido(geracao_falsa):
@@ -443,79 +505,21 @@ def test_rodar_nao_grava_a_rodada(geracao_falsa, monkeypatch):
     assert cliente.get(RODAR).json()["erro"] is None
 
 
-# ── Carteira nota + fatores (a segunda estratégia do seletor) ──
+def test_gerar_para_estudo_devolve_universo_e_geracao(geracao_falsa):
+    base = ebc.gerar_para_estudo()
+    assert base["geracao"].resultados and base["universo"].taxa_selic_aa == 0.1
+    assert base["perfil"] == cr.estado_perfil(cr.valores_iniciais())["ativo"]
+    assert base["motivo"] is None
 
 
-def test_rodar_monta_a_nota_fatores(geracao_falsa):
-    out = cliente.get(RODAR).json()
-    s = out["nota_fatores"]
-    assert s["titulo"] == nft.TITULO and s["legenda"] == nft.LEGENDA
-    assert s["avisos"] == []
-    assert s["cartoes"] == [] and s["acumulado"] is None and s["vazio"] is None
-    assert [c["chave"] for c in s["tabela"]["colunas"]] == ["Ticker", *nft.AJUDA]
-    assert s["tabela"]["colunas"][1]["ajuda"] == nft.AJUDA["Sinal"]
-    linhas = s["tabela"]["linhas"]
-    assert [ln["Ticker"] for ln in linhas] == ["AAAA3"]
-    assert linhas[0]["Sinal"] == pytest.approx(80.0)
-    assert linhas[0]["Volatilidade mensal (%)"] == pytest.approx(6.0)
-    assert s["safra"].startswith("Safra 2026, formada em 30/04/2026")
-    assert s["previa"] is None
-    assert any(d.startswith("Cobertura dos dados: nota em 2") for d in out["detalhes"])
-    # O mesmo perfil da rota de valor: o que o painel reconhece nos controles.
-    assert geracao_falsa["perfil_nf"] == geracao_falsa["perfil"]
-
-
-def test_rodar_nota_fatores_com_medicao(geracao_falsa, monkeypatch):
-    dados = {"perfil": "outro", "safras": [2023, 2024], "janela": "2023–2024",
-             "nota_fatores": {"vs_equal_weight": {"media": 0.012, "ic95": [0.001, 0.02]}},
-             "comparacoes": {}, "fora_da_regra": ["x"], "custos": {"cobrado": "0,1%"},
-             "versao_medicao": "t", "medido_em": "2026-05-01T00:00:00"}
-    monkeypatch.setattr("core.b3_oos_carteira.carregar", lambda *_a, **_k: dados)
-    monkeypatch.setattr("core.b3_oos_carteira.vencida", lambda *_a, **_k: [])
-    s = cliente.get(RODAR).json()["nota_fatores"]
-    assert [c["titulo"] for c in s["cartoes"]] == [
-        "Nota + fatores vs. pesos iguais", "Só a nota, tirando 30%", "Líder de cada segmento"]
-    assert s["cartoes"][0]["valor"] == "+1,2 pp" and s["cartoes"][0]["positivo"] is True
-    assert "rodape" not in s and "leitura" not in s
-    assert not any("perfil “outro”" in a for a in s["avisos"])
-
-
-def test_rodar_nota_fatores_que_quebra_so_some(geracao_falsa, monkeypatch):
-    def _quebra(*_a, **_k):
-        raise KeyError("x")
-    monkeypatch.setattr(nft, "formar_hoje", _quebra)
-    out = cliente.get(RODAR).json()
-    assert out["erro"] is None and out["rota_valor"]["tabela"] is not None
-    assert out["nota_fatores"]["tabela"] is None and out["nota_fatores"]["vazio"]
-    assert "Nota + fatores: KeyError." in out["detalhes"]
-
-
-@pytest.mark.parametrize("estado, esperado", [
-    (None, nft.SEM_LISTA),
-    ({"tabela": pd.DataFrame()}, nft.SEM_UNIVERSO),
-])
-def test_rodar_nota_fatores_vazia(geracao_falsa, monkeypatch, estado, esperado):
-    monkeypatch.setattr(nft, "formar_hoje", lambda *_a, **_k: estado)
-    assert cliente.get(RODAR).json()["nota_fatores"]["vazio"] == esperado
-
-
-def test_textos_trazem_as_estrategias():
-    t = cliente.get(URL).json()["textos"]
-    assert [e["chave"] for e in t["estrategias"]] == list(nft.ESTRATEGIAS)
-    assert "estrategia_legado" not in t  # a Líder também roda na web
-    assert "legado" not in t["nota_streamlit"] and "Streamlit" not in t["nota_streamlit"]
-    assert t["ajuda_estrategia"] == nft.AJUDA_ESTRATEGIA
-
-
-def test_spec_traz_a_comparacao_das_tres_estrategias(monkeypatch):
-    import core.b3_veredito_estrategias as ve
-
-    esperado = ve.carregar_quadro()
-    assert cliente.get(URL).json()["comparacao"] == esperado
-    monkeypatch.setattr(ve, "carregar_quadro", lambda: None)
-    assert cliente.get(URL).json()["comparacao"] is None
-
-
-def test_textos_nao_dizem_que_so_a_lider_pode_ser_salva():
-    # As três estratégias têm o botão de salvar.
-    assert "é a que pode ser salva" not in nft.AJUDA_ESTRATEGIA
+@pytest.mark.parametrize("tipo, levanta", [("erro", True), ("falha", True), ("aviso", False)])
+def test_gerar_para_estudo_interrompido(geracao_falsa, monkeypatch, tipo, levanta):
+    motivo = runner.Interrupcao(tipo=tipo, mensagem="Mensagem fixa.")
+    monkeypatch.setattr(runner, "preparar_universo",
+                        lambda **_k: runner.UniversoB3(interrupcao=motivo))
+    if levanta:
+        with pytest.raises(RuntimeError, match="Mensagem fixa"):
+            ebc.gerar_para_estudo()
+    else:
+        base = ebc.gerar_para_estudo()
+        assert base["geracao"] is None and base["motivo"] == "Mensagem fixa."

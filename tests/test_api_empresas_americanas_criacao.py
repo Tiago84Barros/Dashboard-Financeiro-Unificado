@@ -496,3 +496,16 @@ def test_spec_leva_a_carteira_do_estudo_mesmo_sem_dado(monkeypatch):
     from core import us_lista_estudo as le
     monkeypatch.setattr(eac, "_offline", lambda: True)
     assert eac.montar_spec()["estudo"] == le.secao()
+
+
+def test_spec_registra_o_limite_em_detalhes_e_nao_no_bloco(monkeypatch):
+    from core import us_lista_estudo as le
+    from core.us_portfolio_presets import PRESETS
+
+    monkeypatch.setattr(eac, "_offline", lambda: True)
+    spec = eac.montar_spec()
+    assert "limites" not in spec["estudo"]
+    detalhes = " ".join(spec["detalhes"])
+    assert all(t in detalhes for t in le.DETALHES_TECNICOS)
+    assert all(p.ressalva in detalhes for p in PRESETS.values() if p.ressalva)
+    assert all("evidencias" not in p and "ressalva" not in p for p in spec["perfis"])

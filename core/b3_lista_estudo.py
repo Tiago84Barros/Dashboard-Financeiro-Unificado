@@ -1,9 +1,15 @@
-"""A lista de ações do estudo: até 20 empresas tiradas da rota de valor.
+"""A carteira de ações da aba Criação de Portfólio B3: até 20 empresas.
 
-O estudo da divisão 30/20/40/10 (28/12/2026) não comprou a rota inteira. Pegou
-as primeiras 20 empresas dela, uma classe de ação por empresa (a mais
-negociada), em partes iguais, e refez a lista todo mês de abril. Este módulo é
-a única cópia dessa regra: a tela Streamlit e a web leem daqui.
+O estudo da divisão 30/20/40/10 (28/12/2026) não comprou a rota de valor
+inteira. Pegou as primeiras 20 empresas dela, uma classe de ação por empresa (a
+mais negociada), em partes iguais, e refez a lista todo mês de abril. Desde
+30/12/2026 essa lista é a carteira da aba, por decisão do usuário. Este módulo é
+a única cópia da regra: a tela Streamlit e a web leem ``carteira_da_tela``.
+
+O estudo de 30/12/2026 variou essa escolha. A mudança que melhorou retorno e
+dividendos, com queda quase igual, foi deixar entrar bancos, seguradoras e
+holdings: a rota inteira os barra porque eles não publicam dívida, liquidez e
+fluxo de caixa como uma indústria. A regra está em ``com_financeiras``.
 
 Puro: sem Streamlit, sem banco. O volume e os papéis parados chegam prontos de
 ``core.b3_geracao_runner.UniversoB3``.
@@ -13,24 +19,33 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+import pandas as pd
+
 from core import b3_estrategias_fundamentalistas as fe
 from core import b3_rota_valor as rv
+from core import b3_value_route as rota
 from core.estrategia.carteira_referencia import EMPRESAS_B3_MAX
 
-#: Nome gravado em ``params.estrategia`` da carteira-modelo.
-ESTRATEGIA = "rota_valor_estudo"
+#: Holdings de banco, seguro e mineração que o cadastro põe em outro setor ou
+#: que não têm dívida e liquidez comparáveis. Lista fixada no estudo.
+HOLDINGS = frozenset({"ITSA3", "ITSA4", "BRAP3", "BRAP4", "BBSE3", "CXSE3"})
 
-#: Chave da lista na sessão do Streamlit.
-CHAVE_ESTADO = "pb3_lista_estudo"
+#: Exercícios com histórico de dividendos exigidos de uma financeira.
+ANOS_DIVIDENDO_MIN = 5
 
-TITULO = f"📚 Lista do estudo: até {EMPRESAS_B3_MAX} empresas"
+_NOME_DO_DADO = {
+    "P_FCO": "fluxo de caixa", "Margem_Operacional": "margem operacional",
+    "Endividamento_Total": "dívida", "Liquidez_Corrente": "liquidez",
+}
 
-LEGENDA = (
-    f"São as {EMPRESAS_B3_MAX} primeiras empresas da rota de valor, em partes iguais. "
-    "Cada empresa entra uma vez só, com a ação mais negociada. O estudo refez a "
-    "lista todo mês de abril."
-)
 
+#: O que a pessoa precisa saber antes de comprar, sem número de estudo.
+CUIDADO_DIVIDENDO = ("Dividendo alto pode não se repetir. Isso vale mais quando a empresa "
+                     "pagou acima do lucro do ano.")
+CUIDADO_FINANCEIRA = ("Banco, seguradora e holding entram sem medida de dívida e liquidez, "
+                      "porque esses números não servem para eles.")
+
+#: Limites da escolha. Vão para Configurações → Restrições, fora da aba.
 LIMITES: tuple[str, ...] = (
     "A escolha é aceitável, não provada: o estudo não mostrou que ela ganha do "
     "mercado com segurança.",
@@ -44,17 +59,110 @@ def _norm(ticker: object) -> str:
     return str(ticker or "").upper().replace(".SA", "").strip()
 
 
+def _financeiras(tickers: pd.Series, setores: pd.DataFrame | None) -> pd.Series:
+    """Quem é do setor Financeiro no cadastro, ou está em ``HOLDINGS``."""
+    nomes = set(HOLDINGS)
+    if setores is not None and not setores.empty and "SETOR" in setores:
+        coluna = "ticker" if "ticker" in setores else "Ticker"
+        if coluna in setores:
+            nomes |= {_norm(t) for t in setores.loc[setores["SETOR"] == "Financeiro", coluna]}
+    return tickers.map(_norm).isin(nomes)
+
+
+def com_financeiras(tabela: pd.DataFrame,
+                    setores: pd.DataFrame | None) -> tuple[pd.DataFrame, list[str]]:
+    """A tabela da rota com as financeiras que só não tinham dado de solvência.
+
+    Entra quem a rota deixou "sem evidência" e cumpre tudo: é financeira, não
+    tem nenhuma falha de solvência, lucra (ROE positivo), tem 5 anos ou mais de
+    histórico de dividendos, patrimônio não negativo e o desconto mínimo da
+    rota. A nota é a da rota. Devolve também os tickers que entraram.
+    """
+    precisa = {"falhas_solvencia", "criticos_ausentes", "ROE", "n_anos_payout"}
+    if not precisa <= set(tabela.columns):
+        return tabela, []
+    def num(coluna: str) -> pd.Series:
+        return pd.to_numeric(tabela[coluna], errors="coerce")
+    passa = (
+        (tabela["classificacao"] == rota.SEM_EVIDENCIA)
+        & _financeiras(tabela["Ticker"], setores)
+        & tabela["falhas_solvencia"].map(lambda f: isinstance(f, list) and not f)
+        & (num("ROE") > 0)
+        & (num("n_anos_payout") >= ANOS_DIVIDENDO_MIN)
+        & (num("margem_valor") >= rota.ValuePolicy().margem_minima)
+    )
+    if "Patrimonio_Negativo" in tabela:
+        passa &= num("Patrimonio_Negativo") != 1
+    if not passa.any():
+        return tabela, []
+    nova = tabela.copy()
+    for i in nova.index[passa]:
+        margem = float(nova.at[i, "margem_valor"])
+        falta = ", ".join(_NOME_DO_DADO.get(c, c) for c in nova.at[i, "criticos_ausentes"])
+        nova.at[i, "classificacao"] = rota.OPORTUNIDADE
+        nova.at[i, "valor_score"] = rota.nota_de_valor(margem, nova.at[i, "forca_solvencia"])
+        nova.at[i, "explicacao"] = (
+            f"Valor justo {margem:.0%} acima do preço, com lucro e "
+            f"{int(nova.at[i, 'n_anos_payout'])} anos de histórico de dividendos. "
+            f"Banco, seguradora ou holding: sem medida de {falta}.")
+    return nova, [_norm(t) for t in nova.loc[passa, "Ticker"]]
+
+
 def estado_do_estudo(estado: Mapping[str, Any] | None, adtvs: Mapping[str, float] | None,
-                     parados: Iterable[str] | None) -> dict[str, Any] | None:
+                     parados: Iterable[str] | None,
+                     setores: pd.DataFrame | None = None) -> dict[str, Any] | None:
     """O estado da rota reduzido à lista do estudo, ou ``None`` sem lista.
+
+    ``setores`` é o cadastro (``ticker``, ``SETOR``) que diz quem é financeira.
+    Além da lista, devolve ``financeiras`` (quem entrou pela regra delas),
+    ``financeiras_fora`` (quem passou na regra, mas a nota não alcançou as
+    vagas), ``deram_lugar`` (quem saiu por isso) e ``sem_financeiras`` (a lista antiga,
+    par justo da medição em papel).
+    """
+    if not estado or estado.get("tabela") is None or estado["tabela"].empty:
+        return None
+    n_rota = len(rv.tabela_para_exibicao(estado["tabela"]))
+    tabela, entraram = com_financeiras(estado["tabela"], setores)
+    estudo = _cortar({**estado, "tabela": tabela}, adtvs, parados)
+    if estudo is None:
+        return None
+    antiga = (_cortar(estado, adtvs, parados) or {}).get("ordem", []) if entraram else estudo["ordem"]
+    empresas = {t[:4] for t in estudo["ordem"]}
+    todas = _cortar({**estado, "tabela": tabela}, adtvs, parados, limite=None)["ordem"]
+    da_regra = {t[:4] for t in entraram}
+    return {**estudo, "n_rota": n_rota,
+            "financeiras": [t for t in estudo["ordem"] if t in entraram],
+            "financeiras_fora": [t for t in todas if t[:4] in da_regra - empresas],
+            "sem_financeiras": list(antiga),
+            "deram_lugar": [t for t in antiga if t[:4] not in empresas]}
+
+
+def carteira_da_tela(estado: Mapping[str, Any] | None, adtvs: Mapping[str, float] | None,
+                     parados: Iterable[str] | None,
+                     setores: pd.DataFrame | None = None) -> dict[str, Any] | None:
+    """A carteira que a aba mostra e salva: até 20 empresas em partes iguais.
+
+    ``None`` quer dizer que a rota não foi formada. Rota formada sem nenhuma
+    empresa aprovada volta com ``ordem`` e ``pesos`` vazios, para a tela dizer
+    isso em vez de sumir.
+    """
+    if not estado or estado.get("tabela") is None:
+        return None
+    carteira = estado_do_estudo(estado, adtvs, parados, setores)
+    return carteira or {**estado, "tabela": estado["tabela"].iloc[0:0], "pesos": {},
+                        "ordem": []}
+
+
+def _cortar(estado: Mapping[str, Any], adtvs: Mapping[str, float] | None,
+            parados: Iterable[str] | None,
+            limite: int | None = EMPRESAS_B3_MAX) -> dict[str, Any] | None:
+    """As primeiras 20 empresas, uma classe de cada, em partes iguais.
 
     Tem o mesmo formato de ``rv.formar_hoje`` (``tabela``, ``pesos``,
     ``safra``...), então os painéis e a gravação da rota servem sem mudança.
     ``sem_volume`` nomeia as empresas com mais de uma classe na rota e sem
     volume conhecido: nelas fica a classe de melhor nota.
     """
-    if not estado:
-        return None
     exibir = rv.tabela_para_exibicao(estado.get("tabela"))
     if exibir.empty:
         return None
@@ -69,7 +177,7 @@ def estado_do_estudo(estado: Mapping[str, Any] | None, adtvs: Mapping[str, float
 
     lista: list[str] = []
     sem_volume: list[str] = []
-    for opcoes in list(classes.values())[:EMPRESAS_B3_MAX]:
+    for opcoes in list(classes.values())[:limite]:
         # `max` devolve o primeiro no empate: sem volume, vale a melhor nota.
         escolhida = max(opcoes, key=lambda t: volumes.get(t, 0.0))
         lista.append(escolhida)
@@ -85,25 +193,44 @@ def estado_do_estudo(estado: Mapping[str, Any] | None, adtvs: Mapping[str, float
     tabela["Ticker"] = tabela["Ticker"].map(_norm)
     return {**estado, "tabela": tabela.drop_duplicates("Ticker"),
             "pesos": fe.pesos_iguais(lista), "ordem": lista,
-            "sem_volume": sem_volume, "n_rota": len(exibir)}
+            "sem_volume": sem_volume}
 
 
 def tabela_para_exibicao(estudo: Mapping[str, Any]):
-    """A tabela da tela, na ordem do estudo."""
+    """A tabela da tela, na ordem da carteira."""
+    if not estudo["ordem"]:
+        return pd.DataFrame()
     exibir = rv.tabela_para_exibicao(estudo["tabela"])
     return exibir.set_index("Ticker").loc[estudo["ordem"]].reset_index()
 
 
-def texto_lista(estudo: Mapping[str, Any]) -> str:
-    """Quantas empresas entraram, de quantas, e o peso de cada uma."""
-    n = len(estudo["ordem"])
-    peso = f"{100 / n:.1f}".replace(".", ",")
-    texto = (f"Safra {estudo['safra']}: **{n}** empresas, cada uma com {peso}% da parte "
-             f"de ações. A rota inteira tem {estudo['n_rota']} ações.")
-    if n < EMPRESAS_B3_MAX:
-        texto += (f" Hoje há menos de {EMPRESAS_B3_MAX} empresas que passam na regra, "
-                  "e a lista fica menor.")
-    return texto
+def texto_financeiras(estudo: Mapping[str, Any]) -> str:
+    """Que bancos, seguradoras e holdings entraram, e quem deu lugar a eles."""
+    entraram = estudo.get("financeiras") or []
+    fora = estudo.get("financeiras_fora") or []
+    sobra = (" Passaram na regra, mas têm nota menor que a das empresas acima: "
+             + ", ".join(fora) + ".") if fora else ""
+    if not entraram:
+        return "Hoje nenhum banco, seguradora ou holding entrou na lista." + sobra
+    texto = "Bancos, seguradoras e holdings na lista: " + ", ".join(entraram) + "."
+    saiu = estudo.get("deram_lugar") or []
+    if saiu:
+        texto += " Sem eles, estariam aqui: " + ", ".join(saiu) + "."
+    return texto + sobra
+
+
+def texto_cuidados(estudo: Mapping[str, Any]) -> str:
+    """O que olhar antes de comprar. O das financeiras só com alguma na lista."""
+    partes = [CUIDADO_DIVIDENDO]
+    if estudo.get("financeiras"):
+        partes.append(CUIDADO_FINANCEIRA)
+    return " ".join(partes)
+
+
+def detalhe_da_escolha(estudo: Mapping[str, Any]) -> str:
+    """Como a lista foi cortada e os limites dela, para Restrições."""
+    return " ".join(t for t in (texto_financeiras(estudo), texto_sem_volume(estudo),
+                                *LIMITES) if t)
 
 
 def texto_sem_volume(estudo: Mapping[str, Any]) -> str | None:

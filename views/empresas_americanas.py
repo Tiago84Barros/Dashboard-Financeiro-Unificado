@@ -1095,11 +1095,11 @@ def _render_perfil_us() -> None:
                    on_click=_aplicar(escolhido), width="stretch")
 
     preset = PRESETS[escolhido]
-    with st.expander("Por que estes valores (evidência medida)", expanded=False):
-        for evidencia in preset.evidencias:
-            st.markdown(f"- {evidencia}")
-        if preset.ressalva:
-            detalhe_tecnico(preset.ressalva, codigo="eua.perfil_ressalva")
+    # O que foi medido é detalhe técnico: vai para Restrições, não para a tela.
+    for evidencia in preset.evidencias:
+        detalhe_tecnico(evidencia, codigo="eua.perfil_evidencia")
+    if preset.ressalva:
+        detalhe_tecnico(preset.ressalva, codigo="eua.perfil_ressalva")
 
     if estado["personalizado"]:
         st.caption(estado["personalizado"])
@@ -1177,7 +1177,7 @@ def _mostrar_carteira_us_salva(simbolos) -> None:
 
 
 def _render_carteira_estudo_us() -> None:
-    """Os três fundos de índice do estudo, prontos para salvar.
+    """Os três fundos de índice, prontos para salvar.
 
     Fica antes da criação com empresas e não muda nada nela."""
     bloco = _lista_estudo.secao()
@@ -1191,7 +1191,8 @@ def _render_carteira_estudo_us() -> None:
         width="stretch", hide_index=True,
         column_config={_lista_estudo.COLUNAS["carteira_pct"]: pct,
                        _lista_estudo.COLUNAS["patrimonio_pct"]: pct})
-    st.info("\n".join(f"- {t}" for t in bloco["limites"]), icon="ℹ️")
+    for limite in _lista_estudo.DETALHES_TECNICOS:
+        detalhe_tecnico(limite, codigo="eua.fundos_limites")
     st.button(
         bloco["salvar"]["botao"], key="us_estudo_salvar", help=bloco["salvar"]["ajuda"],
         on_click=_gravacao.ao_clicar_gravar(

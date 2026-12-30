@@ -107,7 +107,6 @@ def test_view_reexporta_as_regras_do_core():
     import views.portfolio_b3 as pb3
     assert pb3._barrado is lider.barrado
     assert pb3._entry_guard_exclui is lider.entry_guard_exclui
-    assert pb3._normalizar_pesos_relaxados is lider.normalizar_pesos_relaxados
     assert pb3._MIN_CORR_PAIR_COVERAGE == lider.MIN_CORR_PAIR_COVERAGE
 
 

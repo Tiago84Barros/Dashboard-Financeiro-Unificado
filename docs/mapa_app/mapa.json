@@ -1780,7 +1780,7 @@
     {
       "nome": "Empresas B3",
       "resumo": "Estudar ações brasileiras e montar carteiras",
-      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Na versão web, a Criação de Portfólio gera a carteira e mostra as três estratégias do seletor, com preços só do armazém local; a líder pode passar pelo parecer da IA, numa caixa desmarcada por padrão. As três podem ser salvas como portfólio padrão, nas duas versões do app. Na Análise de Empresa, o score com o dossiê e os critérios avançados também está na versão web. Na Avaliação de Portfólio, a análise por LLM também está na versão web, num botão que só chama a IA quando clicado. O relatório do analista também está na versão web, montado pelas mesmas regras, sem IA.",
+      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Nas duas versões do app, a Criação de Portfólio monta uma carteira de até 20 empresas, que pode ser salva como portfólio padrão. Na Análise de Empresa, o score com o dossiê e os critérios avançados também está na versão web. Na Avaliação de Portfólio, a análise por LLM também está na versão web, num botão que só chama a IA quando clicado. O relatório do analista também está na versão web, montado pelas mesmas regras, sem IA.",
       "so_admin": false,
       "filhos": [
         {
@@ -1968,19 +1968,19 @@
         {
           "nome": "Criação de Portfólio",
           "resumo": "Monta a carteira sugerida com toda a bolsa",
-          "explicacao": "Aplica o método de seleção a todos os segmentos da bolsa de uma vez e monta uma carteira com várias áreas da economia. Você escolhe um perfil e clica em \"Gerar portfólio B3\". Um seletor escolhe a estratégia: \"Rota de valor\" abre por padrão; \"Nota + fatores\" é a alternativa medida; \"Líder de cada segmento\" mostra as empresas líderes e permite salvar a carteira. Quase tudo só aparece depois de rodar.",
+          "explicacao": "Monta a carteira de ações para comprar: até 20 empresas, em partes iguais. Você escolhe um perfil e clica em \"Gerar portfólio B3\". A regra é a rota de valor: empresas baratas frente ao seu valor e que aguentam as próprias dívidas. A carteira só aparece depois de gerar.",
           "so_admin": false,
           "filhos": [
             {
               "nome": "Globo dos lugares",
               "resumo": "Mostra no planeta onde estão os nomes",
-              "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra das empresas da bolsa na cidade da sede informada à CVM. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
+              "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra as empresas da bolsa na cidade da sede informada à CVM. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só as empresas da carteira, ligadas entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
               "so_admin": false
             },
             {
               "nome": "🧩 Onde este portfólio entra no seu patrimônio",
-              "resumo": "Quanto do patrimônio cabe às ações da B3",
-              "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para ações da B3 ou, sem estratégia concluída, quanto a divisão dos estudos reserva (30%). O portfólio criado aqui divide só essa parte, não o patrimônio todo. Lembra também que o estudo usou a Rota de Valor, com até 20 empresas e a lista refeita todo mês de abril. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
+              "resumo": "Quanto do patrimônio cabe às ações da B3 e quanto está lá hoje",
+              "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para ações da B3 ou, sem estratégia concluída, a divisão sugerida pelo app (30%), e quanto está lá hoje. O portfólio criado aqui divide só essa parte, não o patrimônio todo. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
               "so_admin": false
             },
             {
@@ -1997,32 +1997,20 @@
                 },
                 {
                   "nome": "Parâmetros avançados",
-                  "resumo": "Cerca de 25 ajustes finos, opcionais",
-                  "explicacao": "Quadro fechado com os ajustes detalhados, já preenchidos pelo perfil. Mexer é opcional, e o app avisa quando uma mudança tem custo conhecido.",
+                  "resumo": "Seis ajustes finos, opcionais",
+                  "explicacao": "Quadro fechado com os ajustes que mudam a carteira, já preenchidos pelo perfil. Mexer é opcional, e o app avisa quando uma mudança tem custo conhecido.",
                   "so_admin": false,
                   "filhos": [
                     {
-                      "nome": "Régua de aprovação dos segmentos",
-                      "resumo": "Quanto é preciso bater a Selic e o mercado",
-                      "explicacao": "Controles como \"Margem mín. vs Selic\", \"Margem mín. vs Pesos Iguais\", \"Critério de aprovação\" e \"Janela de validação\": definem quanto a estratégia precisa ter superado a Selic e a compra de todas em partes iguais para um segmento ser aprovado.",
-                      "so_admin": false
-                    },
-                    {
                       "nome": "Filtros de empresas",
-                      "resumo": "Tamanho, liquidez e qualidade mínimos",
-                      "explicacao": "Tamanho mínimo (valor de mercado), liquidez mínima, histórico mínimo de balanços, exigir retorno acima da Selic, piso absoluto de qualidade e incluir no teste as empresas que já saíram da bolsa.",
+                      "resumo": "Tamanho, liquidez e histórico mínimos",
+                      "explicacao": "Tamanho mínimo (valor de mercado), liquidez mínima (volume negociado por dia), mínimo de empresas por grupo e histórico mínimo de balanços.",
                       "so_admin": false
                     },
                     {
-                      "nome": "Limites de concentração",
-                      "resumo": "Tetos por setor, por ação e correlação",
-                      "explicacao": "Teto por setor, teto para setores cíclicos (os que sobem e caem com a economia), limite por ação adaptável e diversificação por correlação, que evita ações que andam juntas.",
-                      "so_admin": false
-                    },
-                    {
-                      "nome": "Simulação e camadas extras",
-                      "resumo": "Aporte, ano inicial e parecer por IA",
-                      "explicacao": "Aporte mensal, ano de início do teste, \"Mostrar segmentos aprovados\", peso de barganha, uso do histórico macro e \"Parecer qualitativo (LLM)\", em que uma inteligência artificial de texto pode vetar e substituir empresas. Na versão web, a caixa do parecer fica desmarcada e só pode ser marcada quando algum provedor de IA responde; marcada, o botão Gerar usa IA paga, pede o token de escrita e demora mais.",
+                      "nome": "Simulação histórica",
+                      "resumo": "Ano inicial e empresas que saíram da bolsa",
+                      "explicacao": "O ano em que a reconstrução do passado começa e se ela inclui as empresas que já saíram da bolsa.",
                       "so_admin": false
                     }
                   ]
@@ -2030,141 +2018,45 @@
                 {
                   "nome": "Gerar portfólio B3",
                   "resumo": "Botão que calcula a carteira",
-                  "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, o resultado fica guardado enquanto você navega pelo app. Na versão web, o botão roda a mesma seleção no servidor, sem gravar nada, e mostra os avisos da geração, o seletor de estratégia, a seção da rota de valor, da nota + fatores ou da líder de cada segmento e o desempenho safra a safra, com o bloco \"O que esperar da safra vigente\"; os preços mensais vêm só do armazém local, sem busca no yfinance. Mudar um controle apaga o resultado da tela. Nas três estratégias, a web mostra o botão de salvar a carteira como portfólio padrão.",
+                  "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, a carteira fica guardada enquanto você navega pelo app. Mudar um ajuste apaga o resultado da tela. Na versão web, o botão roda a mesma seleção no servidor, sem gravar nada, com preços só do armazém local.",
                   "so_admin": false
                 }
               ]
             },
             {
-              "nome": "Segmentos Aprovados (N)",
-              "resumo": "Detalhe de cada segmento que passou no teste",
-              "explicacao": "Um bloco por segmento aprovado com os resultados do teste no passado. Só aparece se \"Mostrar segmentos aprovados\" estiver marcado nos parâmetros avançados. Os segmentos reprovados ou inconclusivos não são listados: a tabela que os mostrava saiu da tela em 30/10/2026.",
+              "nome": "Rota de valor: a carteira",
+              "resumo": "Até 20 empresas baratas e com contas em dia",
+              "explicacao": "A carteira da aba e a única estratégia dela desde 30/12/2026. Entra a empresa com valor justo pelo menos 20% acima do preço e com dívida, caixa e liquidez dentro dos limites. Bancos, seguradoras e holdings entram com o mesmo desconto, lucro e 5 anos de dividendos. São até 20 empresas, em partes iguais, cada uma com a sua ação mais negociada. Seis cartões mostram o que essa carteira rendeu no passado, ao lado das ações em partes iguais. A tabela traz a nota, o desconto e o motivo de cada empresa. A carteira é refeita todo mês de abril; de janeiro a março ela aparece como prévia. Os limites da medição ficam em Configurações, na aba Restrições.",
               "so_admin": false
             },
             {
-              "nome": "Testes complementares",
-              "resumo": "A nota acerta olhando a bolsa inteira?",
-              "explicacao": "Uma leitura que olha a bolsa por outro ângulo, além do teste segmento a segmento.",
-              "so_admin": false,
-              "filhos": [
-                {
-                  "nome": "Evidência no universo — o teste com amplitude",
-                  "resumo": "A nota acerta olhando a bolsa inteira?",
-                  "explicacao": "Junta todas as empresas para medir se a nota acertou quem rendeu mais no ano seguinte, com cartões de resultado e um selo a favor ou contra.",
-                  "so_admin": false
-                }
-              ]
+              "nome": "Cartões das empresas",
+              "resumo": "Logo, peso e motivo de cada empresa",
+              "explicacao": "Logotipo, código, nome, motivo da escolha e peso de cada empresa na carteira.",
+              "so_admin": false
             },
             {
-              "nome": "Estratégia",
-              "resumo": "Rota de valor (padrão), nota + fatores ou líder de cada segmento",
-              "explicacao": "Um seletor logo depois dos testes complementares escolhe qual carteira a tela mostra. Abre em \"Rota de valor\", a estratégia padrão desde 26/11/2026. \"Nota + fatores\" foi a padrão de 20/11 a 26/11/2026. \"Líder de cada segmento\" mostra a carteira concentrada e tudo o que vem com ela: as empresas líderes e o parecer da IA. Logo abaixo do seletor, um quadro põe as três lado a lado com dividir igual entre todas as empresas: ganho ao ano, renda de dividendos, anos em que a renda caiu, capital final e de que grandes investidores vem a regra. \"Aceitável, não provada\" quer dizer que a regra foi bem no teste e combina com o que esses investidores usavam, sem prova estatística. Sem a medição gravada, o quadro não aparece. Na versão web, o seletor aparece depois de gerar e troca a seção sem rodar de novo, nas três estratégias.",
-              "so_admin": false,
-              "filhos": [
-                {
-                  "nome": "Rota de valor (padrão)",
-                  "resumo": "Estratégia padrão: compra em partes iguais as empresas baratas e solventes",
-                  "explicacao": "A estratégia que abre por padrão, desde 26/11/2026, escolhida pelo usuário depois de comparar 21 estratégias. Compra em partes iguais toda empresa com nota de hoje que a rota de valor marca como oportunidade: preço pelo menos 20% abaixo do valor estimado (Graham e Bazin) e dívida e caixa dentro dos limites. É refeita uma vez por ano, em abril. Seis cartões mostram a medição dos anos passados, sempre ao lado de dividir igual entre todas as empresas: o ganho ao ano com a margem de erro, o mesmo depois do imposto, quanto a renda de dividendos cresceu, em quantos anos ela caiu, o capital final e a renda total. Uma tabela abre a renda ano a ano. A tela avisa que o ganho depende muito de 2020 e que, com imposto, a margem de erro encosta no zero. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm as empresas da carteira em cartões (logo, nome e motivo), a pizza por setor e os Patches 1 a 5, como na líder; no Patch 1 a régua é a nota da rota. Depois vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e pode ser salva como portfólio padrão.",
-                  "so_admin": false,
-                  "filhos": [
-                    {
-                      "nome": "Lista do estudo: até 20 empresas",
-                      "resumo": "As 20 primeiras empresas da rota, em partes iguais",
-                      "explicacao": "Mostra as 20 primeiras empresas da rota de valor, em partes iguais. Cada empresa entra uma vez só, com a ação mais negociada. É a parte de ações do estudo da divisão 30/20/40/10, que refez a lista todo mês de abril. Tem o próprio botão de salvar como carteira padrão. A tela avisa que não há limite por setor, que a lista usa os dados de hoje e que a escolha é aceitável, não provada.",
-                      "so_admin": false
-                    }
-                  ]
-                },
-                {
-                  "nome": "Nota + fatores",
-                  "resumo": "Tira os 30% piores e divide igual no resto",
-                  "explicacao": "Foi a estratégia padrão de 20/11 a 26/11/2026, quando era a única com ganho medido fora do zero: em média, 2,5 pontos ao ano acima de dividir igual entre todas as empresas. É uma carteira ampla feita com a mesma nota. Junta a nota com três dados de mercado (momento, baixa volatilidade e ROE), tira os 30% de pior resultado e divide o dinheiro em partes iguais entre os que ficam. É refeita uma vez por ano, em abril. Três cartões mostram quanto ela rendeu a mais que dividir igual entre todas as empresas nos anos passados, ao lado da nota sozinha e da líder de cada segmento. Outros três mostram quanto R$ 1 teria virado reaplicado a cada abril nesses anos (nota + fatores, a nota sozinha e partes iguais), com a taxa ao ano: é o resultado do período, não a prova. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e pode ser salva como portfólio padrão. Na versão web, a seção mostra os mesmos avisos, cartões, lista e cobertura dos dados, e logo abaixo o desempenho safra a safra; os textos longos sobre como a medição foi feita ficam só no Streamlit.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Líder de cada segmento",
-                  "resumo": "A carteira concentrada, uma empresa por segmento aprovado",
-                  "explicacao": "A terceira estratégia do seletor. Ao escolhê-la aparecem as empresas líderes, os ajustes e verificações (com o parecer da IA), o botão de salvar como portfólio padrão e o desempenho. Seu ganho sobre dividir igual não foi provado: a margem de erro cruza o zero. Na versão web, ela mostra as líderes, a troca de negociabilidade e a diversificação por correlação, com a camada macro aplicada pela mesma regra da tela antiga (cada cartão mostra também o peso sem o ajuste da economia; sem Docker nem arquivo macro recente, um aviso diz que os pesos ficaram fundamentalistas), com o parecer da IA quando a caixa dele estiver marcada e com a caixa do filtro nota + fatores, desmarcada por padrão; o botão de salvar grava essa carteira, como ela está na tela. Logo abaixo do aviso da camada macro fica o quadro da trajetória macro desde 2010, como na tela antiga.",
-                  "so_admin": false,
-                  "filhos": [
-                    {
-                      "nome": "Filtro nota + fatores (em teste)",
-                      "resumo": "Tira da líder as empresas entre as 30% piores da nota + fatores",
-                      "explicacao": "Uma caixa, desmarcada por padrão, logo abaixo do seletor. Marcada, ela tira da carteira da líder as empresas que estão entre as 30% piores da nota + fatores de hoje e põe no lugar a próxima do mesmo segmento, que também precisa passar pela guarda de entrada e pelo piso de qualidade. Segmento sem substituto perde a vaga. As piores também ficam barradas nas trocas seguintes (Inteligência dos Ativos, parecer da IA, troca ON/PN de liquidez e diversificação). Uma lista mostra quem saiu e quem entrou. Precisa da carteira nota + fatores formada, ou seja, de rodar a aba. A caixa diz o que a medição fora da amostra achou e avisa quando ela é de outro perfil; o filtro só vira padrão se ganhar da líder sem filtro, safra a safra, com margem de erro acima do zero. A carteira salva registra se o filtro estava ligado. Na versão web, a caixa fica no grupo de elegibilidade dos controles, com a mesma frase da medição; ligar ou desligar gera de novo, e a seção da líder lista as trocas e as vagas perdidas.",
-                      "so_admin": false
-                    }
-                  ]
-                }
-              ]
+              "nome": "Distribuição Setorial do Portfólio Sugerido",
+              "resumo": "Pizza com o peso de cada setor",
+              "explicacao": "Gráfico de pizza que mostra quanto da carteira está em cada setor da economia.",
+              "so_admin": false
             },
             {
-              "nome": "Empresas líderes para o próximo ano",
-              "resumo": "A carteira sugerida para comprar este ano",
-              "explicacao": "Lista as empresas escolhidas, só de segmentos aprovados, para comprar no ano corrente. É o resultado principal da aba.",
-              "so_admin": false,
-              "filhos": [
-                {
-                  "nome": "Cartões das líderes",
-                  "resumo": "Cada empresa escolhida, motivo e peso",
-                  "explicacao": "Logotipo, código, nome, motivos da escolha e peso sugerido de cada empresa na carteira. Quem entrou no lugar de outra pelo piso de qualidade, pelo filtro nota + fatores ou pela Inteligência dos Ativos vem marcado nos motivos. Na versão web, os cartões trazem os mesmos dados: logo, ticker, nome, setor e segmento, peso e motivos.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Composição possível com proteção ao investidor",
-                  "resumo": "Proposta parcial quando a carteira não fecha",
-                  "explicacao": "Aparece no lugar da carteira sugerida (macro, saúde e salvar) só quando nenhum segmento deixa líder para a carteira. Quando há líderes mas eles não fecham nos limites de concentração, a tela fica na carteira normal, com um aviso que diz quais limites ficaram de fora (desde 16/11/2026). Cada segmento analisado entra com uma só empresa, a de maior nota dentro do próprio segmento (a mesma nota da carteira normal); notas de segmentos diferentes nunca são comparadas entre si. Os segmentos aprovados no backtest vêm primeiro e os demais seguem pela menor distância até a aprovação. Nota de entrada, Inteligência dos Ativos e risco crítico só tiram empresas: quem é barrado cede a vaga à próxima do mesmo segmento. Cada card diz se o segmento foi aprovado no backtest e, se não foi, por quanto ficou de fora. A nota compara a empresa com as outras compráveis do segmento; quando ela é a única, o card diz \"sem par comparável\" em vez de 0,0 e essa nota fica fora do score médio. Mostra uma proposta parcial, quanto do dinheiro ficaria sem aplicar e o botão \"Baixar composição para revisão\". Depois dela seguem os mesmos painéis da carteira normal: a distribuição setorial, Patches 1 a 5, desempenho da safra vigente, desempenho safra a safra contra Selic e Pesos Iguais e a metodologia.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Sensibilidade dos pesos ao histórico macro",
-                  "resumo": "Como os pesos mudariam em outros cenários",
-                  "explicacao": "Quadro que abre ao clicar e, com o botão \"Calcular trajetória desde 2010\", reaplica a carteira ao cenário econômico de cada ano para ver o quanto os pesos mudariam. Só aparece quando os dados de cenário econômico estão disponíveis. Na versão web, o quadro calcula a carteira líder que está na tela, guardada pela API por 15 minutos; depois disso, ele pede para gerar de novo. Nada é gravado.",
-                  "so_admin": false
-                }
-              ]
-            },
-            {
-              "nome": "Ajustes e verificações da carteira",
-              "resumo": "Saúde, vetos da IA e trocas das escolhidas",
-              "explicacao": "Seções que mostram a saúde das escolhidas e as trocas feitas pelo parecer de inteligência artificial, por negociabilidade e por correlação. Cada uma só aparece se o filtro correspondente estiver ligado ou se houver algo a mostrar. As trocas do piso de qualidade e da Inteligência dos Ativos aparecem nos cartões das líderes.",
-              "so_admin": false,
-              "filhos": [
-                {
-                  "nome": "Saúde das empresas selecionadas",
-                  "resumo": "Solvência e dividendos de cada escolhida",
-                  "explicacao": "Confere cada empresa escolhida quanto a dívidas, dividendo sustentável e retorno acima da Selic, com cartões de críticos e atenção. Inclui o quadro \"Como se comportaram nas recessões (2015-16 e 2020)\".",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Gate qualitativo (parecer LLM) — vetos e substituições",
-                  "resumo": "Vetos feitos pela inteligência artificial",
-                  "explicacao": "Só aparece se o \"Parecer qualitativo (LLM)\" estiver ligado: mostra as empresas que a inteligência artificial vetou e quem as substituiu. Na versão web, a seção aparece na líder de cada segmento com os vetos, as substituições, as aprovadas com ressalva e o aviso dos ativos que a IA não avaliou; cada cartão mostra o parecer da IA sobre a empresa.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Negociabilidade — troca de classe da mesma empresa",
-                  "resumo": "Troca por ação mais negociada da empresa",
-                  "explicacao": "Mostra quando a carteira trocou uma ação por outra classe da mesma empresa que é mais negociada. Só aparece se houver trocas. Na versão web, cada troca vira um par de cartões: a que saiu e a que entrou, com quantas vezes ela é mais negociada.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Diversificação por correlação",
-                  "resumo": "Ajustes para evitar ações que andam juntas",
-                  "explicacao": "Só aparece se a diversificação por correlação estiver ligada: mostra pesos reduzidos e empresas trocadas por andarem demais junto com outras. Na versão web, aparece com os mesmos cartões de antes e depois, as trocas, os pares muito parecidos e o detalhe técnico do ajuste de pesos.",
-                  "so_admin": false
-                }
-              ]
+              "nome": "Leituras da carteira",
+              "resumo": "Convicção, diversificação e qualidade",
+              "explicacao": "Três quadros que abrem ao clicar: \"Régua de Convicção\", com a nota da rota de cada empresa; \"Diversificação e Concentração\", com as empresas por setor e segmento; e \"Qualidade das Empresas\", com os indicadores de cada uma.",
+              "so_admin": false
             },
             {
               "nome": "Salvar como portfólio padrão",
               "resumo": "Guarda a carteira como a oficial",
-              "explicacao": "Torna esta carteira a sua carteira-modelo, que aparece resumida no Dashboard Geral e é a usada na aba Avaliação de Portfólio. Ao lado ficam cartões com número de empresas, segmentos aprovados e nota média; a média deixa de fora a nota de quem é a única comprável do segmento (\"sem par comparável\") e mostra \"—\" se não sobrar nenhuma. Quando os líderes não fecham nos limites de concentração (poucos ativos para o limite por ativo, ou tetos de setor e ciclo que não cabem juntos), a carteira normal continua na tela com um aviso, os pesos passam do limite, a camada macro não é aplicada e o botão de salvar fica desligado; por isso a medição fora da amostra conta essas safras (as duas causas) como caixa a Selic, não com esses pesos, que só entram numa sensibilidade à parte. É a mesma regra da Seleção de FIIs. Na rota de valor e na nota + fatores o botão também aparece, sem os cartões, e só quando a lista está completa e em partes iguais. Na versão web, o bloco segue as mesmas regras; ele grava a carteira da geração que está na tela, guardada no servidor por 15 minutos (depois disso, a tela pede para gerar de novo). A carteira salva registra se o parecer da IA rodou, com os vetos e as substituições, como na tela antiga; o filtro nota + fatores e a camada macro entram como na tela antiga.",
+              "explicacao": "Torna esta carteira a sua carteira-modelo, que aparece resumida no Dashboard Geral e é a usada na aba Avaliação de Portfólio. O botão só aparece quando a carteira está completa e em partes iguais. Na versão web, ele grava a carteira que está na tela, guardada no servidor por 15 minutos; depois disso, a tela pede para gerar de novo.",
               "so_admin": false,
               "filhos": [
                 {
                   "nome": "Salvar portfólio padrão",
                   "resumo": "Botão que grava a carteira",
-                  "explicacao": "Grava a carteira como modelo ativo. Fica desligado quando a carteira não respeita os limites de concentração.",
+                  "explicacao": "Grava a carteira como modelo ativo.",
                   "so_admin": false
                 },
                 {
@@ -2176,50 +2068,18 @@
               ]
             },
             {
-              "nome": "Distribuição Setorial do Portfólio Sugerido",
-              "resumo": "Pizza com o peso de cada setor",
-              "explicacao": "Gráfico de pizza que mostra quanto da carteira sugerida está em cada setor da economia. Aparece também na rota de valor (padrão) e depois da composição para revisão; o dinheiro que ela deixa sem aplicar vira a fatia \"Não alocado\", em vez de os setores serem esticados até 100%.",
-              "so_admin": false
-            },
-            {
-              "nome": "Patch 1 a Patch 5",
-              "resumo": "Cinco painéis extras sobre a seleção",
-              "explicacao": "Cinco quadros que abrem ao clicar: \"Régua de Convicção\", \"Dominância\", \"Diversificação e Concentração\", \"Benchmark do Segmento\" e \"Qualidade das Empresas\". Trazem leituras adicionais sobre a força e o equilíbrio das escolhas. Aparecem também na rota de valor (padrão): lá a régua de convicção usa a nota da rota, e a Dominância e o Benchmark do Segmento avisam que medem a estratégia de líder, não a rota.",
-              "so_admin": false
-            },
-            {
               "nome": "Desempenho no passado",
               "resumo": "Como carteiras assim teriam rendido",
               "explicacao": "Blocos que mostram como as carteiras montadas por este método teriam se saído em anos anteriores, comparadas com a Selic e com a compra de todas as empresas em partes iguais.",
               "so_admin": false,
               "filhos": [
                 {
-                  "nome": "Desempenho da safra (ano)",
-                  "resumo": "Rendimento da carteira do ano vigente",
-                  "explicacao": "Gráfico de quanto teriam rendido aportes de R$ 1.000 por mês desde abril, quando a carteira do ano (a \"safra\") entrou em vigor.",
-                  "so_admin": false
-                },
-                {
                   "nome": "Desempenho safra a safra",
-                  "resumo": "Resultado de cada carteira anual passada",
-                  "explicacao": "Cartões, tabela e gráfico com o resultado da carteira de cada ano contra a Selic e contra as ações em partes iguais. Os três usam a carteira escolhida em abril de cada ano, com os dados daquele ano: a rota de valor, a líder de cada segmento e a carteira nota + fatores, as três já descontando o custo de trocar ações, ao lado das ações em partes iguais, da Selic e do Ibovespa. A rota de valor sai da comparação de estratégias gravada e só entra quando as partes iguais dela batem com as da tabela; se não batem, a tela avisa e a linha fica de fora. Ele tem duas visões, à escolha. \"Ano a ano\" mostra uma barra por safra e conta em quantas safras cada carteira rendeu mais que as partes iguais. \"Acumulado (R$ 1)\" mostra quanto R$ 1 vale ao fim de cada safra, com um cartão por linha que diz quanto R$ 1 teria virado e a taxa ao ano. É o resultado do período, não a prova: a prova é o teste ano a ano. Os cartões do topo contam as safras medidas, a média da diferença para a Selic e em quantas safras a carteira da tela ficou acima dela. Na rota de valor, que abre por padrão, a tabela mostra por safra a rota antes e depois do custo, a diferença para a Selic e para as partes iguais, a líder, a nota + fatores, as réguas e quantas ações a rota comprou. Na líder de cada segmento, mostra a líder antes e depois do custo e do imposto, as réguas, o giro e as maiores posições. O bloco \"O que esperar da safra vigente\" também usa a carteira escolhida em cada abril, mas mede a líder de cada segmento, mesmo na rota de valor, e a tela diz isso. Na versão web, o bloco aparece depois de gerar, com os mesmos cartões, tabela, avisos e as duas visões do gráfico; a tabela e os cartões seguem a estratégia do seletor (na nota + fatores, como no Streamlit, medem a líder). Quando nenhum segmento é aprovado, a web usa todos os analisados e diz isso. O bloco \"O que esperar da safra vigente\" também aparece na web, logo abaixo do gráfico.",
-                  "so_admin": false,
-                  "filhos": [
-                    {
-                      "nome": "O que esperar da safra vigente",
-                      "resumo": "Expectativa e fragilidade da carteira atual",
-                      "explicacao": "Quatro cartões: se a nota ordena bem as empresas, se a carteira tende a superar a Selic e o mercado, e quão frágil é essa conclusão. As faixas contra a Selic e contra as partes iguais usam as carteiras escolhidas em cada abril, já descontando o custo de trocar ações. \"Ordena?\" e \"Fragilidade\" usam, para cada ano, quanto a nota acertou a ordem de todas as empresas, medido fora da amostra. Se faltar uma dessas medições, o bloco volta a refazer as safras com os segmentos aprovados hoje e avisa na tela. Abaixo dos cartões vêm a legenda, a fonte, a leitura do Rank-IC e o quadro \"O que é Rank-IC\". Na versão web, o bloco mostra os mesmos cartões, montados pelo mesmo código do modo legado, sem o quadro \"O que é Rank-IC\"; as ressalvas ficam no \"Detalhe técnico\".",
-                      "so_admin": false
-                    }
-                  ]
+                  "resumo": "Resultado da carteira de cada ano",
+                  "explicacao": "Cartões, tabela e gráfico com o resultado da rota de valor em cada safra, a carteira escolhida em abril com os dados daquele ano. Ela já desconta o custo das trocas e aparece ao lado das ações em partes iguais, da Selic e do Ibovespa. \"Ano a ano\" mostra uma barra por safra. \"Acumulado (R$ 1)\" mostra quanto R$ 1 vale ao fim de cada safra e a taxa ao ano. É resultado do passado, não promessa.",
+                  "so_admin": false
                 }
               ]
-            },
-            {
-              "nome": "Como chegamos a estas empresas — metodologia e referências",
-              "resumo": "Os métodos usados e os estudos de base",
-              "explicacao": "Diz quantas análises foram encadeadas para chegar à carteira e, num quadro que abre ao clicar, explica cada uma com o estudo acadêmico que a fundamenta.",
-              "so_admin": false
             }
           ]
         },
@@ -2525,7 +2385,7 @@
         {
           "nome": "Criação de Portfólio",
           "resumo": "Monta a carteira americana com regras claras",
-          "explicacao": "Aplica a regra de seleção a todo o mercado americano, escolhe as melhores empresas de cada indústria e monta uma carteira com limites de concentração. A nota de cada empresa também olha o momento dos últimos 12 meses e quanto ela investe em pesquisa e desenvolvimento, os dois estilos que mais renderam nos EUA ao longo de décadas. No fim você pode salvar essa carteira como a sua carteira padrão. Antes disso, a aba oferece os três fundos de índice do estudo, que podem ser salvos sem rodar a criação.",
+          "explicacao": "Aplica a regra de seleção a todo o mercado americano, escolhe as melhores empresas de cada indústria e monta uma carteira com limites de concentração. A nota de cada empresa também olha o momento dos últimos 12 meses e quanto ela investe em pesquisa e desenvolvimento, os dois estilos que mais renderam nos EUA ao longo de décadas. No fim você pode salvar essa carteira como a sua carteira padrão. Antes disso, a aba oferece três fundos de índice para comprar, que podem ser salvos sem rodar a criação.",
           "so_admin": false,
           "filhos": [
             {
@@ -2536,20 +2396,20 @@
             },
             {
               "nome": "🧩 Onde este portfólio entra no seu patrimônio",
-              "resumo": "Quanto do patrimônio cabe ao exterior, e por que o estudo usou ETFs",
-              "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para o exterior ou, sem estratégia concluída, quanto a divisão dos estudos reserva (40%). O portfólio criado aqui divide só essa parte, não o patrimônio todo. Mostra a parte de cada um dos três fundos de índice do estudo: SPY (60% do exterior), IEFA (20%) e IEMG (20%). Avisa que esta tela escolhe empresas, e por isso o resultado do estudo não vale para ela. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
+              "resumo": "Quanto do patrimônio cabe ao exterior e quanto está lá hoje",
+              "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para o exterior ou, sem estratégia concluída, a divisão sugerida pelo app (40%), e quanto está lá hoje. O portfólio criado aqui divide só essa parte, não o patrimônio todo. Mostra a parte de cada um dos três fundos de índice: SPY (60% do exterior), IEFA (20%) e IEMG (20%). A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
               "so_admin": false
             },
             {
-              "nome": "Carteira do estudo: três fundos de índice",
+              "nome": "Três fundos de índice para comprar",
               "resumo": "60% SPY, 20% IEFA e 20% IEMG, no lugar de empresas",
-              "explicacao": "Mostra os três fundos de índice (ETFs) que o estudo da divisão 30/20/40/10 usou para a parte do exterior, com a parte de cada um na carteira e no patrimônio total. Um botão salva os três como a sua carteira de Empresas Americanas, sem rodar a criação. A tela avisa que os fundos são em dólar, que a escolha é aceitável, não provada, e que o resultado não vale para as empresas escolhidas mais abaixo.",
+              "explicacao": "Mostra os três fundos de índice (ETFs) para a parte do exterior, com a parte de cada um na carteira e no patrimônio total. Um botão salva os três como a sua carteira de Empresas Americanas, sem rodar a criação.",
               "so_admin": false
             },
             {
               "nome": "Perfil de configuração",
               "resumo": "Escolha um conjunto de regras pronto",
-              "explicacao": "Selo mostrando o perfil ativo, uma lista de perfis prontos e o botão Aplicar perfil, que preenche todos os parâmetros de uma vez. Os perfis dividem o dinheiro em partes iguais entre as empresas. Há uma explicação que abre ao clicar (Por que estes valores) e alertas quando um ajuste seu tem custo conhecido.",
+              "explicacao": "Selo mostrando o perfil ativo, uma lista de perfis prontos e o botão Aplicar perfil, que preenche todos os parâmetros de uma vez. Os perfis dividem o dinheiro em partes iguais entre as empresas. Há alertas quando um ajuste seu tem custo conhecido.",
               "so_admin": false
             },
             {
@@ -2825,8 +2685,8 @@
         },
         {
           "nome": "Carteira-modelo",
-          "resumo": "Monta automaticamente uma carteira de FIIs",
-          "explicacao": "No topo, a escolha do método de criação: Seleção integrada (o padrão), Diversificada por liquidez ou Lista do estudo (10 fundos). Na seleção integrada, você define suas preferências e clica em Rodar seleção de FIIs para o app montar uma carteira diversificada de fundos. Antes do clique, a aba mostra só os ajustes. Mostra por que cada fundo entrou ou saiu, riscos, desempenho passado e um chat, e permite salvar a carteira.",
+          "resumo": "Carteira de FIIs: até 10 fundos",
+          "explicacao": "Monta uma carteira só, de até 10 fundos, com o mesmo peso. Não há método para escolher nem ajuste para preencher. Depois de montar, dá para salvar a carteira e pedir uma sugestão de aporte.",
           "so_admin": false,
           "filhos": [
             {
@@ -2838,164 +2698,44 @@
             {
               "nome": "🧩 Onde este portfólio entra no seu patrimônio",
               "resumo": "Quanto do patrimônio cabe aos FIIs",
-              "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para FIIs ou, sem estratégia concluída, quanto a divisão dos estudos reserva (20%). O portfólio criado aqui divide só essa parte, não o patrimônio todo. Lembra também que o estudo usou 10 fundos; com mais fundos na lista, a parte de cada um diminui. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
+              "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para FIIs ou, sem estratégia concluída, a divisão sugerida pelo app (20%), e quanto está lá hoje. O portfólio criado aqui divide só essa parte, não o patrimônio todo. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
               "so_admin": false
             },
             {
-              "nome": "Método de criação",
-              "resumo": "Seleção integrada, Diversificada por liquidez ou Lista do estudo",
-              "explicacao": "Botões de escolha no topo da aba. Seleção integrada é o padrão e mostra tudo o que vem abaixo. Diversificada por liquidez e Lista do estudo (10 fundos) trocam a aba por regras simples, descritas nos dois itens seguintes.",
+              "nome": "Montar a carteira",
+              "resumo": "Botão que aplica a regra dos 10 fundos",
+              "explicacao": "Nada é calculado antes do clique e não há ajuste para preencher. O app escolhe até 10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo 3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses, custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo muito acima dos outros fica de fora. No site o botão se chama Gerar portfólio. O método e os limites ficam guardados como detalhe técnico, fora da tela.",
               "so_admin": false
             },
             {
-              "nome": "Diversificada por liquidez",
-              "resumo": "Os fundos mais negociados, com o mesmo peso",
-              "explicacao": "Regra simples, sem previsão. O app ordena os fundos pela liquidez média de 12 meses, a maior primeiro, e desempata pelo código. Depois dá o mesmo peso aos 20 primeiros (quantidade ajustável). Só entram fundos com a liquidez e o histórico mínimos. O fundo que passaria do teto por fundo, administrador, tipo, segmento, inquilino ou devedor é pulado, e o próximo da fila entra. A tela diz que a regra não prevê juros, não tem portão de mercado, não busca renda alta e não promete bater o IFIX. Medida nas safras de 2020 a 2025, a regra rendeu 2,4 pontos por ano abaixo do IFIX. A lista é revista uma vez por ano.",
-              "so_admin": false,
-              "filhos": [
-                {
-                  "nome": "Critérios e tetos",
-                  "resumo": "Quantidade, liquidez, histórico e limites",
-                  "explicacao": "Quantidade-alvo de fundos (20), liquidez mínima por dia (R$ 1 milhão), histórico mínimo (24 meses) e os tetos em porcentagem da carteira. Os valores iniciais são os mesmos da seleção integrada. O teto por fundo começa em 10%.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Montar carteira por liquidez",
-                  "resumo": "Botão que aplica a regra",
-                  "explicacao": "Nada é calculado antes do clique. Se você mudar um ajuste depois, a carteira mostrada continua a anterior e a tela avisa.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Resultado",
-                  "resumo": "Carteira completa, incompleta ou inviável",
-                  "explicacao": "Faixa verde quando a carteira fecha com todos os fundos. Faixa amarela quando ela só fecha com menos fundos que o alvo, com o motivo. Faixa vermelha quando ela não fecha sem passar de algum teto: nesse caso, nenhum peso é gerado e a tela diz que o teto não foi afrouxado. Abaixo vêm a tabela da carteira, com a posição de cada fundo na fila e a origem da liquidez, e a data da próxima revisão, contada do dia da montagem. A lista fica fixa desde o clique: uma vitrine nova não a troca sozinha. Se a vitrine ainda não traz a liquidez de 12 meses, a fila usa a liquidez diária que o app escolhe fundo a fundo (fita da B3 ou cadastro), e a tela avisa quantos fundos vêm de cada origem.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Controles de concentração",
-                  "resumo": "Quais tetos foram aplicados e quais ficaram sem dados",
-                  "explicacao": "Tabela com cada teto, a situação (ativo, sem dados ou não se aplica), a cobertura entre os fundos elegíveis e a cobertura na carteira escolhida. Teto sem dado suficiente não é aplicado e aparece como sem dados. Se poucos fundos da carteira têm o dado, o teto também vira sem dados, porque a carteira não consegue provar que o cumpre. A gestora aparece sempre como sem dados: o app só tem o administrador do fundo. Seções que abrem ao clicar listam os fundos pulados por teto e os que ficaram fora dos critérios, com o motivo.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Sugestão de aporte",
-                  "resumo": "Como repartir um aporte, só com compras",
-                  "explicacao": "Você digita o valor do aporte. O app lê os seus FIIs na Carteira e reparte o valor entre os fundos da lista que estão abaixo do peso-alvo, sem passar do alvo. Nunca sugere venda: fundos que você tem e que estão fora da lista ficam como estão. Se a sua carteira não puder ser lida, não há sugestão.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Salvar a carteira por liquidez",
-                  "resumo": "Mesma publicação da seleção integrada",
-                  "explicacao": "Usa o mesmo botão Salvar carteira-modelo. Antes, a tela lista os motivos de cautela: a regra foi medida contra o IFIX nas safras de 2020 a 2025 e rendeu 2,4 pontos por ano abaixo dele, e tetos sem dados não foram aplicados. O botão só libera depois de você marcar que entendeu. Carteira inviável não pode ser salva.",
-                  "so_admin": false
-                }
-              ]
-            },
-            {
-              "nome": "Lista do estudo (10 fundos)",
-              "resumo": "Até 10 fundos que pagaram todo mês, do maior dividendo para o menor",
-              "explicacao": "É a parte de fundos imobiliários do estudo da divisão 30/20/40/10. O app escolhe até 10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo 3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses, custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo muito acima dos outros fica de fora. Quando faltam fundos, a tela diz que o estudo pôs o resto num fundo de índice do IFIX. A lista pode ser salva depois de marcar que você sabe que a regra é aceitável, não provada. É revista uma vez por ano.",
+              "nome": "Carteira de FIIs",
+              "resumo": "Carteira completa ou incompleta, com os fundos e os pesos",
+              "explicacao": "Mostra quantos fundos passaram, se a carteira está completa e a tabela com dividendo de 12 meses, preço sobre patrimônio, meses com renda e peso de cada um. Quando faltam fundos, a tela diz que a parte que falta pode ir para um fundo de índice do IFIX. Abaixo vem a data da próxima revisão, uma vez por ano. A carteira fica fixa até lá.",
               "so_admin": false
             },
             {
-              "nome": "Preferências da seleção",
-              "resumo": "Regras e cenário que definem a carteira",
-              "explicacao": "Quadro com os ajustes que mudam toda a carteira, divididos em duas seções que abrem ao clicar.",
-              "so_admin": false,
-              "filhos": [
-                {
-                  "nome": "Carteira e elegibilidade",
-                  "resumo": "Quantidade de fundos, limites e filtros",
-                  "explicacao": "Já vem aberta. Número máximo de fundos, peso máximo por fundo, liquidez mínima, histórico mínimo, renda recorrente mínima, maior queda tolerada, penalidade para fundos que oscilam juntos, exigir P/VP abaixo de 1 e filtros opcionais para fundos de imóveis (regiões, número de imóveis).",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Cenário macroeconômico e estresse",
-                  "resumo": "Selic, inflação e choques simulados",
-                  "explicacao": "Campos de Selic, IPCA e variação da Selic, já preenchidos com valores observados quando existem, mais choques de vacância e de calote. Também define quanto o histórico econômico influencia os pesos.",
-                  "so_admin": false
-                }
-              ]
-            },
-            {
-              "nome": "Rodar seleção de FIIs",
-              "resumo": "Botão principal que monta a carteira",
-              "explicacao": "Ao clicar, o app aplica os filtros, pontua os fundos e calcula os pesos com os ajustes escolhidos acima. Se você mudar algum ajuste depois, a carteira mostrada continua a anterior e a tela avisa que é preciso rodar de novo.",
+              "nome": "Sugestão de aporte",
+              "resumo": "Como repartir um aporte, só com compras",
+              "explicacao": "Você digita o valor do aporte. O app lê os seus FIIs na Carteira e reparte o valor entre os fundos da lista que estão abaixo do peso-alvo, sem passar do alvo. Nunca sugere venda: fundos que você tem e que estão fora da lista ficam como estão. Se a sua carteira não puder ser lida, não há sugestão.",
               "so_admin": false
             },
             {
-              "nome": "Resultado da seleção",
-              "resumo": "Exigência cedida, trocas e diagnóstico",
-              "explicacao": "Começa pelo resultado da carteira. Quando os filtros precisaram ser afrouxados para diversificar, um cartão diz qual exigência foi cedida. Quando houver trocas, a seção Inteligência dos Ativos — vetos e substituições abre ao clicar. Se nenhum fundo passar nos filtros, aparecem os motivos de exclusão e um diagnóstico. No site, a lista de motivos de exclusão só aparece nesse caso.",
+              "nome": "Salvar carteira-modelo",
+              "resumo": "Grava a carteira para o Dashboard e o Portfólio Global",
+              "explicacao": "Um botão só. Antes, você marca que entendeu. A carteira salva passa a ser usada no Dashboard Geral e no Portfólio Global.",
               "so_admin": false
             },
             {
-              "nome": "Carteira apta à publicação / Rascunho não publicável",
-              "resumo": "Diz se a carteira já pode ser salva",
-              "explicacao": "Cartões de prontidão e confiança dos dados, seguidos de uma faixa verde (Carteira apta à publicação) ou amarela (Rascunho não publicável). Só uma carteira apta pode ser salva.",
+              "nome": "Inteligência dos Ativos na carteira-modelo salva (ativa)",
+              "resumo": "Trocas registradas na carteira já salva",
+              "explicacao": "Mostra os vetos e substituições feitos quando a carteira atualmente salva foi criada, que pode ser diferente da carteira montada acima. Só aparece se já existe carteira salva.",
               "so_admin": false
             },
             {
-              "nome": "Ativos selecionados",
-              "resumo": "Cartões dos fundos e indicadores gerais",
-              "explicacao": "Um cartão por fundo, com peso, tipo, nota, renda recorrente e P/VP; Ver detalhes abre os demais dados, como confiança e liquidez. Há também cartões com número de fundos, P/VP médio, número efetivo de fundos (quantos fundos de mesmo peso dariam a mesma diversificação) e confiança média.",
+              "nome": "Histórico e restauração da Carteira-modelo",
+              "resumo": "Volte a uma carteira salva antes",
+              "explicacao": "Seção que abre ao clicar, só quando existem versões antigas. Escolha a versão, confirme e clique para restaurar.",
               "so_admin": false
-            },
-            {
-              "nome": "Correlação entre os FIIs selecionados",
-              "resumo": "Quais fundos oscilam juntos",
-              "explicacao": "Mapa de cores que mostra quais fundos da carteira costumam subir e cair ao mesmo tempo, o que reduz a diversificação. Azul indica menor correlação e rosa, maior; a legenda traz a média entre os pares. Sem dois fundos com 12 meses em comum, a tela mostra só o aviso, sem o mapa. Aparece também na tela web.",
-              "so_admin": false
-            },
-            {
-              "nome": "Cenários estruturais",
-              "resumo": "Efeito de cenários e mistura por tipo",
-              "explicacao": "Cartões com o impacto estimado de cenários econômicos na carteira (não são previsões) e, ao lado, a composição da carteira por tipo de fundo.",
-              "so_admin": false
-            },
-            {
-              "nome": "Por que estes FIIs avançaram para a seleção",
-              "resumo": "Ficha explicando cada escolha",
-              "explicacao": "Cartões, em duas colunas, explicando por que cada fundo entrou: posição no ranking, pontos fortes e cuidados.",
-              "so_admin": false
-            },
-            {
-              "nome": "Retrospectiva da seleção vs. mercado",
-              "resumo": "Como a seleção teria rendido contra o IFIX",
-              "explicacao": "Cartões comparando o retorno anual da seleção com o IFIX e com o conjunto dos fundos, e o gráfico Risco × número de fundos, que mostra como o risco cai ao adicionar fundos, com a volatilidade do IFIX tracejada. Os cartões só aparecem com 6 meses em comum; sem histórico para a curva, a tela mostra só o aviso. Aparece também na tela web, sem os textos de explicação.",
-              "so_admin": false
-            },
-            {
-              "nome": "Tire dúvidas sobre os FIIs e a seleção",
-              "resumo": "Chat com a IA sobre a carteira",
-              "explicacao": "Caixa de conversa com respostas curtas, em tabela quando os números pedem comparação. A conversa recomeça quando a seleção ou o cenário muda. Só funciona quando a IA está configurada. Os fundos citados na pergunta chegam com os pregões diários recentes da bolsa.",
-              "so_admin": false
-            },
-            {
-              "nome": "Publicação da carteira-modelo",
-              "resumo": "Salvar a carteira e ver versões antigas",
-              "explicacao": "Explica que a carteira salva passa a ser usada no Dashboard Geral e no Portfólio Global e diz qual carteira está no banco hoje e se ela é a montada acima. Na tela antiga, lista os motivos quando a carteira não passa nos gates da metodologia; no site, essa lista não aparece. Traz o botão principal da aba e, quando existirem, as informações da carteira já salva e das versões anteriores. No site não há a frase da carteira no banco.",
-              "so_admin": false,
-              "filhos": [
-                {
-                  "nome": "Salvar carteira-modelo",
-                  "resumo": "Grava a carteira para o Dashboard e o Portfólio Global",
-                  "explicacao": "Salva a carteira montada. Se ela não passou nos gates da metodologia, o botão só libera depois de você marcar que sabe disso, e a carteira fica gravada como salva sem aprovação da metodologia.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Inteligência dos Ativos na carteira-modelo salva (ativa)",
-                  "resumo": "Trocas registradas na carteira já salva",
-                  "explicacao": "Mostra os vetos e substituições feitos quando a carteira atualmente salva foi criada, que pode ser diferente da carteira montada acima. Só aparece se já existe carteira salva.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Histórico e restauração da Carteira-modelo",
-                  "resumo": "Volte a uma carteira salva antes",
-                  "explicacao": "Seção que abre ao clicar, só quando existem versões antigas. Escolha a versão, confirme e clique para restaurar.",
-                  "so_admin": false
-                }
-              ]
             }
           ]
         },
@@ -3618,7 +3358,7 @@
             {
               "nome": "Seleção de FIIs",
               "resumo": "Dos dados publicados à carteira-modelo de FIIs",
-              "explicacao": "Fluxograma das cinco subabas de Seleção de FIIs: como os fundos imobiliários são pontuados e quando o que sai é Carteira-Modelo ou só Lista de Diligência.",
+              "explicacao": "Fluxograma das quatro subabas de Seleção de FIIs: como os fundos imobiliários são pontuados e como sai a carteira de até 10 fundos.",
               "so_admin": false
             },
             {

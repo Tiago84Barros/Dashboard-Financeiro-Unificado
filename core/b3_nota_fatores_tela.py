@@ -1,16 +1,15 @@
 """
 core/b3_nota_fatores_tela.py — a seção "Carteira nota + fatores", sem tela.
 
-Estratégia padrão da Criação B3 de 20/11/2026 a 26/11/2026; desde então é a
-segunda opção do seletor, depois da rota de valor. A regra mora em
+Estratégia padrão da Criação B3 de 20/11/2026 a 26/11/2026. Saiu da tela em
+30/12/2026, superada pela rota de valor, e segue só na medição mensal em papel
+e nas carteiras já salvas. A regra mora em
 `core/b3_nota_fatores.py` (a mesma da medição); a evidência vem gravada em
 `data/oos_nota_fatores_b3.json` por `scripts/medir_nota_fatores_b3.py`.
 
-Aqui fica o que o Streamlit (`views/portfolio_b3_nota_fatores.py`) e a API da
-web (`api/empresas_b3_criacao.py`) dividem: a carteira de hoje
-(`formar_hoje`), a tabela que a explica, a evidência gravada em cartões e
-textos, e as frases da seção. Tudo puro (sem streamlit, sem banco), para os
-dois lados mostrarem os mesmos textos e os mesmos números.
+Aqui ficam a carteira de hoje (`formar_hoje`), a tabela que a explica, a
+evidência gravada em cartões e textos, e as frases da seção. Tudo puro (sem
+streamlit, sem banco).
 """
 from __future__ import annotations
 

@@ -11,7 +11,7 @@ import pytest
 import streamlit as st
 
 import core.b3_nota_fatores as nf
-import views.portfolio_b3_nota_fatores as v
+import core.b3_nota_fatores_tela as v
 from scripts.medir_lider_filtro_nota_fatores_b3 import (
     aplicar_filtro_na_safra,
     decidir,
@@ -186,7 +186,8 @@ def test_troca_on_pn_respeita_o_filtro():
 
 
 def test_barreira_extra_vale_no_gate_e_na_inteligencia():
-    from views.portfolio_b3 import _aplicar_gate_qualitativo, _barrado
+    from core.b3_lider_selecao import barrado as _barrado
+    from views.portfolio_b3 import _aplicar_gate_qualitativo
     assert _barrado({}, "AAAA3", {"AAAA3"}.__contains__)
     assert not _barrado({}, "AAAA3", None)
     st.session_state["pb3_quali_cache"] = {
@@ -269,11 +270,3 @@ def test_titulo_e_aviso_das_trocas():
     assert "S2" in nft.aviso_vaga_perdida(trocas[1])
     assert "EEEE3" in nft.aviso_vaga_perdida(trocas[1])
     assert "3 piores" in nft.texto_sem_trocas(3)
-
-
-def test_tela_reexporta_os_textos_do_core():
-    import core.b3_nota_fatores_tela as nft
-    for nome in ("ROTULO_FILTRO_LIDER", "AJUDA_FILTRO_LIDER", "AVISO_FILTRO_SEM_CARTEIRA",
-                 "piores_de_hoje", "medicao_filtro", "titulo_trocas",
-                 "aviso_vaga_perdida", "texto_sem_trocas"):
-        assert getattr(v, nome) is getattr(nft, nome)

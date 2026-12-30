@@ -152,24 +152,22 @@ def pesos_no_total(itens: Iterable[tuple[str, float]], classe_pct: float
     return [(t, p / soma * classe_pct) for t, p in lista] if soma else []
 
 
-def _texto_do_mercado(mercado: str, pct: float) -> str:
-    if mercado == "b3":
-        cada = numero(round(cr.fatia_media(pct, cr.EMPRESAS_B3_MAX), 2))
-        return (f"O estudo usou a rota de valor, com até {cr.EMPRESAS_B3_MAX} empresas (perto de "
-                f"{cada}% do patrimônio em cada) e a lista refeita todo abril. Ela está na estratégia "
-                "Rota de valor desta tela e pode ser salva.")
-    if mercado == "fii":
-        cada = numero(round(cr.fatia_media(pct, cr.FUNDOS), 2))
-        return (f"O estudo usou {cr.FUNDOS} fundos, perto de {cada}% do patrimônio em cada. "
-                f"A lista está no método \"Lista do estudo ({cr.FUNDOS} fundos)\" desta tela. "
-                "Com mais fundos na lista, a parte de cada um diminui.")
-    return ("O estudo preencheu esta parte com três fundos de índice (ETFs), não com empresas "
-            "americanas escolhidas uma a uma. Os três podem ser salvos nesta tela. O resultado "
-            "do estudo não vale para as empresas escolhidas aqui.")
+def _hoje(carteira: Any, divisao: dict[str, float], classe: str, rotulo: str) -> str | None:
+    """Quanto do patrimônio está na classe; None sem carteira legível."""
+    lida = encaixe_fluxo.carteira_lida(carteira)
+    p = cr.progresso(list((lida or {}).get("posicoes") or []), divisao)
+    if p is None:
+        return None
+    atual = next((x.atual_pct for x in p.linhas if x.classe == classe), 0.0)
+    return f"Hoje: {numero(round(atual))}% do patrimônio está em {rotulo}."
 
 
-def nota_de_criacao(mercado: str, politica: dict | None, motivo: str = "") -> dict[str, Any]:
-    """Onde o portfólio criado nesta tela entra no patrimônio todo."""
+def nota_de_criacao(mercado: str, politica: dict | None, motivo: str = "",
+                    carteira: Any = None) -> dict[str, Any]:
+    """Onde o portfólio criado nesta tela entra no patrimônio todo.
+
+    ``detalhes`` é o que não vai no quadro: a Streamlit registra em Restrições e a
+    web deixa recolhido."""
     if mercado not in cr.CLASSE_DO_MERCADO:
         raise ValueError(f"mercado desconhecido: {mercado}")
     classe = cr.CLASSE_DO_MERCADO[mercado]
@@ -177,7 +175,7 @@ def nota_de_criacao(mercado: str, politica: dict | None, motivo: str = "") -> di
     origem = ESTRATEGIA if salva else ESTUDO
     pct = (salva or cr.DIVISAO)[classe]
     rotulo = dict(pol.CLASSES)[classe]
-    dono = "A sua estratégia" if salva else "A divisão dos estudos"
+    dono = "A sua estratégia" if salva else "A divisão sugerida pelo app"
     if pct <= 0:
         texto = f"{dono} não reserva nada para {rotulo}."
     else:
@@ -186,9 +184,9 @@ def nota_de_criacao(mercado: str, politica: dict | None, motivo: str = "") -> di
     return {
         "mercado": mercado, "classe": classe, "rotulo": rotulo, "classe_pct": pct,
         "origem": origem, "nome_ativo": _NOME_ATIVO[mercado], "texto": texto,
-        "estudo": _texto_do_mercado(mercado, pct) if pct > 0 else None,
+        "hoje": _hoje(carteira, salva or cr.DIVISAO, classe, rotulo),
         "etfs": [{"ticker": t, "nome": cr.NOME_ETF[t], "pct_total": v}
                  for t, v in cr.etfs_no_total(pct)] if mercado == "us" and pct > 0 else [],
         "aviso": None if salva else _MOTIVOS.get(motivo),
-        "limite": LIMITES[0],
+        "detalhes": [LIMITES[0], *([LIMITES[2]] if mercado == "us" else [])],
     }

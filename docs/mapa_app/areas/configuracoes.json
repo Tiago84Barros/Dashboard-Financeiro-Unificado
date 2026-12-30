@@ -503,7 +503,7 @@
         {
           "nome": "Seleção de FIIs",
           "resumo": "Dos dados publicados à carteira-modelo de FIIs",
-          "explicacao": "Fluxograma das cinco subabas de Seleção de FIIs: como os fundos imobiliários são pontuados e quando o que sai é Carteira-Modelo ou só Lista de Diligência.",
+          "explicacao": "Fluxograma das quatro subabas de Seleção de FIIs: como os fundos imobiliários são pontuados e como sai a carteira de até 10 fundos.",
           "so_admin": false,
           "fonte": "core/documentacao_conteudo.py:632",
           "filhos": []

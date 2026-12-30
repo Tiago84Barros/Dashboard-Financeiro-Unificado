@@ -1,13 +1,12 @@
 """Payload da Carteira-modelo de FIIs na web, só leitura (etapa 7c1).
 
-Modo "Diversificada por liquidez": a regra é a de
-``core.fii_metodo_liquidez`` e os textos saem de ``core.fii_carteira_liquidez``,
-as mesmas casas da tela do Streamlit (``views/fiis.py::_carteira_por_liquidez``).
+A tela monta uma carteira só, a de até 10 fundos (``core.fii_lista_estudo``),
+como o Streamlit (``views/fiis.py::_carteira_do_estudo``). A montagem por
+liquidez (``core.fii_metodo_liquidez``) continua na API, sem tela.
 
 A montagem não grava nada: guarda a carteira mostrada em ``api.fiis_gravacao``
 e devolve em ``gravacao`` o id que o botão **💾 Salvar carteira-modelo**
-reenvia (``api.carteira_padrao.salvar_fii``). O modo
-"Seleção integrada" mora em ``api.fiis_carteira_integrada`` (etapa 7c2). O que o Streamlit registra como
+reenvia (``api.carteira_padrao.salvar_fii``). O que o Streamlit registra como
 lacuna (falha de leitura da vitrine, vitrine fora do prazo) vai aqui em
 ``falha`` e ``detalhes``.
 """
@@ -32,15 +31,10 @@ from core import fii_metodo_liquidez as _fml
 _log = logging.getLogger("api")
 proteger_logger(_log)
 
-NOTA = ("Na web, a Carteira-modelo monta e salva os três modos: Seleção integrada, "
-        "Diversificada por liquidez e Lista do estudo.")
-NOTA_INTEGRADA = ("Na Seleção integrada, o download da revisão segue no modo legado "
-                  "(Streamlit), na aba 💼 Carteira-modelo da Seleção de FIIs.")
-NOTA_SALVAR = ("A lista fica fixa enquanto a página estiver aberta. Salve a "
+NOTA_SALVAR = ("A carteira fica fixa enquanto a página estiver aberta. Salve a "
                "carteira-modelo para guardá-la até a revisão.")
 AVISO_FALHA_INESPERADA = "A carteira por liquidez não pôde ser montada agora."
-AVISO_FALHA_ESTUDO = "A lista do estudo não pôde ser montada agora."
-MODO_INTEGRADO = "Seleção integrada"
+AVISO_FALHA_ESTUDO = "A carteira não pôde ser montada agora."
 
 #: Limites das entradas, os mesmos dos ``number_input`` do Streamlit.
 LIMITES = {
@@ -53,25 +47,14 @@ _TICKER = re.compile(r"^[A-Z0-9]{4,12}$")
 
 
 def montar_spec() -> dict[str, Any]:
-    """Textos, padrões e limites dos controles; não lê dado nenhum."""
-    padrao = _fml.RegraDiversificada()
+    """O título da carteira e os limites das entradas; não lê dado nenhum.
+
+    O método e os limites da escolha vão em ``detalhes`` (Restrições).
+    """
     return {
-        "nota": NOTA, "nota_integrada": NOTA_INTEGRADA,
-        "modos": [MODO_INTEGRADO, _fml.METODO_NOME, _fle.METODO_NOME],
-        "modo_padrao": MODO_INTEGRADO,
-        "metodo_nome": _fml.METODO_NOME, "texto_metodo": _fcl.TEXTO_METODO,
-        "o_que_nao_faz": _fcl.O_QUE_A_REGRA_NAO_FAZ,
-        "estudo": {"metodo_nome": _fle.METODO_NOME, "subtitulo": _fle.SUBTITULO,
-                   "texto_metodo": _fle.TEXTO_METODO, "limites": list(_fle.LIMITES)},
-        "padrao": {
-            "n_alvo": padrao.n_alvo,
-            "liquidez_mi": padrao.liquidez_minima / 1e6,
-            "historico": padrao.historico_minimo_meses,
-            **{campo: int(round(100 * getattr(padrao, campo)))
-               for campo, _ in _fcl.CAMPOS_TETO},
-        },
-        "tetos": [{"campo": campo, "rotulo": rotulo} for campo, rotulo in _fcl.CAMPOS_TETO],
+        "estudo": {"metodo_nome": _fle.METODO_NOME, "subtitulo": _fle.SUBTITULO},
         "limites": {chave: list(par) for chave, par in LIMITES.items()},
+        "detalhes": list(_fle.TEXTO_TECNICO),
     }
 
 
@@ -185,13 +168,13 @@ def montar_liquidez(*, n_alvo: int, liquidez_mi: float, historico: int,
 
 
 def montar_estudo(*, hoje: date | None = None) -> dict[str, Any]:
-    """Monta a lista do estudo (10 fundos) com a vitrine de agora. Só lê."""
+    """Monta a carteira de até 10 fundos com a vitrine de agora. Só lê."""
     out, inputs = _abrir_vitrine(AVISO_FALHA_ESTUDO)
     if inputs is None:
         return out
     formacao = hoje or date.today()
     snapshot_as_of = str(inputs.attrs.get("snapshot_as_of") or "")
-    etapa("Conferindo quem pagou todo mês e formando a lista")
+    etapa("Conferindo quem pagou todo mês e formando a carteira")
     try:
         resultado = _fle.montar_da_vitrine(
             inputs.to_dict("records"), _mr.load_fii_rendimentos, formacao)
@@ -201,13 +184,14 @@ def montar_estudo(*, hoje: date | None = None) -> dict[str, Any]:
         out["detalhes"].append(falha["detalhe"])
         return out
     except Exception as exc:  # noqa: BLE001 - a tela diz que falhou, não some
-        _log.warning("Falha ao montar a lista do estudo", exc_info=True)
+        _log.warning("Falha ao montar a carteira de 10 fundos", exc_info=True)
         out["avisos"].append(AVISO_FALHA_ESTUDO)
-        out["detalhes"].append(f"Montagem da lista do estudo: {type(exc).__name__}.")
+        out["detalhes"].append(f"Montagem da carteira de 10 fundos: {type(exc).__name__}.")
         return out
     out.update(data_formacao=formacao.isoformat(), snapshot_as_of=snapshot_as_of,
                resultado=resultado,
                textos=_fle.textos_resultado(resultado, formacao, snapshot_as_of))
+    out["detalhes"].extend(_fle.TEXTO_TECNICO)
     out["gravacao"] = _gravacao.bloco(
         *_fgr.payload_estudo(resultado, snapshot_as_of=snapshot_as_of,
                              data_formacao=formacao.isoformat()),

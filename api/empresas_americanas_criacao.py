@@ -179,14 +179,22 @@ def _textos() -> dict[str, Any]:
     }
 
 
+def _detalhes() -> list[str]:
+    """O que é técnico e não vai nos cards: fica recolhido em "Detalhe técnico"."""
+    medido = [f"Perfil {p['nome']}: {texto}" for p in cr.perfis()
+              for texto in [*p["evidencias"], p["ressalva"]] if texto]
+    return [cr.DUAS_ETAPAS, *us_lista_estudo.DETALHES_TECNICOS, *medido]
+
+
 def montar_spec() -> dict[str, Any]:
     """Controles, perfis e textos da aba, antes de rodar."""
     valores = cr.valores_iniciais()
     out: dict[str, Any] = {
         "titulo": TITULO, "metadados": [{"rotulo": "Mercado", "valor": MERCADO},
                                        {"rotulo": "Vitrine", "valor": ""}],
-        "avisos": [], "detalhes": [cr.DUAS_ETAPAS], "vazio": None,
-        "parametros": list(cr.PARAMETROS), "perfis": cr.perfis(),
+        "avisos": [], "detalhes": _detalhes(), "vazio": None,
+        "parametros": list(cr.PARAMETROS),
+        "perfis": [{k: p[k] for k in ("nome", "resumo", "valores")} for p in cr.perfis()],
         "valores": valores, "perfil": cr.estado_perfil(valores),
         "historico_disponivel": False, "textos": _textos(),
         "estudo": us_lista_estudo.secao(),

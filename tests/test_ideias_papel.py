@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import zipfile
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -641,7 +642,8 @@ def _lista(*papeis, safra=2026, previa=False):
 @pytest.fixture
 def _app(monkeypatch):
     monkeypatch.setattr(ac, "INICIO", pd.Timestamp("2026-05-29"))
-    return lambda **k: (lambda: {"RV": _lista("AAAA3", "BBBB3"), "NF": _lista("CCCC4"), **k})
+    return lambda **k: (lambda: {"RV": _lista("AAAA3", "BBBB3"), "NF": _lista("CCCC4"),
+                         "LF": _lista("AAAA3", "CCCC4"), "LE": _lista("AAAA3"), **k})
 
 
 def _de(reg, tipo, ideia):
@@ -663,7 +665,8 @@ def test_modelo_do_app_e_gravado_antes_da_compra_e_medido_depois(tmp_path, _app)
     for c in ("r", "p", "renda", "k", "vol", "K", "liq"):      # ainda em maio
         setattr(so_abril, c, getattr(d, c).loc[:"2026-05-27"])
     assert ac.rodar_modelos_app(so_abril, {}, "bruto", cedo, _app()) == []
-    assert [x["papeis"] for x in cedo.linhas] == [["AAAA3", "BBBB3"], ["CCCC4"]]
+    assert [x["papeis"] for x in cedo.linhas] == [
+        ["AAAA3", "BBBB3"], ["CCCC4"], ["AAAA3", "CCCC4"], ["AAAA3"]]
     assert {x["data"] for x in cedo.linhas} == {"2026-05-29"}
 
     def nunca():
@@ -717,7 +720,8 @@ def test_lista_vazia_ou_motor_que_falha_vira_pendencia(tmp_path, _app):
 
     ac.rodar_modelos_app(_dados(BOAS), {}, "bruto", outro, ac.uma_vez(conta))
     assert len(vezes) == 1
-    assert outro.linhas == [] and all("banco fora do ar" in p for p in pend) and len(pend) == 2
+    assert outro.linhas == [] and all("banco fora do ar" in p for p in pend)
+    assert len(pend) == len(ac.DO_APP)
 
 
 def test_lista_tarde_demais_nao_e_fabricada(tmp_path, _app):
@@ -726,7 +730,8 @@ def test_lista_tarde_demais_nao_e_fabricada(tmp_path, _app):
 
     reg = _registro(tmp_path, "2026-06-30")
     pend = ac.rodar_modelos_app(_dados(BOAS), {}, "bruto", reg, nunca)
-    assert reg.linhas == [] and all("passou o prazo" in p for p in pend) and len(pend) == 2
+    assert reg.linhas == [] and all("passou o prazo" in p for p in pend)
+    assert len(pend) == len(ac.DO_APP)
 
 
 def test_lista_feita_depois_da_compra_sai_marcada(tmp_path, _app):
@@ -749,32 +754,72 @@ def test_resumo_mostra_a_renda_e_nao_mostra_na_c5(tmp_path):
     assert "falta na tabela não entra na renda" in renda
 
 
-def _bloco(safra, previa=None):
-    return {"safra": safra, "previa": previa, "vazio": None,
-            "tabela": {"linhas": [{"Ticker": "AAAA3"}, {"Ticker": "bbbb3"}]}}
+def test_a_lista_do_estudo_entra_com_e_sem_bancos(tmp_path, _app):
+    # LF é o que a tela mostra; LE é o par sem banco, seguradora e holding.
+    reg = _registro(tmp_path, "2026-05-28")
+    assert ac.rodar_modelos_app(_dados(BOAS), {}, "bruto", reg, _app()) == []
+    assert _de(reg, "carteira", "LF") and _de(reg, "carteira", "LE")
+    assert "Lista do estudo" in ac.resumo(reg, [])
 
 
-def test_le_a_lista_no_formato_que_a_tela_do_app_escreve():
-    # as frases vêm das funções do app: se elas mudarem de forma, o teste avisa
+_ROTA = [f"AB{chr(65 + i // 26)}{chr(65 + i % 26)}3" for i in range(25)]
+
+
+def _base(**k):
+    universo = SimpleNamespace(selic_macro={}, taxa_selic_aa=0.1, adtvs={}, parados_hoje=set())
+    geracao = SimpleNamespace(resultados=[{}], df_mult_todos=pd.DataFrame(),
+                              df_set_atual=pd.DataFrame(), df_precos_all=pd.DataFrame(),
+                              hist_batch={})
+    return {"universo": universo, "geracao": geracao, "perfil": "Equilibrado (padrão)",
+            "motivo": None, **k}
+
+
+@pytest.fixture
+def _motor(monkeypatch):
+    """Rota com 25 aprovadas e nota + fatores com duas, sem banco de dados."""
     import core.b3_nota_fatores_tela as nft
     import core.b3_rota_valor as rv
+    from core.b3_value_route import OPORTUNIDADE
 
-    rota = {"safra": 2026, "n_universo": 139, "previa": False}
-    nota = {"safra": 2026, "inicio": "2026-04-01", "mes_fatores": "2026-03", "previa": False}
-    for frase, previa in ((rv.texto_safra(rota, 44), rv.texto_previa(rota)),
-                          (nft.texto_safra(nota, 98), nft.texto_previa(nota))):
-        assert ac.lista_do_bloco(_bloco(frase, previa), "2026-12-27") == {
-            "papeis": ["AAAA3", "BBBB3"], "safra": 2026, "previa": False,
-            "gerada_em": "2026-12-27"}
-    antes = rv.texto_previa({**rota, "previa": True})
-    assert ac.lista_do_bloco(_bloco("Safra 2026: x", antes), "2026-02-01")["previa"] is True
+    tabela = pd.DataFrame({
+        "Ticker": _ROTA, "classificacao": OPORTUNIDADE,
+        "valor_score": [100.0 - i for i in range(25)], "margem_valor": 0.2,
+        "forca_solvencia": 0.5, "explicacao": "motivo"})
+    monkeypatch.setattr(rv, "formar_hoje", lambda *a, **k: {
+        "safra": 2026, "previa": False, "tabela": tabela, "pesos": {}})
+    monkeypatch.setattr(nft, "formar_hoje", lambda *a, **k: {
+        "safra": 2026, "previa": True, "tabela": pd.DataFrame()})
+    monkeypatch.setattr(nft, "tabela_para_exibicao",
+                        lambda _t: pd.DataFrame({"Ticker": ["cccc3", "DDDD3"]}))
+    return rv, nft
 
 
-def test_bloco_sem_lista_leva_o_motivo_e_nao_derruba_o_outro(tmp_path, _app):
-    assert ac.lista_do_bloco({"tabela": None, "safra": None, "vazio": "sem universo"}, "x") == {
-        "motivo": "sem universo"}
-    assert "motivo" in ac.lista_do_bloco(None, "x")
-    assert "motivo" in ac.lista_do_bloco(_bloco("frase nova sem ano"), "x")
+def test_quatro_listas_saem_do_motor_sem_o_corte_da_tela(_motor):
+    listas = ac.listas_do_estudo(_base())
+    assert set(listas) == set(ac.DO_APP)
+    # A rota vai inteira; a lista do estudo, só com as 20 que a tela mostra.
+    assert listas["RV"]["papeis"] == _ROTA
+    assert listas["LF"]["papeis"] == listas["LE"]["papeis"] == _ROTA[:20]
+    assert listas["NF"]["papeis"] == ["CCCC3", "DDDD3"]
+    assert [listas[i]["previa"] for i in ("RV", "NF", "LF", "LE")] == [False, True, False, False]
+    assert all(x["safra"] == 2026 and x["gerada_em"] for x in listas.values())
+
+
+def test_lista_sem_motor_leva_o_motivo_e_nao_derruba_as_outras(_motor, monkeypatch):
+    rv, nft = _motor
+    monkeypatch.setattr(nft, "formar_hoje", lambda *a, **k: None)
+    listas = ac.listas_do_estudo(_base())
+    assert listas["NF"] == {"motivo": nft.SEM_LISTA} and listas["RV"]["papeis"]
+
+    monkeypatch.setattr(rv, "formar_hoje", lambda *a, **k: None)
+    listas = ac.listas_do_estudo(_base())
+    assert all(listas[i] == {"motivo": rv.SEM_LISTA} for i in ("RV", "LF", "LE"))
+
+    sem = ac.listas_do_estudo(_base(geracao=None, motivo="sem universo"))
+    assert sem == {i: {"motivo": "sem universo"} for i in ac.DO_APP}
+
+
+def test_bloco_sem_lista_vira_pendencia_e_nao_derruba_o_outro(tmp_path, _app):
     reg = _registro(tmp_path, "2026-05-28")
     pend = ac.rodar_modelos_app(_dados(BOAS), {}, "bruto", reg,
                                 _app(RV={"motivo": "sem universo"}))

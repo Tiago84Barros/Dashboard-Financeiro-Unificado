@@ -17,7 +17,7 @@ import core.criacao_portfolio_b3 as cr
 from core.b3_portfolio_presets import PERSONALIZADO, PRESETS, RECOMENDADO
 
 VIEW = Path(__file__).resolve().parents[1] / "views" / "portfolio_b3.py"
-FORA_DA_SPEC = {"pb3_rodar", "pb3_save_model", "pb3_gate_quali"}
+FORA_DA_SPEC = {"pb3_rodar"}
 
 
 def _fonte() -> str:
@@ -91,22 +91,12 @@ def test_spec_espelha_os_widgets_do_render():
             pytest.fail(f"widget inesperado {w['widget']} em {w['chave']}")
 
 
-def test_gate_quali_espelha_a_view_e_fica_fora_da_spec():
-    w = next(w for w in _widgets_do_render() if w["chave"] == "pb3_gate_quali")
-    assert _literal(w["args"][0]) == cr.PARAMETRO_GATE_QUALI["rotulo"]
-    assert _literal(w["kws"]["help"]) == cr.PARAMETRO_GATE_QUALI["ajuda"]
-    assert "pb3_gate_quali" not in cr._POR_CHAVE
-
-
 def test_view_usa_a_regra_do_core():
     fonte = _fonte()
     for trecho in ("_criacao.estado_perfil(st.session_state)",
-                   "_criacao.modo_criterio(_criterio)",
-                   "_criacao.janela_validacao(_janela_label)",
-                   "_criacao.usa_piso_ew(uso_ew)",
                    "_criacao.TAMANHOS[_liq_label]",
                    "_criacao.LIQUIDEZES[_adtv_label]",
-                   "_criacao.textos_aprovacao(criterio_modo, usar_ew_como_criterio)",
+                   "_criacao.params_de_valores(",
                    "help=_criacao.AJUDA_PERFIL"):
         assert trecho in fonte, trecho
     assert [o["valor"] for o in cr._POR_CHAVE["pb3_min_mcap"]["opcoes"]] == list(cr.TAMANHOS)
@@ -124,7 +114,8 @@ def test_valores_iniciais_semeiam_o_recomendado():
     valores = cr.valores_iniciais()
     for chave, valor in PRESETS[RECOMENDADO].valores.items():
         assert valores[chave] == valor
-    assert set(valores) == {p["chave"] for p in cr.PARAMETROS}
+    assert set(valores) == {
+        p["chave"] for p in (*cr.PARAMETROS, *cr.PARAMETROS_FIXOS)}
 
 
 def test_preset_so_usa_valores_validos():
@@ -185,15 +176,6 @@ def test_modo_e_janela_cobrem_todas_as_opcoes():
     assert [cr.janela_validacao(j) for j in cr.JANELAS] == [(False, 2), (False, 3), (True, 2)]
 
 
-def test_textos_aprovacao_por_modo():
-    eco = cr.textos_aprovacao("economico", True)
-    assert eco["legendas"][0] == cr.APROVACAO_EW_LIGADO and not eco["detalhes"]
-    assert cr.textos_aprovacao("economico", False)["legendas"][0] == cr.APROVACAO_EW_DESLIGADO
-    est = cr.textos_aprovacao("sinal", False)
-    assert est["legendas"] == [cr.APROVACAO_ESTATISTICO, cr.GLOSSARIO_APROVACAO]
-    assert est["detalhes"] == [cr.DETALHE_ESTATISTICO]
-
-
 def test_estado_perfil_recomendado_e_personalizado():
     inicial = cr.estado_perfil(cr.valores_iniciais())
     assert inicial["ativo"] == RECOMENDADO and inicial["selo"] == RECOMENDADO
@@ -214,21 +196,3 @@ def test_perfis_listam_todos_os_presets():
     assert all(isinstance(p["evidencias"], list) for p in lista)
     assert set(cr.chaves_de_perfil()) == {
         c for p in PRESETS.values() for c in p.valores}
-
-
-@pytest.mark.parametrize("brutos, ligado", [
-    (None, False), ({}, False), ({"pb3_filtro_nf": "true"}, True),
-    ({"pb3_filtro_nf": True}, True), ({"pb3_filtro_nf": "0"}, False)])
-def test_separar_filtro_nf(brutos, ligado):
-    resto, filtro = cr.separar_filtro_nf(brutos)
-    assert filtro is ligado and "pb3_filtro_nf" not in resto
-
-
-def test_separar_filtro_nf_recusa_valor_invalido():
-    with pytest.raises(ValueError, match="valor lógico inválido"):
-        cr.separar_filtro_nf({"pb3_filtro_nf": "talvez"})
-
-
-def test_filtro_nf_fica_fora_dos_parametros():
-    assert cr.PARAMETRO_FILTRO_NF["chave"] not in cr._POR_CHAVE
-    assert cr.PARAMETRO_FILTRO_NF["padrao"] is False

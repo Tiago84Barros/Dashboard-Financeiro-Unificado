@@ -9,7 +9,6 @@ from api.empresas_b3_carteira20 import montar_carteira20
 from api.empresas_b3_criacao import montar_perfil, montar_spec, rodar
 from api.empresas_b3_payload import buscar_empresa, montar_empresa, montar_setores
 from api.empresas_b3_score import montar_score
-from api.empresas_b3_trajetoria import montar_trajetoria
 from api.progresso_portfolio import consultar
 from api.relatorio_analista import montar as montar_relatorio
 from api.tarefa_longa import executar
@@ -62,7 +61,7 @@ def empresas_b3_criacao() -> dict:
 
 @router.get("/empresas-b3/criacao/perfil")
 def empresas_b3_criacao_perfil(request: Request) -> dict:
-    """Selo do perfil e quadro de aprovação para os valores atuais dos controles."""
+    """Selo e alertas do perfil para os valores atuais dos controles."""
     try:
         return montar_perfil(_controles(request))
     except ValueError as exc:
@@ -84,19 +83,6 @@ def empresas_b3_criacao_rodar(request: Request, acompanhamento: UUID | None = No
 @router.get("/empresas-b3/criacao/progresso/{chave}")
 def progresso_criacao(chave: UUID) -> dict:
     return consultar(str(chave))
-
-
-@router.get("/empresas-b3/criacao/trajetoria")
-def empresas_b3_criacao_trajetoria(
-    request: Request,
-    execucao: Annotated[str, Query(min_length=32, max_length=32)],
-    acompanhamento: UUID | None = None,
-) -> dict:
-    """Sensibilidade dos pesos da Líder ao histórico macro (só leitura)."""
-    try:
-        return executar(request, acompanhamento, lambda: montar_trajetoria(execucao))
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
 @router.get("/empresas-b3/avaliacao")

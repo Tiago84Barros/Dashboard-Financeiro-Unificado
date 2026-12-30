@@ -1,9 +1,8 @@
 """Rotas dos chats da web (etapa 8). Toda escrita exige o token de partida."""
 from datetime import date
 from typing import Annotated, Any, Literal
-from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from api import chat_ativo as ativo
@@ -23,7 +22,6 @@ from api.chat_payload import (
     responder,
 )
 from api.seguranca_escrita import exigir_token
-from api.tarefa_longa import executar
 from api.telas.controle_financeiro import _inteiro_ou_padrao
 from api.telas.fiis import CriteriosIntegrada, preferencias_integrada
 
@@ -96,33 +94,6 @@ def portfolio_b3_analise(corpo: PedidoAnaliseB3) -> dict:
     """Análise qualitativa da carteira salva: chama a LLM paga, uma de cada vez."""
     from api.empresas_b3_analise_llm import executar_analise
     return executar_analise()
-
-
-_ChaveControle = Annotated[str, StringConstraints(min_length=1, max_length=40)]
-_ValorControle = Annotated[str, StringConstraints(max_length=40)]
-
-
-class PedidoCriacaoComPortao(BaseModel):
-    """Os controles da Criação de Portfólio B3, os mesmos da geração comum."""
-    model_config = ConfigDict(extra="forbid")
-
-    controles: dict[_ChaveControle, _ValorControle] = Field(default_factory=dict,
-                                                           max_length=64)
-    acompanhamento: UUID | None = None
-
-
-@router.post("/empresas-b3/criacao/rodar-com-portao",
-             dependencies=[Depends(exigir_token)])
-def empresas_b3_criacao_rodar_com_portao(request: Request,
-                                         corpo: PedidoCriacaoComPortao) -> dict:
-    """Gerar portfólio B3 com o parecer qualitativo (LLM paga, uma de cada vez)."""
-    from api.empresas_b3_criacao import rodar_com_portao
-    try:
-        # Repetir com a mesma chave entra na mesma rodada: a IA paga roda uma vez só.
-        return executar(request, corpo.acompanhamento,
-                        lambda: rodar_com_portao(corpo.controles), corpo.controles)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
 @router.post("/portfolio-b3/limpar", dependencies=[Depends(exigir_token)])

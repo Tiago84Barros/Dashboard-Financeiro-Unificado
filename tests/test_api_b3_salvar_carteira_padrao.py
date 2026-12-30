@@ -1,21 +1,18 @@
 """💾 Salvar portfólio padrão da Criação B3, na web.
 
 A regra do que se grava (``core.b3_carteira_gravacao``) é a mesma do
-Streamlit; a seção Líder guarda a carteira mostrada (``api.b3_gravacao``) e o
+Streamlit; a geração guarda a carteira mostrada (``api.b3_gravacao``) e o
 botão reenvia só o id. ``save_b3_portfolio_model`` é trocado por um dublê que
 registra quem gravou: a transação real já é coberta pelos testes do core.
 Dados sintéticos.
 """
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
 import api.carteira_padrao as cp
-import api.empresas_b3_criacao as criacao
 from api import b3_gravacao
 from api.main import app
 from api.seguranca_escrita import CABECALHO, TOKEN
@@ -73,11 +70,14 @@ def gravacoes(monkeypatch):
 
 
 def _bloco(*, viavel=True, relaxada=False, itens=ITENS):
-    params = _params()
+    """Guarda a carteira como a geração faz e devolve o que a tela recebe."""
     metrics = bgr.metrics_modelo(ITENS, APROVADOS, {"avg_corr_apos_substituicao": 0.3,
                                                     "div_index_depois": 0.7})
-    return b3_gravacao.bloco(itens, APROVADOS, params, metrics,
-                             nome=bgr.nome_modelo(2026), viavel=viavel, relaxada=relaxada)
+    pode = bgr.pode_salvar(viavel, relaxada)
+    motivo = bgr.motivo_para_nao_salvar(viavel, relaxada)
+    execucao = b3_gravacao.guardar(itens, _params(), metrics, nome=bgr.nome_modelo(2026),
+                                   pode=pode, motivo=motivo)
+    return {"execucao": execucao, "pode_salvar": pode, "motivo": motivo}
 
 
 def _salvar(corpo, cabecalhos=COM_TOKEN):
@@ -119,22 +119,7 @@ def test_metrics_e_score_medio_do_cartao():
     assert bgr.texto_score_medio(None) == bgr.SEM_SCORE
 
 
-# -- bloco da seção Líder --------------------------------------------------------
-
-def test_bloco_traz_id_textos_e_cartoes_no_formato_da_tela(gravacoes):
-    b = _bloco()
-    assert b["pode_salvar"] is True and b["motivo"] is None
-    assert (b["titulo"], b["rotulo"]) == (bgr.TITULO, bgr.ROTULO_SALVAR)
-    assert [c["titulo"] for c in b["cartoes"]] == [
-        "Empresas selecionadas", "Segmentos aprovados", "Score médio"]
-    assert [c["valor"] for c in b["cartoes"]][:2] == ["2", "2"]
-    assert set(b["cartoes"][0]) == {"titulo", "valor", "delta", "positivo", "ajuda"}
-    assert b3_gravacao.ler(b["execucao"])["itens"] == ITENS
-
-
-def test_bloco_sem_carteira_nao_aparece(gravacoes):
-    assert _bloco(itens=[]) is None
-
+# -- o que a geração guarda -----------------------------------------------------
 
 def test_guardado_e_copia_que_o_chamador_nao_altera(gravacoes):
     itens = [dict(i) for i in ITENS]
@@ -143,83 +128,6 @@ def test_guardado_e_copia_que_o_chamador_nao_altera(gravacoes):
     lido = b3_gravacao.ler(b["execucao"])
     lido["itens"][1]["peso"] = 7.0
     assert b3_gravacao.ler(b["execucao"])["itens"] == ITENS
-
-
-PARAMS_WEB = {"thr_selic_pct": 1.5, "thr_ew_pct": 0.5, "usar_ew_como_criterio": False,
-              "max_anos_lideranca": 3, "aporte_mensal": 1000.0, "ano_inicio": 2015,
-              "min_anos_dre": 5, "diversificar_corr": True, "corr_threshold": 0.8,
-              "corr_alpha": 0.5, "macro_mode": "moderate"}
-
-
-def test_bloco_salvar_da_criacao_grava_sem_ia_e_sem_macro_disponivel(gravacoes):
-    """O caminho que a seção Líder roda na web: parâmetros da web gravados."""
-    params = dict(PARAMS_WEB)
-    out = {"detalhes": []}
-    b = criacao._bloco_salvar(
-        SimpleNamespace(quality_summary=None), params, 2026, [{}, {}, {}], APROVADOS,
-        ITENS, SimpleNamespace(quali=QUALI, intel=None, filtro_nf=[]), [], {},
-        SimpleNamespace(portfolio_viavel=True, relaxada=False), out)
-    assert out["detalhes"] == []
-    g = b3_gravacao.ler(b["execucao"])
-    assert g["nome"] == bgr.nome_modelo(2026)
-    assert g["params"]["qualitative_gate"] is False
-    assert g["params"]["macro_mode"] == "moderate"
-    assert g["params"]["macro_snapshot"] is None and g["params"]["macro_turnover"] == 0.0
-    assert g["params"]["segmentos_analisados"] == 3
-    assert g["params"]["filtro_nota_fatores"] is False
-    assert g["params"]["filtro_nota_fatores_versao"] is None
-
-
-def test_bloco_salvar_grava_o_filtro_nota_fatores_quando_rodou(gravacoes):
-    """Filtro ligado: a carteira salva registra a versão e as trocas, como a tela."""
-    import core.b3_nota_fatores as nf
-    trocas = [{"sai": "CCCC3", "entra": "DDDD3", "segmento": "Geração"}]
-    out = {"detalhes": []}
-    b = criacao._bloco_salvar(
-        SimpleNamespace(quality_summary=None), dict(PARAMS_WEB), 2026, [{}, {}, {}],
-        APROVADOS, ITENS, SimpleNamespace(quali=QUALI, intel=None, filtro_nf=trocas),
-        [], {}, SimpleNamespace(portfolio_viavel=True, relaxada=False), out,
-        filtro_nf_ligado=True)
-    assert out["detalhes"] == []
-    g = b3_gravacao.ler(b["execucao"])
-    assert g["params"]["filtro_nota_fatores"] is True
-    assert g["params"]["filtro_nota_fatores_versao"] == nf.VERSAO_FILTRO_LIDER
-    assert g["params"]["filtro_nota_fatores_trocas"] == trocas
-
-
-def test_bloco_salvar_grava_a_camada_macro(gravacoes):
-    """Com a camada macro, a carteira salva registra contexto, cobertura e giro."""
-    from datetime import datetime, timezone
-
-    from core.macro_data.portfolio_context import PortfolioMacroSnapshot
-    snap = PortfolioMacroSnapshot({"AAAA3": 100}, (),
-                                  datetime(2026, 1, 2, tzinfo=timezone.utc), 2, 1, 1)
-    out = {"detalhes": []}
-    b = criacao._bloco_salvar(
-        SimpleNamespace(quality_summary=None), dict(PARAMS_WEB), 2026, [{}, {}, {}],
-        APROVADOS, ITENS, SimpleNamespace(quali=QUALI, intel=None, filtro_nf=[]), [], {},
-        SimpleNamespace(portfolio_viavel=True, relaxada=False), out,
-        macro=SimpleNamespace(snapshot=snap, turnover=0.05))
-    assert out["detalhes"] == []
-    g = b3_gravacao.ler(b["execucao"])
-    assert g["params"]["macro_mode"] == "moderate"
-    assert g["params"]["macro_snapshot"]["snapshot_id"] == snap.snapshot_id
-    assert g["params"]["macro_coverage"] == 0.5
-    assert g["params"]["macro_turnover"] == 0.05
-    assert g["metrics"]["macro_coverage"] == 0.5
-
-
-def test_bloco_salvar_sem_carteira_nao_calcula_nada(gravacoes):
-    out = {"detalhes": []}
-    assert criacao._bloco_salvar(None, {}, 2026, [], [], [], None, [], {}, None, out) is None
-    assert out["detalhes"] == []
-
-
-def test_bloco_salvar_que_quebra_vira_detalhe_sem_botao(gravacoes):
-    out = {"detalhes": []}
-    b = criacao._bloco_salvar(None, {}, 2026, [], [], ITENS, None, [], {}, None, out)
-    assert b is None
-    assert out["detalhes"] == ["Salvar portfólio padrão: KeyError."]
 
 
 # -- rota ------------------------------------------------------------------------

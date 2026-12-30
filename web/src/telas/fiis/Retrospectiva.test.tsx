@@ -3,7 +3,7 @@ import { useEffect } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { useMemoriaCarteiraFii } from "./memoriaCarteira"
 import { AbaRetrospectivaFii } from "./Retrospectiva"
-import type { MontagemIntegrada, RetrospectivaFii, ValidacaoFii } from "./tipos"
+import type { MontagemEstudo, RetrospectivaFii, ValidacaoFii } from "./tipos"
 
 // Dados 100% sintéticos (repositório público): códigos, nomes e números inventados.
 afterEach(() => { vi.unstubAllGlobals() })
@@ -44,12 +44,12 @@ const retro: RetrospectivaFii = {
   legenda_grafico: "Legenda do gráfico.",
 }
 
-const montagem = { selecao: [{ ticker: "SINT0011", peso: 0.6 }, { ticker: "SINT0111", peso: 0.4 }] } as MontagemIntegrada
+const montagem = { resultado: { carteira: [], pesos: { SINT0011: 0.6, SINT0111: 0.4 } } } as unknown as MontagemEstudo
 
-function Harness({ m }: { m?: MontagemIntegrada }) {
+function Harness({ m }: { m?: MontagemEstudo }) {
   const mem = useMemoriaCarteiraFii()
-  const { setExecucaoIntegrada } = mem
-  useEffect(() => { if (m) setExecucaoIntegrada({ tipo: "pronto", m, enviados: "" }) }, [m, setExecucaoIntegrada])
+  const { setExecucao } = mem.estudo
+  useEffect(() => { if (m) setExecucao({ tipo: "pronto", m, enviados: "" }) }, [m, setExecucao])
   return <AbaRetrospectivaFii mem={mem} />
 }
 

@@ -125,8 +125,6 @@ export interface PerfilMedido {
   nome: string
   resumo: string
   valores: Record<string, ValorControle>
-  evidencias: string[]
-  ressalva: string | null
 }
 
 export interface EstadoPerfil {
@@ -143,7 +141,6 @@ export interface CarteiraEstudoUS {
   legenda: string
   colunas: Record<keyof FundoEstudoUS, string>
   tabela: FundoEstudoUS[]
-  limites: string[]
   salvar: { botao: string; ajuda: string }
 }
 

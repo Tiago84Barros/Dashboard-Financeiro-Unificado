@@ -40,6 +40,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
+from threading import RLock
 
 import pandas as pd
 
@@ -264,6 +265,9 @@ class LeitorBase:
     _conferidas: set = field(default_factory=set, repr=False)
     _lidas: dict = field(default_factory=dict, repr=False)
     _con: object = field(default=None, repr=False)
+    #: preenchido por ``desvio.desviado``: tabela fora da versão → filtro usado
+    externas_lidas: dict = field(default_factory=dict, repr=False)
+    _trava: object = field(default_factory=RLock, repr=False)
 
     def __post_init__(self):
         self._manifesto = carregar(self.versao)
@@ -340,6 +344,14 @@ class LeitorBase:
         df = pd.read_sql(text(sql), con, params=params or {})
         self._lidas[tabela] = self._lidas.get(tabela, 0) + len(df)
         return df
+
+    def fonte_congelada(self, tabela: str) -> str:
+        """``fisica WHERE (filtro)`` já conferida, para ``desvio.desviado``."""
+        t = self._tabela(tabela)
+        with self._trava:  # a aba lê em paralelo, e a conexão do leitor é uma só
+            self._conferir(self._conexao(), tabela, t)
+        self._lidas.setdefault(tabela, t["linhas"])
+        return f"{t['fisica']} WHERE ({t['filtro']})"
 
     def tem(self, tabela: str) -> bool:
         """A versão leva ``tabela``? (tabela incluída numa versão mais nova)"""

@@ -27,7 +27,6 @@ import logging
 import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from pathlib import Path
 
 from core.fii_integridade import (
     SQL_PROVENTO_IMPLAUSIVEL,
@@ -161,160 +160,63 @@ NOTA_ENCAIXE_DO_CHAT = (
 PROVENTOS_FRESCO_DIAS = 3
 
 
-def nota_medicao_nota_fatores() -> str:
-    """Nota da carteira ampla "nota + fatores" da Criacao de Portfolio B3.
-
-    A lista de hoje sai dos mesmos precos, notas e ROE que esta secao ja mede;
-    o que e proprio dela e a medicao fora da amostra gravada em
-    data/oos_nota_fatores_b3.json. A nota diz de quando e de que versao ela
-    e, e se a tela a mostra como vencida -- a mesma regra da tela."""
-    try:
-        import core.b3_nota_fatores as nf
-        import core.b3_oos_carteira as oos
-        from core.b3_methodology import SCORE_VERSION
-        from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
-        caminho = Path(__file__).resolve().parents[1] / "data" / "oos_nota_fatores_b3.json"
-        dados = oos.carregar(caminho)
-        if not dados:
-            return ("carteira ampla nota + fatores: sem medicao gravada "
-                    "(data/oos_nota_fatores_b3.json)")
-        motivos = oos.vencida(dados, SCORE_VERSION, PRESETS_VERSION,
-                              versao_medicao=nf.VERSAO)
-        base = (f"carteira ampla nota + fatores: medicao {dados.get('versao_medicao')} "
-                f"de {str(dados.get('medido_em') or '')[:10]}, "
-                f"{len(dados.get('safras') or [])} safras, perfil "
-                f"{dados.get('perfil')} (data/oos_nota_fatores_b3.json); a lista de "
-                "hoje usa os mesmos precos, notas e ROE medidos acima")
-        return base + ("; VENCIDA: " + "; ".join(motivos) if motivos else "")
-    except Exception as exc:  # noqa: BLE001
-        return f"carteira ampla nota + fatores: medicao nao lida ({type(exc).__name__})"
-
-
 def nota_medicao_rota_valor() -> str:
-    """Nota da carteira "rota de valor", a estrategia padrao da Criacao de
-    Portfolio B3 desde 26/11/2026 (escolha do usuario apos a comparacao da
-    secao 29 do guia).
+    """Nota da carteira da Criacao de Portfolio B3: a rota de valor com ate 20
+    empresas, a unica da tela desde 30/12/2026.
 
     A lista de hoje sai dos mesmos multiplos e notas que esta secao ja mede; o
-    que e proprio dela e a comparacao fora da amostra gravada em
-    data/oos_comparacao_estrategias_b3.json. A nota diz de quando e de que
-    versao ela e, e se a tela a mostra como vencida -- a mesma regra da tela
+    que e proprio dela e a medicao fora da amostra gravada em
+    data/oos_rota_valor_20_b3.json. A nota diz de quando e de que versao ela
+    e, e se esta vencida -- a mesma regra da tela
     (core.b3_comparacao_estrategias.motivos_vencida)."""
+    nome = "carteira da rota de valor (ate 20 empresas)"
     try:
         import json
 
         import core.b3_comparacao_estrategias as ce
+        import core.b3_rota_valor as rv
         from core.b3_methodology import SCORE_VERSION
         from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
-        caminho = (Path(__file__).resolve().parents[1] / "data"
-                   / "oos_comparacao_estrategias_b3.json")
+        caminho = rv.CAMINHO_MEDICAO
+        fonte = f"data/{caminho.name}"
         dados = json.loads(caminho.read_text(encoding="utf-8")) if caminho.exists() else None
         if not dados or "rota_valor" not in (dados.get("estrategias") or {}):
-            return ("carteira padrao rota de valor: sem medicao gravada "
-                    "(data/oos_comparacao_estrategias_b3.json)")
+            return f"{nome}: sem medicao gravada ({fonte})"
         motivos = ce.motivos_vencida(dados, SCORE_VERSION, PRESETS_VERSION)
-        base = (f"carteira padrao rota de valor: comparacao {dados.get('versao_regua')} "
+        base = (f"{nome}: medicao {dados.get('versao_regua')} "
                 f"de {str(dados.get('medido_em') or '')[:10]}, "
                 f"{len(dados.get('safras') or [])} safras, perfil "
-                f"{dados.get('perfil')} (data/oos_comparacao_estrategias_b3.json); "
+                f"{dados.get('perfil')} ({fonte}); "
                 "a lista de hoje usa os mesmos multiplos e notas medidos acima")
         return base + ("; VENCIDA: " + "; ".join(motivos) if motivos else "")
     except Exception as exc:  # noqa: BLE001
-        return f"carteira padrao rota de valor: medicao nao lida ({type(exc).__name__})"
-
-
-def nota_medicao_filtro_lider() -> str:
-    """Nota do filtro nota + fatores na rota "Lider de cada segmento".
-
-    Opcional e desligado por padrao: tira da lider os 30% de pior sinal nota +
-    fatores e troca pela proxima do segmento. A tela le a mesma carteira nota
-    + fatores medida acima; o que e proprio do filtro e a medicao pareada
-    gravada em data/oos_lider_filtro_nota_fatores_b3.json. A nota diz de
-    quando e de que versao ela e, a decisao e se a tela a mostra como
-    vencida -- a mesma regra da tela."""
-    try:
-        import core.b3_nota_fatores as nf
-        import core.b3_oos_carteira as oos
-        from core.b3_methodology import SCORE_VERSION
-        from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
-        caminho = (Path(__file__).resolve().parents[1] / "data"
-                   / "oos_lider_filtro_nota_fatores_b3.json")
-        dados = oos.carregar(caminho)
-        if not dados:
-            return ("filtro nota + fatores na lider (opcional, desligado): sem "
-                    "medicao gravada (data/oos_lider_filtro_nota_fatores_b3.json)")
-        motivos = oos.vencida(dados, SCORE_VERSION, PRESETS_VERSION,
-                              versao_medicao=nf.VERSAO_FILTRO_LIDER)
-        base = (f"filtro nota + fatores na lider: medicao {dados.get('versao_medicao')} "
-                f"de {str(dados.get('medido_em') or '')[:10]}, perfil "
-                f"{dados.get('perfil')}, decisao: {dados.get('decisao')} "
-                "(data/oos_lider_filtro_nota_fatores_b3.json, sem o portao de LLM)")
-        return base + ("; VENCIDA: " + "; ".join(motivos) if motivos else "")
-    except Exception as exc:  # noqa: BLE001
-        return f"filtro nota + fatores na lider: medicao nao lida ({type(exc).__name__})"
+        return f"{nome}: medicao nao lida ({type(exc).__name__})"
 
 
 def nota_medicao_acumulado_safras() -> str:
-    """Nota do acumulado (R$ 1) do "Desempenho safra a safra" da B3.
+    """Nota do "Desempenho safra a safra" da B3 (cartoes, tabela e graficos).
 
-    Desde 20/11/2026 os cartoes, a tabela e o grafico (barras do ano a ano e
-    linha acumulada) nao usam a reconstrucao com os segmentos aprovados hoje:
-    leem as medicoes fora da amostra gravadas, em que cada safra usa a
-    carteira escolhida naquele abril. Desde a mesma data o bloco "O que
-    esperar da safra vigente" tambem: as bandas saem das mesmas safras
-    medidas, e "Ordena?"/"Fragilidade" do Rank-IC de cada ano sobre o
-    universo inteiro, sem portao (data/vantagem_oos.json), so quando a versao
-    gravada e a do motor. A reconstrucao com os segmentos de hoje so aparece
-    sem essas medicoes, e a tela diz isso.
-    A lider de cada segmento vem de data/oos_carteira_b3.json; nota + fatores,
-    de data/oos_nota_fatores_b3.json; a rota de valor (desde 28/11/2026 a
-    tabela padrao das safras), de data/oos_comparacao_estrategias_b3.json
-    (notas acima). Diz de quando e de que versao e cada uma, e se a tela a
-    mostra como vencida."""
+    A rota de valor e os pesos iguais saem de data/oos_rota_valor_20_b3.json
+    (nota acima); a Selic e o Ibovespa das mesmas janelas, de
+    data/oos_carteira_b3.json. Diz de quando e de que versao e esta segunda, e
+    se esta vencida."""
     try:
         import core.b3_oos_carteira as oos
         from core.b3_methodology import SCORE_VERSION
         from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
         dados = oos.carregar(oos.CAMINHO_MEDICAO)
         if not dados:
-            return ("acumulado das safras: sem medicao da lider de cada segmento "
-                    "(data/oos_carteira_b3.json); a linha dela fica de fora")
+            return ("desempenho safra a safra: sem a Selic e o Ibovespa das "
+                    "safras (data/oos_carteira_b3.json)")
         motivos = oos.vencida(dados, SCORE_VERSION, PRESETS_VERSION)
-        base = (f"cartoes, tabela, grafico e bandas da expectativa das safras: "
-                f"carteiras escolhidas ano a ano, lidas da medicao "
+        base = ("desempenho safra a safra: rota de valor e pesos iguais da medicao "
+                "acima; Selic e Ibovespa das mesmas janelas da medicao "
                 f"{dados.get('versao_medicao')} de "
                 f"{str(dados.get('medido_em') or '')[:10]} "
-                "(data/oos_carteira_b3.json, sem o portao de LLM), da medicao "
-                "de nota + fatores e, na rota de valor, da comparacao de "
-                "estrategias (data/oos_comparacao_estrategias_b3.json), que so "
-                "entra quando os pesos iguais dela batem com os da tabela; as "
-                "bandas da expectativa medem a lider tambem na rota de valor")
-        base += "; " + _nota_ic_da_expectativa()
+                "(data/oos_carteira_b3.json)")
         return base + ("; VENCIDA: " + "; ".join(motivos) if motivos else "")
     except Exception as exc:  # noqa: BLE001
-        return f"acumulado das safras: medicao nao lida ({type(exc).__name__})"
-
-
-def _nota_ic_da_expectativa() -> str:
-    """De onde sai o "Ordena?" e a "Fragilidade" do bloco de expectativa:
-    o Rank-IC anual do universo gravado em data/vantagem_oos.json, que so
-    entra com a versao do motor -- a mesma checagem da tela."""
-    try:
-        from core.vantagem_oos import carregar_medicao, versao_corrente
-        med = carregar_medicao("b3")
-        atual = versao_corrente("b3")
-        if not med or not (med.get("extras") or {}).get("ic_por_ano"):
-            return ("Rank-IC da expectativa: sem medicao em data/vantagem_oos.json; "
-                    "a tela usa a reconstrucao com os segmentos de hoje")
-        versao = med.get("versao_metodologia")
-        if versao != atual:
-            return (f"Rank-IC da expectativa: medicao {versao} difere do motor "
-                    f"{atual}; a tela usa a reconstrucao com os segmentos de hoje")
-        return (f"Rank-IC da expectativa: {med.get('n_periodos')} anos do "
-                f"universo, sem portao, medicao {versao} de "
-                f"{med.get('medido_em')} (data/vantagem_oos.json)")
-    except Exception as exc:  # noqa: BLE001
-        return f"Rank-IC da expectativa: medicao nao lida ({type(exc).__name__})"
+        return f"desempenho safra a safra: medicao nao lida ({type(exc).__name__})"
 
 
 def _declarar_nao_medidos(comps: list["Componente"], motivo: str,
@@ -740,8 +642,6 @@ def confianca_b3(engine=None) -> ConfiancaSecao:
     notas.append(NOTA_DETALHE_DO_CHAT)
     notas.append(NOTA_GLOBO)
     notas.append(nota_medicao_rota_valor())
-    notas.append(nota_medicao_nota_fatores())
-    notas.append(nota_medicao_filtro_lider())
     notas.append(nota_medicao_acumulado_safras())
     return ConfiancaSecao("Empresas B3", tuple(comps), u, tuple(notas))
 
@@ -821,9 +721,8 @@ NOTA_INDICADORES_CORRENTES_B3 = (
 
 
 NOTA_LISTA_ESTUDO_FII = (
-    "Lista do estudo (10 fundos): le os rendimentos de 12 meses em market.dividends, "
-    "a mesma fonte da integridade de proventos; a regra e aceitavel, nao provada, e "
-    "nao entra na metodologia validada")
+    "Carteira de FIIs (ate 10 fundos): le os rendimentos de 12 meses em market.dividends, "
+    "a mesma fonte da integridade de proventos; nao entra na metodologia validada")
 NOTA_COTACAO_FII = (
     "Cotacao: vale a mais nova entre o fechamento do pregao da B3 (COTAHIST) e a "
     "cotacao da brapi; P/VP e DY 12m acompanham o preco escolhido.")
@@ -849,40 +748,6 @@ def _frescor_fii(conn) -> Componente:
         + (" - ingestao parada" if dias > 30 else ""))
 
 
-# A Carteira-modelo "Diversificada por liquidez" le a MESMA vitrine que a
-# selecao integrada (`market.fii_selection_inputs`), mas ordena pela liquidez
-# media de 12 meses (`liquidez_media_12m` no payload). Vitrine publicada antes
-# dessa chave faz a fila cair na liquidez diaria arbitrada por fundo (fita
-# da B3 ou cadastro), com a origem de cada fundo e aviso na tela. A nota
-# mede quantos fundos da vitrine ja trazem a medida -- sem ela, o Grau de
-# Confianca diria que mede a vitrine sem dizer que o modo novo le um campo
-# que ainda pode nao estar la.
-_SQL_LIQUIDEZ_12M_VITRINE_FII = """
-    SELECT count(*) FILTER (
-               WHERE jsonb_typeof(payload_json::jsonb -> 'liquidez_media_12m') = 'number'),
-           count(*)
-    FROM market.fii_selection_inputs
-    WHERE quality_status IN ('published', 'accepted')"""
-
-
-def _nota_liquidez_12m_fii(conn) -> str:
-    from sqlalchemy import text
-
-    from core.universo_decisao import _tem_vitrine_fii
-    if not _tem_vitrine_fii(conn):
-        return ("Modo Diversificada por liquidez: vitrine indisponivel neste "
-                "ambiente; liquidez de 12 meses nao medida.")
-    com, total = conn.execute(text(_SQL_LIQUIDEZ_12M_VITRINE_FII)).one()
-    com, total = int(com or 0), int(total or 0)
-    if not com:
-        return (f"Modo Diversificada por liquidez: nenhum dos {total} fundos da "
-                "vitrine traz a liquidez de 12 meses; ate a proxima publicacao "
-                "a fila usa a liquidez diaria arbitrada por fundo (fita da B3 "
-                "ou cadastro).")
-    return (f"Modo Diversificada por liquidez: {com} de {total} fundos da vitrine "
-            "com liquidez media de 12 meses (fita da B3).")
-
-
 def confianca_fii(engine=None) -> ConfiancaSecao:
     from core.database import get_engine
     comps: list[Componente] = []
@@ -903,12 +768,6 @@ def confianca_fii(engine=None) -> ConfiancaSecao:
             # comparado ao preco da EPOCA -- ver core/fii_integridade.py.
             if u and u.investivel:
                 comps.append(_integridade_fii(conn, u))
-            try:
-                notas.append(_nota_liquidez_12m_fii(conn))
-            except Exception as exc:  # noqa: BLE001
-                conn.rollback()
-                notas.append("Modo Diversificada por liquidez: liquidez de 12 "
-                             f"meses nao medida ({type(exc).__name__}).")
     except Exception as exc:  # noqa: BLE001
         logger.warning("confianca FII: %s", exc)
         notas.append(f"medicao parcial: {type(exc).__name__}")

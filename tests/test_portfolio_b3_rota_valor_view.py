@@ -1,6 +1,7 @@
 """Carteira "rota de valor" da aba B3: padrão da tela desde 26/11/2026."""
 from __future__ import annotations
 
+import contextlib
 import json
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import pytest
 
 import core.b3_comparacao_estrategias as ce
 import core.b3_estrategias_fundamentalistas as fe
+import core.b3_lista_estudo as le
 import views.portfolio_b3_rota_valor as rv
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -113,7 +115,7 @@ def test_tabela_para_exibicao_so_oportunidades_na_ordem_da_rota():
 # ── Evidência gravada ───────────────────────────────────────────────────────
 
 def _medicao() -> dict:
-    return json.loads((ROOT / "data" / "oos_comparacao_estrategias_b3.json")
+    return json.loads((ROOT / "data" / "oos_rota_valor_20_b3.json")
                       .read_text(encoding="utf-8"))
 
 
@@ -122,27 +124,21 @@ def test_medicao_gravada_tem_o_braco_da_tela():
     assert rv.BRACO in dados["estrategias"]
     rota = dados["estrategias"][rv.BRACO]
     assert rota["vs_equal_weight"]["ic95"][0] > 0
-    # A rota é o padrão por escolha do usuário (26/11, confirmada em 27/11),
-    # mesmo quando a regra da §29 aponta outra: o arquivo guarda as duas.
     assert dados["decisao_do_usuario"]["padrao"] == rv.BRACO
-    assert dados["escolha"]["padrao"]
+    # É a carteira da tela: nunca mais de 20 empresas.
+    assert max(rota["nomes_por_safra"].values()) == 20
 
 
-def test_ressalva_da_regra_diz_o_teste_que_a_rota_falha_e_a_escolha_da_regra():
+def test_ressalva_da_regra_diz_os_testes_em_que_a_carteira_falha():
     dados = _medicao()
     rota = dados["estrategias"][rv.BRACO]
-    texto = rv.ressalva_da_regra(dados)
-    if dados["escolha"]["padrao"] == rv.BRACO:
-        assert texto is None
-    else:
-        assert texto and "escolha do usuário" in texto
-        assert str(rota["renda"]["quedas_de_renda"]) in texto
-        assert rv._NOMES.get(dados["escolha"]["padrao"], dados["escolha"]["padrao"]) in texto
+    passou = dict(rota, decisao={"falhou": []})
+    falha = dict(rota, decisao={"falhou": ["r2_dividendo_crescente"]})
+    texto = rv.ressalva_da_regra(dict(dados, estrategias={rv.BRACO: falha}))
+    assert "escolha do usuário" in texto
+    assert str(rota["renda"]["quedas_de_renda"]) in texto
     assert rv.ressalva_da_regra(None) is None
-    mesma = dict(dados, escolha=dict(dados["escolha"], padrao=rv.BRACO))
-    assert rv.ressalva_da_regra(mesma) is None
-    sem_usuario = {k: v for k, v in dados.items() if k != "decisao_do_usuario"}
-    assert rv.ressalva_da_regra(sem_usuario) is None
+    assert rv.ressalva_da_regra(dict(dados, estrategias={rv.BRACO: passou})) is None
 
 
 def test_renda_ano_a_ano_alinha_rota_e_pesos_iguais_por_safra():
@@ -181,7 +177,7 @@ def test_grau_de_confianca_mede_a_mesma_medicao_e_a_mesma_regra_de_vencida():
     import core.confianca_secao as cs
     dados = _medicao()
     nota = cs.nota_medicao_rota_valor()
-    assert "rota de valor" in nota and "oos_comparacao_estrategias_b3.json" in nota
+    assert "rota de valor" in nota and "oos_rota_valor_20_b3.json" in nota
     assert f"{len(dados['safras'])} safras" in nota
     assert "VENCIDA" not in nota
     velha = dict(dados, versao_metodologia="0.0.0")
@@ -226,6 +222,15 @@ def test_cartoes_e_textos_da_evidencia_gravada():
         "Renda crescendo por ano", "Anos com renda menor",
         "R$ 100 mil viraram (só preço)", "Dividendos recebidos no período"]
     assert all(c["valor"] and c["ajuda"] for c in cartoes)
+    # Pedido de 30/12/2026: intervalo e ressalva técnica saem dos cartões e do
+    # texto da aba; ficam registrados em Configurações → Restrições.
+    na_tela = " ".join(f"{c['valor']} {c['delta'] or ''} {c['ajuda']}" for c in cartoes)
+    assert "IC 95%" not in na_tela and "intervalo" not in na_tela
+    detalhe = core_rv.detalhe_medicao(dados)
+    # Os dois intervalos (antes e depois do IR); a régua citada também diz "IC 95%".
+    assert detalhe.count("IC 95% [") == 2
+    assert core_rv.rodape_evidencia(dados) in detalhe
+    assert core_rv.leitura_evidencia(dados) in detalhe
     assert f"{len(dados['safras'])} safras" in core_rv.rodape_evidencia(dados)
     assert core_rv.leitura_evidencia(dados)
     assert "Régua da §29" in core_rv.detalhe_medicao(dados)
@@ -238,9 +243,113 @@ def test_textos_da_lista_de_hoje():
     estado = rv.formar_hoje(_RESULTADOS, _quadro(), selic=0.15, perfil="x", hoje="2026-11-26")
     assert core_rv.texto_previa(estado) is None
     assert core_rv.texto_safra(estado, 2) == (
-        "Safra 2026: **2** de 5 empresas do universo passam na rota, "
-        "cada uma com 50,0% da carteira.")
+        "Safra 2026: **2** empresas, cada uma com 50,0% da carteira.")
     cob = core_rv.texto_cobertura(estado)
     assert "2 oportunidade(s), 1 armadilha(s)" in cob and "1 nome(s)" in cob
     previa = rv.formar_hoje(_RESULTADOS, _quadro(), selic=0.15, perfil="x", hoje="2027-02-10")
     assert "safra 2027 só começa em abril" in core_rv.texto_previa(previa)
+
+
+def test_legenda_descreve_uma_carteira_so():
+    import core.b3_rota_valor as core_rv
+    texto = core_rv.LEGENDA
+    assert "20 empresas" in texto and "uma vez por ano, em abril" in texto
+    assert "seletor" not in texto and "estratégias" not in texto and "estudo" not in texto
+
+
+# ── A tela: só a carteira ───────────────────────────────────────────────────
+
+def _desenhar_rota(monkeypatch, estado) -> tuple[list[str], dict[str, str], list[str]]:
+    """Desenha ``render_rota_valor``: texto de tela, detalhe técnico e lacunas."""
+    tela: list[str] = []
+    detalhes: dict[str, str] = {}
+    lacunas: list[str] = []
+
+    def _dizer(*args, **kwargs):
+        tela.extend(str(a) for a in args)
+
+    for nome in ("markdown", "caption", "info", "warning"):
+        monkeypatch.setattr(rv.st, nome, _dizer)
+    monkeypatch.setattr(rv.st, "dataframe", lambda t, *a, **k: tela.append(t.to_string()))
+    monkeypatch.setattr(rv.st, "columns",
+                        lambda n, *a, **k: [contextlib.nullcontext() for _ in range(n)])
+    monkeypatch.setattr(rv.st, "expander",
+                        lambda t, *a, **k: tela.append(t) or contextlib.nullcontext())
+    monkeypatch.setattr(rv.st, "session_state", {rv.CHAVE_ESTADO: estado})
+    monkeypatch.setattr(rv, "card_metrica",
+                        lambda *a, **k: tela.extend(str(x) for x in (*a, *k.values())))
+    monkeypatch.setattr(rv, "detalhe_tecnico",
+                        lambda t, *a, codigo, **k: detalhes.__setitem__(codigo, t))
+    monkeypatch.setattr(rv, "aviso_lacuna", lambda t, *a, **k: lacunas.append(t))
+    rv.render_rota_valor("Equilibrado (padrão)")
+    return tela, detalhes, lacunas
+
+
+def _carteira(setores=None, *extras) -> dict:
+    base = rv.formar_hoje(_RESULTADOS, _quadro(), selic=0.15, perfil="x", hoje="2026-11-26")
+    if extras:
+        base = {**base, "tabela": pd.concat([base["tabela"], pd.DataFrame(list(extras))],
+                                            ignore_index=True)}
+    return le.carteira_da_tela(base, None, None, setores)
+
+
+def test_tela_diz_quais_bancos_entraram_so_no_detalhe_tecnico(monkeypatch):
+    banco = {**_empresa("ITSA4"), "classificacao": "sem_evidencia", "margem_valor": 0.9,
+             "forca_solvencia": float("nan"), "falhas_solvencia": [],
+             "criticos_ausentes": ["P_FCO"], "ROE": 0.2, "n_anos_payout": 9}
+    estudo = _carteira(None, banco)
+    assert estudo["financeiras"] == ["ITSA4"]
+    tela, detalhes, lacunas = _desenhar_rota(monkeypatch, estudo)
+    assert le.texto_financeiras(estudo) in detalhes["portfolio_b3.rota_valor_escolha"]
+    assert le.texto_cuidados(estudo) in tela and "ITSA4" in " ".join(tela)
+    assert not lacunas
+
+
+def test_tela_sem_oportunidade_diz_a_lacuna_e_nao_mostra_tabela(monkeypatch):
+    estado = rv.formar_hoje(_RESULTADOS, None, selic=0.15, perfil="x", hoje="2026-11-26")
+    carteira = le.carteira_da_tela(estado, None, None, None)
+    assert carteira["ordem"] == [] and carteira["pesos"] == {}
+    tela, detalhes, lacunas = _desenhar_rota(monkeypatch, carteira)
+    assert lacunas == [rv.SEM_OPORTUNIDADE]
+    assert not any("cada uma com" in t for t in tela)
+    assert "portfolio_b3.rota_valor_escolha" not in detalhes
+
+
+def test_tela_nao_mostra_intervalo_nem_veredito_tecnico(monkeypatch):
+    tela, detalhes, _ = _desenhar_rota(monkeypatch, _carteira())
+    texto = " ".join(tela)
+    assert "Retorno a mais que pesos iguais" in texto
+    assert "IC 95%" not in texto and "não provada" not in texto
+    assert "IC 95%" in detalhes["portfolio_b3.rota_valor_medicao"]
+
+
+def test_view_passa_os_setores_para_a_carteira_da_tela():
+    # Sem os setores, só as holdings nomeadas entrariam na tela do Streamlit.
+    fonte = (ROOT / "views" / "portfolio_b3.py").read_text(encoding="utf-8")
+    chamada = fonte.split("_lista_estudo.carteira_da_tela(")[1].split("except")[0]
+    assert "_geracao.df_set_atual" in chamada
+
+
+def test_paineis_sao_tres_sem_dominancia_nem_benchmark(monkeypatch):
+    import views.portfolio_b3 as pb3
+
+    titulos: list[str] = []
+
+    class _Falso:
+        def __getattr__(self, _nome):
+            return lambda *a, **k: None
+
+        def expander(self, titulo, **_k):
+            titulos.append(titulo)
+            return contextlib.nullcontext()
+
+        def columns(self, n, **_k):
+            return [_Falso() for _ in range(n)]
+
+    monkeypatch.setattr(pb3, "st", _Falso())
+    monkeypatch.setattr(pb3, "detalhe_tecnico", lambda *a, **k: None)
+    monkeypatch.setattr(pb3, "_render_patch5_qualidade", lambda *a, **k: None)
+    itens = [{"tk": "BOA3", "nota_rota": 70.0, "setor": "S", "segmento": "G"}]
+    pb3._render_paineis_analiticos(itens, pd.DataFrame())
+    assert titulos == ["🧩 Régua de Convicção", "🧩 Diversificação e Concentração",
+                       "🧩 Qualidade das Empresas"]

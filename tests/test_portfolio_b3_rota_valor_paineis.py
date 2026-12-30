@@ -1,4 +1,4 @@
-"""A rota de valor (carteira padrão) mostra os cartões, a pizza e os Patches 1-5.
+"""A rota de valor mostra os cartões, a pizza e os quadros da carteira.
 
 Até 28/11/2026 só a estratégia de líder do segmento tinha a relação das
 empresas em cartões, a pizza por setor e os Patches 1-5; a rota de valor,
@@ -84,23 +84,20 @@ def test_rota_de_valor_chama_cartoes_pizza_e_paineis():
     assert _chama(rota, "_itens_rota_valor")
     assert _chama(rota, "_render_cards_empresas")
     assert _chama(rota, "_render_distribuicao_setorial")
-    paineis = _chama(rota, "_render_paineis_analiticos")
-    assert paineis
-    assert any(k.arg == "rota_valor" and isinstance(k.value, ast.Constant)
-               and k.value.value is True for k in paineis[0].keywords)
+    assert _chama(rota, "_render_paineis_analiticos")
 
 
 def test_render_passa_todos_os_segmentos_para_a_rota_de_valor():
     chamada = _chama(_funcoes()["render"], "_rota_rota_valor")
     assert chamada
-    nomes = {k.arg for k in chamada[0].keywords}
+    nomes = {a.id for a in chamada[0].args if isinstance(a, ast.Name)}
+    nomes |= {k.arg for k in chamada[0].keywords}
     assert {"resultados", "df_set"} <= nomes
 
 
 def test_cartoes_moram_numa_funcao_unica():
     funcoes = _funcoes()
-    assert _chama(funcoes["render"], "_render_cards_empresas"), (
-        "a líder do segmento tem de usar a mesma função de cartões da rota")
+    assert _chama(funcoes["_rota_rota_valor"], "_render_cards_empresas")
     donas = set()
     for nome, funcao in funcoes.items():
         for no in ast.walk(funcao):
@@ -153,11 +150,11 @@ def test_patch1_da_rota_usa_a_nota_da_rota(monkeypatch):
         {"tk": "SBSP3", "setor": "Utilidade Pública", "segmento": "Saneamento",
          "nota_rota": 90.0, "peso": 0.5, "alpha_selic": 0.0, "alpha_ew": 0.0},
     ]
-    pb3._render_paineis_analiticos([], itens, pd.DataFrame(), rota_valor=True)
+    pb3._render_paineis_analiticos(itens, pd.DataFrame())
 
     patch1 = [fig for chave, fig in st.graficos if chave == "pb3_patch1"]
     assert len(patch1) == 1
     assert list(patch1[0].data[0].x) == ["SBSP3", "WEGE3"]
     assert list(patch1[0].data[0].y) == [90.0, 70.0]
-    assert any("não mede a rota de valor" in t for t in st.legendas)
-    assert any("A rota de valor não exige isso" in t for t in st.legendas)
+    chaves = [chave or "" for chave, _fig in st.graficos]
+    assert not [c for c in chaves if c.startswith(("pb3_patch2", "pb3_patch4"))]

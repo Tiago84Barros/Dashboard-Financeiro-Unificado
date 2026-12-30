@@ -8,12 +8,13 @@ web (``api/empresas_b3_criacao.py``):
   view e compara campo a campo;
 * a validação dos valores que chegam pela API;
 * o estado do perfil de configuração (selo, tom, alertas);
-* os textos fixos da tela e os que dependem do critério de aprovação;
+* os textos fixos da tela;
 * a conversão dos rótulos escolhidos nos valores que a execução usa.
 
-Nenhuma conta de carteira mora aqui, e nada aqui grava. O parecer
-qualitativo (LLM) fica FORA de ``PARAMETROS``: depende de IA configurada e
-a API não chama LLM.
+A tela tem uma estratégia só, a rota de valor. ``PARAMETROS`` traz os controles
+que mudam essa carteira; ``PARAMETROS_FIXOS``, os que só o motor da base recebe.
+
+Nenhuma conta de carteira mora aqui, e nada aqui grava.
 """
 from __future__ import annotations
 
@@ -48,10 +49,8 @@ MACRO_LABELS = {
 }
 
 GRUPO_SIMULACAO = "Simulação histórica"
-GRUPO_APROVACAO = "Aprovação dos segmentos"
 GRUPO_ELEGIBILIDADE = "Elegibilidade das empresas"
-GRUPO_PESOS = "Pesos e diversificação"
-GRUPOS = (GRUPO_SIMULACAO, GRUPO_APROVACAO, GRUPO_ELEGIBILIDADE, GRUPO_PESOS)
+GRUPOS = (GRUPO_SIMULACAO, GRUPO_ELEGIBILIDADE)
 
 # ------------------------------------------------------------- controles ---
 
@@ -63,18 +62,8 @@ def _opcoes(valores, rotulos: Mapping[str, str] | None = None) -> list[dict]:
 # Mesma ordem, faixas, padrões e ajudas dos widgets do Streamlit. ``padrao``
 # é o default do widget; a primeira carga semeia por cima o perfil
 # recomendado (``valores_iniciais``), como ``_semear_perfil_padrao``.
-# ``grupo`` None = fora dos parâmetros avançados (logo acima do botão).
+# ``grupo`` None = fora da tela.
 PARAMETROS: tuple[dict, ...] = (
-    {"chave": 'pb3_aporte',
-     "rotulo": 'Aporte mensal (R$)',
-     "tipo": 'numero',
-     "min": 100.0,
-     "max": 50000.0,
-     "padrao": 1000.0,
-     "passo": 100.0,
-     "inteiro": False,
-     "ajuda": None,
-     "grupo": GRUPO_SIMULACAO},
     {"chave": 'pb3_ano_ini',
      "rotulo": 'Ano início da reconstrução',
      "tipo": 'numero',
@@ -99,100 +88,6 @@ PARAMETROS: tuple[dict, ...] = (
               'carteira atual nem na do próximo ano. Quando a empresa sai, a '
               'posição vira caixa pelo último fechamento e é reinvestida no mês.'),
      "grupo": GRUPO_SIMULACAO},
-    {"chave": 'pb3_criterio_aprov2',
-     "rotulo": 'Critério de aprovação',
-     "tipo": 'opcao',
-     "opcoes": _opcoes(CRITERIOS),
-     "padrao": 'Econômico (Brasil)',
-     "ajuda": ('Econômico (Brasil) — padrão dos perfis: o segmento passa se render'
-              ' mais que a Selic no histórico. Atenção: isso mede se o SEGMENTO '
-              'rendeu mais que a renda fixa, não se a escolha das empresas dentro'
-              ' dele foi boa. A estatística só barra o sinal claramente anti-'
-              'preditivo (o score ordenando ao contrário) e não exige prova de '
-              'significância. Sinal fundamental (Rank-IC): o score precisa '
-              'acertar a ORDEM dos retornos seguintes (correlação de ranking '
-              'positiva), com significância. Isso pede muitas empresas, e a B3 '
-              'tem poucas. Retorno de 24m (FDR): exige significância do retorno '
-              'recente. É o critério mais frágil aqui.'),
-     "grupo": GRUPO_APROVACAO},
-    {"chave": 'pb3_janela_val',
-     "rotulo": 'Janela de validação',
-     "tipo": 'opcao',
-     "opcoes": _opcoes(JANELAS),
-     "padrao": '~24 meses',
-     "ajuda": ('Teste em período que o modelo não viu (fora da amostra). 24 ou 36 '
-              'meses = uma única janela, a mais recente. Walk-forward = repete o '
-              'teste ao longo de TODO o histórico, usando só o que se sabia em '
-              'cada data (vários cenários de mercado). É mais robusto e depende '
-              'menos de um período recente fora do normal.'),
-     "grupo": GRUPO_APROVACAO},
-    {"chave": 'pb3_thr_selic_hist',
-     "rotulo": 'Margem mín. vs Selic · histórico (%)',
-     "tipo": 'numero',
-     "min": 0.0,
-     "max": 500.0,
-     "padrao": 0.0,
-     "passo": 5.0,
-     "inteiro": False,
-     "ajuda": ("No modo 'Econômico (Brasil)' esta é a RÉGUA de aprovação: a "
-              'estratégia precisa bater a Selic por esta margem no histórico (0 ='
-              ' empatar; 20 = ganhar 20% a mais que a renda fixa). Nos modos '
-              'estatísticos serve só de diagnóstico.'),
-     "grupo": GRUPO_APROVACAO},
-    {"chave": 'pb3_min_empresas',
-     "rotulo": 'Mín. empresas por grupo',
-     "tipo": 'numero',
-     "min": 1,
-     "max": 15,
-     "padrao": 5,
-     "passo": 1,
-     "inteiro": True,
-     "ajuda": ('Segmentos com menos empresas elegíveis que este mínimo são '
-              'juntados no subsetor. Assim há empresas suficientes para medir o '
-              'poder preditivo (Rank-IC: se a ordem do score acerta a ordem dos '
-              'retornos seguintes). Use 1 para desligar o agrupamento.'),
-     "grupo": GRUPO_APROVACAO},
-    {"chave": 'pb3_ew_floor_mode2',
-     "rotulo": 'Piso de magnitude vs Pesos Iguais',
-     "tipo": 'opcao',
-     "opcoes": _opcoes(PISOS_EW),
-     "padrao": 'Apenas significância estatística',
-     "ajuda": ('Decide se a estratégia precisa superar a carteira de Pesos Iguais '
-              "pela margem ao lado. 'Apenas significância estatística' NÃO cobra "
-              "piso nenhum sobre Pesos Iguais. No modo 'Econômico (Brasil)', o "
-              'único teste estatístico é Rank-IC ≥ −0,05. Nos modos estatísticos,'
-              ' vale a significância do critério escolhido (Rank-IC ou retorno de'
-              ' 24m com FDR). Rank-IC = correlação, de −1 a +1, entre a ordem do '
-              'score e a ordem dos retornos que as empresas tiveram depois. −0,05'
-              ' é ordenar levemente ao contrário.'),
-     "grupo": GRUPO_APROVACAO},
-    {"chave": 'pb3_thr_ew_oos24',
-     "rotulo": 'Margem mín. vs Pesos Iguais (%)',
-     "tipo": 'numero',
-     "min": 0.0,
-     "max": 300.0,
-     "padrao": 0.0,
-     "passo": 5.0,
-     "inteiro": False,
-     "ajuda": ('Quanto a estratégia precisa render a mais que a carteira de Pesos '
-              "Iguais. Vale só quando o campo ao lado for 'Exigir margem mínima'."
-              " No modo 'Econômico (Brasil)' usa o histórico inteiro; nos modos "
-              'estatísticos, a janela de validação. Com ou sem este campo, TODOS '
-              'os modos passam pelo teste de seleção: o excesso mensal sobre '
-              'Pesos Iguais na validação vira um intervalo de 90%, e o intervalo '
-              'inteiro abaixo de zero reprova.'),
-     "grupo": GRUPO_APROVACAO},
-    {"chave": 'pb3_exigir_vantagem_sel',
-     "rotulo": 'Exigir vantagem de seleção comprovada (IC 90% do excesso sobre Pesos Iguais acima de zero)',
-     "tipo": 'booleano',
-     "padrao": False,
-     "ajuda": ('Por padrão, o teste de seleção só REPROVA quando a validação '
-              'mostra a seleção pior que comprar o segmento inteiro (intervalo '
-              'todo abaixo de zero). Ligado, só passa quem mostra vantagem: o '
-              'intervalo inteiro acima de zero. Com ~24 meses de validação, isso '
-              "reprova a maioria dos segmentos. É a prova mais honesta de que 'a "
-              "escolha acrescenta algo', mas não é a regra comum."),
-     "grupo": GRUPO_APROVACAO},
     {"chave": 'pb3_min_mcap',
      "rotulo": 'Tamanho mínimo (valor de mercado)',
      "tipo": 'opcao',
@@ -217,15 +112,17 @@ PARAMETROS: tuple[dict, ...] = (
               'pouco negócio (ex.: a ON de uma holding cuja PN concentra todo o '
               'giro).'),
      "grupo": GRUPO_ELEGIBILIDADE},
-    {"chave": 'pb3_max_anos',
-     "rotulo": 'Máx. anos desde última liderança',
+    {"chave": 'pb3_min_empresas',
+     "rotulo": 'Mín. empresas por grupo',
      "tipo": 'numero',
      "min": 1,
-     "max": 20,
+     "max": 15,
      "padrao": 5,
      "passo": 1,
      "inteiro": True,
-     "ajuda": None,
+     "ajuda": ('Segmentos com menos empresas que este mínimo são juntados com os '
+               'vizinhos, para cada empresa ter com quem ser comparada. Use 1 '
+               'para desligar o agrupamento.'),
      "grupo": GRUPO_ELEGIBILIDADE},
     {"chave": 'pb3_min_anos_dre',
      "rotulo": 'Histórico mínimo de DRE (anos)',
@@ -237,6 +134,114 @@ PARAMETROS: tuple[dict, ...] = (
      "inteiro": True,
      "ajuda": None,
      "grupo": GRUPO_ELEGIBILIDADE},
+)
+
+# Controles que saíram da tela em 30/12/2026, com as estratégias superadas:
+# não mudam a carteira que a aba entrega. Seguem com valor porque o motor que
+# monta a base ainda os recebe, e porque o perfil e os portfólios já gravados
+# os citam.
+PARAMETROS_FIXOS: tuple[dict, ...] = (
+    {"chave": 'pb3_aporte',
+     "rotulo": 'Aporte mensal (R$)',
+     "tipo": 'numero',
+     "min": 100.0,
+     "max": 50000.0,
+     "padrao": 1000.0,
+     "passo": 100.0,
+     "inteiro": False,
+     "ajuda": None,
+     "grupo": None},
+    {"chave": 'pb3_criterio_aprov2',
+     "rotulo": 'Critério de aprovação',
+     "tipo": 'opcao',
+     "opcoes": _opcoes(CRITERIOS),
+     "padrao": 'Econômico (Brasil)',
+     "ajuda": ('Econômico (Brasil) — padrão dos perfis: o segmento passa se render'
+              ' mais que a Selic no histórico. Atenção: isso mede se o SEGMENTO '
+              'rendeu mais que a renda fixa, não se a escolha das empresas dentro'
+              ' dele foi boa. A estatística só barra o sinal claramente anti-'
+              'preditivo (o score ordenando ao contrário) e não exige prova de '
+              'significância. Sinal fundamental (Rank-IC): o score precisa '
+              'acertar a ORDEM dos retornos seguintes (correlação de ranking '
+              'positiva), com significância. Isso pede muitas empresas, e a B3 '
+              'tem poucas. Retorno de 24m (FDR): exige significância do retorno '
+              'recente. É o critério mais frágil aqui.'),
+     "grupo": None},
+    {"chave": 'pb3_janela_val',
+     "rotulo": 'Janela de validação',
+     "tipo": 'opcao',
+     "opcoes": _opcoes(JANELAS),
+     "padrao": '~24 meses',
+     "ajuda": ('Teste em período que o modelo não viu (fora da amostra). 24 ou 36 '
+              'meses = uma única janela, a mais recente. Walk-forward = repete o '
+              'teste ao longo de TODO o histórico, usando só o que se sabia em '
+              'cada data (vários cenários de mercado). É mais robusto e depende '
+              'menos de um período recente fora do normal.'),
+     "grupo": None},
+    {"chave": 'pb3_thr_selic_hist',
+     "rotulo": 'Margem mín. vs Selic · histórico (%)',
+     "tipo": 'numero',
+     "min": 0.0,
+     "max": 500.0,
+     "padrao": 0.0,
+     "passo": 5.0,
+     "inteiro": False,
+     "ajuda": ("No modo 'Econômico (Brasil)' esta é a RÉGUA de aprovação: a "
+              'estratégia precisa bater a Selic por esta margem no histórico (0 ='
+              ' empatar; 20 = ganhar 20% a mais que a renda fixa). Nos modos '
+              'estatísticos serve só de diagnóstico.'),
+     "grupo": None},
+    {"chave": 'pb3_ew_floor_mode2',
+     "rotulo": 'Piso de magnitude vs Pesos Iguais',
+     "tipo": 'opcao',
+     "opcoes": _opcoes(PISOS_EW),
+     "padrao": 'Apenas significância estatística',
+     "ajuda": ('Decide se a estratégia precisa superar a carteira de Pesos Iguais '
+              "pela margem ao lado. 'Apenas significância estatística' NÃO cobra "
+              "piso nenhum sobre Pesos Iguais. No modo 'Econômico (Brasil)', o "
+              'único teste estatístico é Rank-IC ≥ −0,05. Nos modos estatísticos,'
+              ' vale a significância do critério escolhido (Rank-IC ou retorno de'
+              ' 24m com FDR). Rank-IC = correlação, de −1 a +1, entre a ordem do '
+              'score e a ordem dos retornos que as empresas tiveram depois. −0,05'
+              ' é ordenar levemente ao contrário.'),
+     "grupo": None},
+    {"chave": 'pb3_thr_ew_oos24',
+     "rotulo": 'Margem mín. vs Pesos Iguais (%)',
+     "tipo": 'numero',
+     "min": 0.0,
+     "max": 300.0,
+     "padrao": 0.0,
+     "passo": 5.0,
+     "inteiro": False,
+     "ajuda": ('Quanto a estratégia precisa render a mais que a carteira de Pesos '
+              "Iguais. Vale só quando o campo ao lado for 'Exigir margem mínima'."
+              " No modo 'Econômico (Brasil)' usa o histórico inteiro; nos modos "
+              'estatísticos, a janela de validação. Com ou sem este campo, TODOS '
+              'os modos passam pelo teste de seleção: o excesso mensal sobre '
+              'Pesos Iguais na validação vira um intervalo de 90%, e o intervalo '
+              'inteiro abaixo de zero reprova.'),
+     "grupo": None},
+    {"chave": 'pb3_exigir_vantagem_sel',
+     "rotulo": 'Exigir vantagem de seleção comprovada (IC 90% do excesso sobre Pesos Iguais acima de zero)',
+     "tipo": 'booleano',
+     "padrao": False,
+     "ajuda": ('Por padrão, o teste de seleção só REPROVA quando a validação '
+              'mostra a seleção pior que comprar o segmento inteiro (intervalo '
+              'todo abaixo de zero). Ligado, só passa quem mostra vantagem: o '
+              'intervalo inteiro acima de zero. Com ~24 meses de validação, isso '
+              "reprova a maioria dos segmentos. É a prova mais honesta de que 'a "
+              "escolha acrescenta algo', mas não é a regra comum."),
+     "grupo": None},
+    {"chave": 'pb3_max_anos',
+     "rotulo": 'Máx. anos desde última liderança',
+     "tipo": 'numero',
+     "min": 1,
+     "max": 20,
+     "padrao": 5,
+     "passo": 1,
+     "inteiro": True,
+     "ajuda": None,
+     "grupo": None},
     {"chave": 'pb3_resiliencia',
      "rotulo": 'Exigir resiliência (ROIC > risco-livre)',
      "tipo": 'booleano',
@@ -251,7 +256,7 @@ PARAMETROS: tuple[dict, ...] = (
               'utilidade pública superam a Selic em 5 p.p., contra 27% das '
               'cíclicas. Com spread alto, este filtro tende a deixar a carteira '
               'mais dependente do ciclo da economia.'),
-     "grupo": GRUPO_ELEGIBILIDADE},
+     "grupo": None},
     {"chave": 'pb3_roic_spread',
      "rotulo": 'Spread mín. ROIC − Selic (média, p.p.)',
      "tipo": 'numero',
@@ -264,7 +269,7 @@ PARAMETROS: tuple[dict, ...] = (
               ' percentuais. 0 = apenas empatar; positivo = criar valor acima da '
               'renda fixa. Exige também ROIC > Selic na maioria dos anos.'),
      "depende_de": 'pb3_resiliencia',
-     "grupo": GRUPO_ELEGIBILIDADE},
+     "grupo": None},
     {"chave": 'pb3_piso_qualidade',
      "rotulo": 'Piso absoluto de qualidade — reprova e substitui no mesmo segmento',
      "tipo": 'booleano',
@@ -279,7 +284,7 @@ PARAMETROS: tuple[dict, ...] = (
               'vez de baixar a exigência sem dizer. A régua é a mesma da seção de'
               ' Saúde. Dado que falta NUNCA reprova (uma holding não tem margem '
               'operacional própria).'),
-     "grupo": GRUPO_ELEGIBILIDADE},
+     "grupo": None},
     {"chave": 'pb3_teto_setor',
      "rotulo": 'Teto por setor (%)',
      "tipo": 'numero',
@@ -294,7 +299,7 @@ PARAMETROS: tuple[dict, ...] = (
               'Americanas já tinham este teto; a carteira B3 não. 100% = '
               'desligado. Se o teto for impossível de cumprir (poucos setores), o'
               ' app avisa em vez de furá-lo sem dizer.'),
-     "grupo": GRUPO_PESOS},
+     "grupo": None},
     {"chave": 'pb3_teto_ciclico',
      "rotulo": 'Teto para setores cíclicos (%)',
      "tipo": 'numero',
@@ -310,7 +315,7 @@ PARAMETROS: tuple[dict, ...] = (
               'setores forem cíclicos. 100% = desligado. Se faltarem empresas não'
               ' cíclicas, o app avisa que o problema está na escolha das '
               'empresas, não nos pesos.'),
-     "grupo": GRUPO_PESOS},
+     "grupo": None},
     {"chave": 'pb3_cheapness',
      "rotulo": 'Peso de barganha no score (%)',
      "tipo": 'numero',
@@ -323,7 +328,7 @@ PARAMETROS: tuple[dict, ...] = (
               'EV/EBIT: menor = melhor). 0% = só qualidade (padrão). Ex.: 30% dá '
               "30% de peso a 'estar barato' e 70% à qualidade. Serve para comprar"
               ' boas empresas quando estão baratas.'),
-     "grupo": GRUPO_PESOS},
+     "grupo": None},
     {"chave": 'pb3_macro_mode',
      "rotulo": 'Influência da economia nos pesos da carteira',
      "tipo": 'opcao',
@@ -337,7 +342,7 @@ PARAMETROS: tuple[dict, ...] = (
               ' economia do que o modo moderado.\n\nAs empresas selecionadas e os '
               'limites de concentração são mantidos. Se o ajuste estiver '
               'indisponível, o app usa os pesos originais.'),
-     "grupo": GRUPO_PESOS},
+     "grupo": None},
     {"chave": 'pb3_cap_adaptativo',
      "rotulo": 'Cap adaptativo (relaxa o teto por ativo quando faltam nomes)',
      "tipo": 'booleano',
@@ -347,7 +352,7 @@ PARAMETROS: tuple[dict, ...] = (
               'possível de cumprir (ex.: 2 empresas → até 50% cada). Assim some o'
               " erro de 'restrição impossível'. Desligado, vale o teto fixo (o "
               'padrão de um mercado grande).'),
-     "grupo": GRUPO_PESOS},
+     "grupo": None},
     {"chave": 'pb3_diversificar_corr',
      "rotulo": 'Diversificar por correlação (reduz peso / substitui ativos correlacionados)',
      "tipo": 'booleano',
@@ -365,7 +370,7 @@ PARAMETROS: tuple[dict, ...] = (
               'trocados. Nunca troca entre segmentos diferentes: só desempata '
               'dentro do ranking do próprio segmento, como o filtro qualitativo '
               'já faz.'),
-     "grupo": GRUPO_PESOS},
+     "grupo": None},
     {"chave": 'pb3_corr_threshold',
      "rotulo": 'Limiar de correlação p/ substituição (ρ)',
      "tipo": 'numero',
@@ -378,7 +383,7 @@ PARAMETROS: tuple[dict, ...] = (
      "ajuda": ('Pares com correlação (valor absoluto) acima deste limiar disparam '
               'a tentativa de substituição do mais fraco dos dois.'),
      "depende_de": 'pb3_diversificar_corr',
-     "grupo": GRUPO_PESOS},
+     "grupo": None},
     {"chave": 'pb3_corr_alpha',
      "rotulo": 'Peso da nota fundamentalista no reajuste (%)',
      "tipo": 'numero',
@@ -393,7 +398,7 @@ PARAMETROS: tuple[dict, ...] = (
               'busca o menor risco). 60% é o meio-termo: dá mais peso a quem '
               'pontuou melhor, mas reduz quem repete o risco de outro ativo.'),
      "depende_de": 'pb3_diversificar_corr',
-     "grupo": GRUPO_PESOS},
+     "grupo": None},
     {"chave": 'pb3_audit',
      "rotulo": 'Mostrar segmentos aprovados',
      "tipo": 'booleano',
@@ -402,57 +407,14 @@ PARAMETROS: tuple[dict, ...] = (
      "grupo": None},
 )
 
-_POR_CHAVE = {p["chave"]: p for p in PARAMETROS}
-
-# O parecer qualitativo depende de IA configurada. A tela o mostra desligado
-# quando não há IA; a API nunca chama LLM, então ele vai desligado e travado.
-PARAMETRO_GATE_QUALI: dict = {
-    "chave": "pb3_gate_quali",
-    "rotulo": "Parecer qualitativo (LLM) na seleção — veto com substituição",
-    "tipo": "booleano", "grupo": GRUPO_ELEGIBILIDADE,
-    "ajuda": ("Para cada líder escolhida pela estatística, o app monta um "
-              "DOSSIÊ fixo (fundamentos de vários anos, dividendo recorrente "
-              "e extraordinário, valuation calculado dos dados brutos, "
-              "eventos societários da CVM e alertas de qualidade dos dados) e "
-              "pede um parecer à IA. O veto é só para caso grave e "
-              "documentado: a empresa sai, e o PRÓXIMO do ranking DO MESMO "
-              "segmento fica com a vaga, com o motivo registrado. Vem DEPOIS "
-              "da estatística e nunca altera score, FDR ou Rank-IC. Se a IA "
-              "falhar, ninguém é vetado. Sem IA configurada, a opção fica "
-              "desligada."),
-}
+_POR_CHAVE = {p["chave"]: p for p in (*PARAMETROS, *PARAMETROS_FIXOS)}
 
 
 def valores_iniciais() -> dict[str, Any]:
     """Defaults dos controles com o perfil recomendado semeado por cima."""
-    valores = {p["chave"]: p["padrao"] for p in PARAMETROS}
+    valores = {chave: p["padrao"] for chave, p in _POR_CHAVE.items()}
     valores.update(PRESETS[RECOMENDADO].valores)
     return valores
-
-
-#: Filtro nota + fatores na rota líder. Fica fora de ``PARAMETROS`` como o
-#: parecer qualitativo: no Streamlit a caixa mora em
-#: ``views/portfolio_b3_nota_fatores.py`` e não entra no perfil. Rótulo e ajuda
-#: vêm de ``core.b3_nota_fatores_tela``, os mesmos da tela antiga.
-def _parametro_filtro_nf() -> dict:
-    from core.b3_nota_fatores_tela import AJUDA_FILTRO_LIDER, ROTULO_FILTRO_LIDER
-    return {"chave": "pb3_filtro_nf", "rotulo": ROTULO_FILTRO_LIDER,
-            "tipo": "booleano", "grupo": GRUPO_ELEGIBILIDADE,
-            "ajuda": AJUDA_FILTRO_LIDER, "padrao": False}
-
-
-PARAMETRO_FILTRO_NF: dict = _parametro_filtro_nf()
-
-
-def separar_filtro_nf(brutos: Mapping[str, object] | None
-                      ) -> tuple[dict[str, object], bool]:
-    """Tira a caixa do filtro dos controles e devolve ``(resto, ligado)``.
-
-    ``normalizar_valores`` recusa chave fora de ``PARAMETROS``; o filtro é
-    lido aqui, com a mesma regra de valor lógico."""
-    resto = dict(brutos or {})
-    bruto = resto.pop(PARAMETRO_FILTRO_NF["chave"], None)
-    return resto, (False if bruto is None else _como_bool(bruto))
 
 
 def _como_bool(bruto: object) -> bool:
@@ -566,78 +528,12 @@ def params_de_valores(valores: Mapping[str, Any]) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- textos ---
 
-INTRO = ("Escolha um perfil e clique em **Gerar portfólio B3**. A carteira padrão "
-         "é a rota de valor; as outras estratégias ficam no seletor que aparece "
-         "depois.")
+INTRO = ("Escolha um perfil e clique em **Gerar portfólio B3**. O app monta a "
+         "carteira de ações com até 20 empresas, todas com o mesmo peso.")
 TITULO_PARAMETROS = "⚙️ Parâmetros avançados"
 LEGENDA_PARAMETROS = ("O perfil preenche os parâmetros abaixo. Ajuste apenas o que "
                       "quiser personalizar.")
-TITULO_APROVACAO = "Como os segmentos são aprovados"
 ROTULO_BOTAO = "Gerar portfólio B3"
-
-APROVACAO_EW_LIGADO = (
-    "✅ O piso **vs Pesos Iguais** está ligado. Neste modo ele "
-    "vale sobre o histórico inteiro: o segmento precisa passar "
-    "nos **dois** exames (Selic **e** 1/N).")
-APROVACAO_EW_DESLIGADO = (
-    "⚠️ O piso **vs Pesos Iguais** está desligado: o segmento "
-    "passa só por bater a Selic. Sem esse segundo exame, nada "
-    "garante que a seleção supere a divisão igual entre as "
-    "empresas do próprio segmento.")
-APROVACAO_ECONOMICO = (
-    "**Como a aprovação funciona — modo Econômico (Brasil):** um "
-    "segmento passa quando **rende mais que o Tesouro Selic no "
-    "histórico**, pela margem definida acima. Este critério "
-    "**econômico** aguenta amostra pequena e mercado instável. "
-    "Estudos acadêmicos mostram que o critério econômico vence nos "
-    "ciclos ruins, que dominam a B3. A **estatística** serve só de "
-    "**freio**: ela **reprova** o segmento cujo sinal seja "
-    "**claramente anti-preditivo** (Rank-IC < −0,05, ou seja, o "
-    "score ordena as empresas ao contrário do retorno que elas "
-    "tiveram depois). Ela **NÃO exige** prova de significância, "
-    "pois na B3 (poucas empresas, história curta) isso reprovaria "
-    "quase tudo. As colunas de valor-p e Rank-IC são só "
-    "**diagnóstico**. Não decidem a aprovação.")
-APROVACAO_ESTATISTICO = (
-    "**Como a aprovação funciona — modo estatístico:** um segmento "
-    "passa quando prova **habilidade de seleção**. Isso quer dizer "
-    "duas coisas. Primeira: supera a carteira de **Pesos Iguais** "
-    "do próprio segmento, com **significância estatística** "
-    "(Benjamini-Hochberg, q ≤ 10%, + valor-p unilateral), na "
-    "**janela de validação fora da amostra**. Segunda: tem **poder "
-    "preditivo** consistente (≥ 2 anos de Rank-IC positivo). O "
-    "teste é **neutro ao cenário da economia**: se o segmento todo "
-    "caiu, os Pesos Iguais caíram junto. A **margem vs Selic** é só "
-    "**diagnóstico** e **não reprova**.")
-DETALHE_ESTATISTICO = (
-    "Modo estatístico exige amplitude estatística que a B3 raramente "
-    "tem — se aprovar pouco, use o modo Econômico (Brasil).")
-GLOSSARIO_APROVACAO = (
-    "📖 **Glossário:** *Pesos Iguais* = carteira que põe o mesmo valor "
-    "em cada empresa do segmento (referência, sem escolha). *Fora da "
-    "amostra / janela de validação* = os ~24 meses finais, que o modelo "
-    "não usou para se montar. *Significância / valor-p* = chance de o "
-    "resultado ser sorte (quanto menor, melhor). *Falsos positivos "
-    "(Benjamini-Hochberg)* = ajuste por testar dezenas de segmentos de "
-    "uma vez. *Poder preditivo (Rank-IC)* = correlação, de −1 a +1, "
-    "entre a ordem do score e a ordem dos retornos que as empresas "
-    "tiveram depois. 0 é ordem aleatória, +0,05 a +0,10 já é um fator "
-    "útil e acima de +0,10 é raro. Não é retorno: +0,09 não quer dizer "
-    "9% a mais.")
-
-
-def textos_aprovacao(criterio_modo: str, usar_ew_como_criterio: bool) -> dict[str, Any]:
-    """Legendas do quadro "Como os segmentos são aprovados".
-
-    ``legendas`` sai na ordem da tela; ``detalhes`` é o texto técnico que a
-    tela manda para o rodapé (``detalhe_tecnico``) no modo estatístico.
-    """
-    if criterio_modo == "economico":
-        piso = APROVACAO_EW_LIGADO if usar_ew_como_criterio else APROVACAO_EW_DESLIGADO
-        return {"legendas": [piso, APROVACAO_ECONOMICO, GLOSSARIO_APROVACAO],
-                "detalhes": []}
-    return {"legendas": [APROVACAO_ESTATISTICO, GLOSSARIO_APROVACAO],
-            "detalhes": [DETALHE_ESTATISTICO]}
 
 
 # ---------------------------------------------------------------- perfil ---

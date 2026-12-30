@@ -1444,7 +1444,7 @@ def _secao_portfolio_modelo_us(modelo: dict) -> None:
             modelo,
             icone="🌎",
             titulo="Portfólio EUA padrão",
-            subtitulo="Fundos de índice do estudo, salvos na seção Empresas Americanas",
+            subtitulo="Fundos de índice salvos na seção Empresas Americanas",
             cor=_COR_INVEST,
             origem="Empresas Americanas",
             metricas=[

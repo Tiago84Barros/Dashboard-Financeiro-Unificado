@@ -1,14 +1,16 @@
 """
 core/b3_rota_valor.py — a carteira "rota de valor" da Criação B3, sem tela.
 
-Estratégia padrão da aba desde 26/11/2026, por escolha do usuário depois da
-comparação da §29 do guia (`core/b3_comparacao_estrategias.py`). A história da
-escolha e das réguas está em `views/portfolio_b3_rota_valor.py`, que desenha a
-seção no Streamlit; a API da web (`api/empresas_b3_criacao.py`) lê daqui.
+A única carteira da aba desde 30/12/2026, por decisão do usuário: a rota de
+valor com até 20 empresas (`core/b3_lista_estudo.py` faz o corte). As
+estratégias comparadas na §29 do guia (`core/b3_comparacao_estrategias.py`)
+saíram da tela e seguem só nas medições. O Streamlit
+(`views/portfolio_b3_rota_valor.py`) e a web (`api/empresas_b3_criacao.py`)
+leem daqui.
 
 Tudo aqui é puro (sem streamlit, sem banco): a carteira de hoje
 (`formar_hoje`), a tabela que a explica, a evidência gravada em
-`data/oos_comparacao_estrategias_b3.json` em cartões e textos, e as frases
+`data/oos_rota_valor_20_b3.json` em cartões e textos, e as frases
 da seção. O Streamlit e a web mostram os mesmos textos e os mesmos números.
 """
 from __future__ import annotations
@@ -21,13 +23,20 @@ import pandas as pd
 import core.b3_comparacao_estrategias as ce
 import core.b3_estrategias_fundamentalistas as fe
 
+#: A medição da carteira que a tela mostra: as até 20 empresas, com a régua da
+#: §29 (`scripts/medir_rota_valor_20_b3.py`).
 CAMINHO_MEDICAO = (Path(__file__).resolve().parents[1] / "data"
-                   / "oos_comparacao_estrategias_b3.json")
+                   / "oos_rota_valor_20_b3.json")
+
+#: A comparação das três estratégias da §29, que deu origem à escolha. Só as
+#: medições e o veredito a leem; a tela não.
+CAMINHO_COMPARACAO = (Path(__file__).resolve().parents[1] / "data"
+                      / "oos_comparacao_estrategias_b3.json")
 
 #: Chave do estado da sessão onde o "Rodar" da aba guarda a carteira de hoje.
 CHAVE_ESTADO = "pb3_rota_valor"
 
-#: Rótulo do braço na medição da §29.
+#: Rótulo do braço da carteira na medição.
 BRACO = fe.ROTA_VALOR
 
 
@@ -157,40 +166,28 @@ _TESTES_EM_PALAVRAS = {
     "r3_valorizacao": "o de capital final pelo preço acima de pesos iguais",
 }
 
-#: Nome das estratégias que a regra pode escolher, como o seletor da aba as chama.
-_NOMES = {
-    fe.ROTA_VALOR: "rota de valor",
-    "nota_fatores": "nota + fatores",
-    "tirar_30_pela_nota": "tirar os 30% piores pela nota",
-    "rota_valor_top20": "top 20 da rota de valor",
-}
-
 
 def ressalva_da_regra(dados: dict | None) -> str | None:
-    """O que a tela diz quando a escolha do usuário não é a da regra da §29.
+    """Os testes da régua da §29 em que a carteira falhou, em palavras.
 
-    Lê ``escolha`` (a da regra) e ``decisao_do_usuario`` do arquivo gravado, e o
-    veredito da rota (``decisao.falhou``). Sem diferença, devolve ``None``.
+    Lê ``decisao.falhou`` do arquivo gravado. Sem falha, devolve ``None``. Vai
+    para Configurações → Restrições, dentro de `detalhe_medicao`.
     """
     if not dados or BRACO not in (dados.get("estrategias") or {}):
         return None
-    regra = (dados.get("escolha") or {}).get("padrao")
-    usuario = (dados.get("decisao_do_usuario") or {}).get("padrao")
-    if not regra or regra == BRACO or usuario != BRACO:
-        return None
     rota = dados["estrategias"][BRACO]
     falhou = (rota.get("decisao") or {}).get("falhou") or []
+    if not falhou:
+        return None
     renda = rota.get("renda") or {}
     renda_ew = ((dados.get("pesos_iguais") or {}).get("renda") or {})
-    testes = ", ".join(_TESTES_EM_PALAVRAS.get(t, t) for t in falhou) or "nenhum"
-    texto = f"Pela regra da comparação, a rota de valor não passa num teste: {testes}."
+    testes = ", ".join(_TESTES_EM_PALAVRAS.get(t, t) for t in falhou)
+    texto = f"Pela régua da medição, a carteira não passa em: {testes}."
     if "r2_dividendo_crescente" in falhou:
         texto += (f" A renda dela caiu em {_fmt_int(renda.get('quedas_de_renda'))} "
                   f"anos, contra {_fmt_int(renda_ew.get('quedas_de_renda'))} de pesos "
                   "iguais.")
-    texto += (f" A regra escolheria “{_NOMES.get(regra, regra)}”. A rota segue como "
-              "padrão por escolha do usuário.")
-    return texto
+    return texto + " Ela é a carteira da aba por escolha do usuário."
 
 
 def _fmt_pp(v) -> str:
@@ -238,13 +235,14 @@ AJUDA = {
 
 
 #: Título e legenda da seção, iguais no Streamlit e na web.
-TITULO = "💎 Carteira padrão: rota de valor"
+TITULO = "💎 Carteira de ações: rota de valor"
 LEGENDA = (
-    "A estratégia padrão desta aba. Compra, em partes iguais, toda empresa "
-    "que está **barata frente ao seu valor** (valor justo pelo menos 20% "
-    "acima do preço, por Graham e Bazin) **e aguenta as dívidas** (dívida até 2,5 vezes o "
-    "patrimônio e liquidez corrente de 1 ou mais). A carteira é refeita uma "
-    "vez por ano, em abril. As outras estratégias continuam no seletor acima.")
+    "Até **20 empresas**, em partes iguais e com um papel por empresa. Entram as "
+    "que estão **baratas frente ao seu valor** (valor justo pelo menos 20% "
+    "acima do preço, por Graham e Bazin) **e aguentam as dívidas** (dívida "
+    "até 2,5 vezes o patrimônio e liquidez corrente de 1 ou mais). Bancos, "
+    "seguradoras e holdings entram com o mesmo desconto, lucro e histórico "
+    "de dividendos. A carteira é refeita uma vez por ano, em abril.")
 SEM_LISTA = "Clique em **Gerar portfólio B3** para montar a lista de hoje."
 SEM_OPORTUNIDADE = "Nenhuma empresa do universo de hoje passou na rota de valor."
 
@@ -259,8 +257,6 @@ def cartoes_evidencia(dados: dict) -> list[dict]:
     com_ir = rota.get("com_ir_vs_equal_weight") or {}
     renda = rota.get("renda") or {}
     renda_ew = ((dados.get("pesos_iguais") or {}).get("renda") or {})
-    delta, pos = _ic(vs)
-    delta_ir, pos_ir = _ic(com_ir)
 
     def _cartao(titulo, valor, delta=None, positivo=None, ajuda=""):
         return {"titulo": titulo, "valor": valor, "delta": delta,
@@ -268,13 +264,13 @@ def cartoes_evidencia(dados: dict) -> list[dict]:
 
     return [
         _cartao("Retorno a mais que pesos iguais", _fmt_pp(vs.get("media")),
-                delta, pos,
+                None, None,
                 "Excesso médio por ano, líquido do custo do giro, sobre "
                 "dividir igualmente entre todo o universo da safra."),
         _cartao("O mesmo, depois do IR", _fmt_pp(com_ir.get("media")),
-                delta_ir, pos_ir,
+                None, None,
                 "Com o imposto de 15% sobre o ganho das vendas de "
-                "cada abril. O intervalo encosta no zero."),
+                "cada abril."),
         _cartao("Renda crescendo por ano", _fmt_pct(renda.get("crescimento_renda_aa")),
                 f"pesos iguais {_fmt_pct(renda_ew.get('crescimento_renda_aa'))}", None,
                 "Tendência dos dividendos de quem gasta a renda e "
@@ -293,14 +289,14 @@ def cartoes_evidencia(dados: dict) -> list[dict]:
 
 
 def leitura_evidencia(dados: dict) -> str:
-    """A frase que não promete mais do que o intervalo sustenta."""
+    """O que o intervalo sustenta (vai para Restrições, não para a tela)."""
     import core.b3_oos_carteira as oos
     rota = (dados.get("estrategias") or {}).get(BRACO) or {}
     return oos.leitura_honesta(rota.get("vs_equal_weight") or {})
 
 
 def rodape_evidencia(dados: dict) -> str:
-    """As ressalvas da medição: melhor safra, giro e tamanho da carteira."""
+    """Melhor safra, giro e tamanho da carteira (vai para Restrições)."""
     rota = (dados.get("estrategias") or {}).get(BRACO) or {}
     vs = rota.get("vs_equal_weight") or {}
     nomes = rota.get("nomes_por_safra") or {}
@@ -316,15 +312,24 @@ def rodape_evidencia(dados: dict) -> str:
 
 
 def detalhe_medicao(dados: dict) -> str:
-    """O texto técnico da medição (vai para Configurações → Restrições)."""
+    """O texto técnico da medição (vai para Configurações → Restrições).
+
+    Os intervalos e as ressalvas saíram dos cartões em 30/12/2026, a pedido do
+    usuário: a tela mostra a carteira, e a incerteza fica registrada aqui.
+    """
+    rota = (dados.get("estrategias") or {}).get(BRACO) or {}
+    ic, _ = _ic(rota.get("vs_equal_weight") or {})
+    ic_ir, _ = _ic(rota.get("com_ir_vs_equal_weight") or {})
     return (
+        f"Retorno a mais que pesos iguais: {ic or 'sem intervalo'}; depois do IR: "
+        f"{ic_ir or 'sem intervalo'}. {leitura_evidencia(dados)} "
+        f"{ressalva_da_regra(dados) or ''} {rodape_evidencia(dados)} "
         "Régua da §29 (" + "; ".join(f"{k}: {v}" for k, v in
                                      (dados.get("regra") or {}).items()
                                      if k.startswith("r")) + "). Limites: "
         + "; ".join(dados.get("limites") or []) + f". Medição de "
         f"{str(dados.get('medido_em') or '')[:10]}, régua {dados.get('versao_regua')}, "
-        f"perfil “{dados.get('perfil')}”. Escolha da regra: "
-        f"{(dados.get('escolha') or {}).get('padrao', '—')}; escolha do usuário: "
+        f"perfil “{dados.get('perfil')}”. Escolha do usuário: "
         f"{(dados.get('decisao_do_usuario') or {}).get('padrao', '—')} "
         f"({(dados.get('decisao_do_usuario') or {}).get('motivo', '—')}).")
 
@@ -338,10 +343,10 @@ def texto_previa(estado: dict) -> str | None:
 
 
 def texto_safra(estado: dict, n: int) -> str:
-    """Quantas empresas do universo passam e o peso de cada uma."""
+    """Quantas empresas a carteira tem e o peso de cada uma."""
     peso = f"{100 / n:.1f}".replace(".", ",")
-    return (f"Safra {estado['safra']}: **{n}** de {estado.get('n_universo', 0)} empresas "
-            f"do universo passam na rota, cada uma com {peso}% da carteira.")
+    return (f"Safra {estado['safra']}: **{n}** empresas, cada uma com {peso}% "
+            "da carteira.")
 
 
 def texto_cobertura(estado: dict) -> str:

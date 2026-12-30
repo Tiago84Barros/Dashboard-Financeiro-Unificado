@@ -1102,33 +1102,15 @@ def test_o_portao_de_aprovacao_da_b3_usa_a_regra_compartilhada_do_sinal():
         f"propria -- chamadas encontradas: {sorted(chamadas)}"
     )
 
-    tela = next(
-        no for no in ast.walk(_arvore_da_tela_b3())
-        if isinstance(no, ast.FunctionDef) and no.name == "_aprovado")
-    atributos = {no.func.attr for no in ast.walk(tela)
-                 if isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute)}
-    assert "aprovado" in atributos, (
-        "a tela voltou a ter uma copia propria da regra de aprovacao")
-
 
 # ── Rodada 5 da Task 6 (N-6): a legenda tem que cobrir os TRES desfechos ──
 
 
-def test_a_legenda_do_gate_de_sinal_descreve_os_tres_desfechos():
-    """N-6: a rodada 4 criou um terceiro desfecho no portao do sinal --
-    sem dispersao entre os Rank-ICs anuais nao ha p-valor, e `None` nao
-    aprova e tambem nao reprova (sai "Inconclusivo", nunca "evidencia
-    contra"). A legenda da tela seguia descrevendo dois, e uma legenda que
-    descreve menos desfechos do que o motor produz e a versao visivel do
-    `aviso-que-envelhece-invertido`: o texto continua soando exato depois
-    de ter deixado de ser.
-
-    O teste prende os dois lados juntos -- que o motor produz mesmo o
-    terceiro desfecho, e que a legenda o menciona -- para que a frase nao
-    passe a descrever um comportamento que nao existe nem deixe de
-    descrever um que existe."""
-    import ast
-
+def test_o_gate_de_sinal_tem_o_terceiro_desfecho_sem_p_valor():
+    """N-6: sem dispersao entre os Rank-ICs anuais nao ha p-valor, e `None`
+    nao aprova e tambem nao reprova (sai "Inconclusivo", nunca "evidencia
+    contra"). A legenda do criterio de aprovacao saiu da tela junto com a
+    carteira da lider; a regra continua no motor."""
     from core.b3_evidence import (
         CONTRA,
         INCONCLUSIVO,
@@ -1136,30 +1118,10 @@ def test_a_legenda_do_gate_de_sinal_descreve_os_tres_desfechos():
         sinal_significante,
     )
 
-    # 1) o terceiro desfecho existe de fato: Rank-ICs anuais identicos ->
-    #    sem dispersao -> sem p-valor -> nao aprova, e NAO e evidencia contra
     veredito = classify_evidence(ic_values=[0.20, 0.20, 0.20], p_value=None)
     assert sinal_significante(None) is False
     assert veredito.estado == INCONCLUSIVO and veredito.estado != CONTRA
     assert veredito.bloqueante is False
-
-    # 2) a legenda do modo "Sinal fundamental" menciona esse terceiro caso
-    textos = [no.value.value for no in ast.walk(_arvore_da_tela_b3())
-              if isinstance(no, ast.Assign)
-              and any(isinstance(a, ast.Name) and a.id == "_modo_txt"
-                      for a in no.targets)
-              and isinstance(no.value, ast.Constant)
-              and isinstance(no.value.value, str)]
-    legenda = next(t for t in textos
-                   if t.startswith("**Critério: Sinal fundamental"))
-    assert "sem valor-p" in legenda, (
-        "a legenda do critério de sinal não diz o que acontece quando não "
-        "há valor-p -- o motor produz esse desfecho desde a rodada 4"
-    )
-    assert "evidência" in legenda and "medição" in legenda, (
-        "a legenda tem que dizer que a ausência de valor-p é ausência de "
-        "MEDIÇÃO, não evidência contra o segmento"
-    )
 
 
 # ── Task 7 (Bloco 2): a medição do viés é possível por SUBSTITUIÇÃO ──────────

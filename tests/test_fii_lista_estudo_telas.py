@@ -1,7 +1,10 @@
 """A lista do estudo de FIIs nas telas: leitura, Streamlit e API. Só dado sintético."""
 from __future__ import annotations
 
+import json
+import re
 from datetime import date
+from unittest.mock import patch
 
 import pandas as pd
 import pytest
@@ -12,6 +15,7 @@ import api.fiis_carteira_payload as fc
 import core.market_read as mr
 from api.main import app as api_app
 from core import fii_lista_estudo as fle
+from core import fii_metodo_liquidez as fml
 from tests.fii_liquidez_preview import linhas_do_cenario, rendimentos_sinteticos
 from tests.test_api_investimentos_payload_analise import _sem_escrita_de_lacuna
 from views import fiis as _view  # noqa: F401 - importado antes de qualquer monkeypatch
@@ -64,15 +68,20 @@ def test_leitor_nao_guarda_a_falha(monkeypatch):
 
 
 # ── Streamlit ──────────────────────────────────────────────────────────────
+# A criação de carteira tem uma só lista, a de 10 fundos. As demais saíram da
+# tela (pedido do usuário: só o portfólio para comprar).
 
-def _abrir(cenario="normal", rodar=True):
+def _abrir(cenario="normal", rodar=True, fonte_carteira="real", posicoes=None):
     tela = AppTest.from_string(
         "from tests.fii_liquidez_preview import render_liquidez_preview\n"
-        f"render_liquidez_preview({cenario!r})", default_timeout=60).run()
-    tela.radio(key="fii_carteira_modo").set_value(fle.METODO_NOME).run()
+        f"render_liquidez_preview({cenario!r}, {fonte_carteira!r})", default_timeout=60)
+    if posicoes is not None:
+        tela.session_state["_teste_posicoes"] = posicoes
+    tela.run()
+    assert not tela.exception
     if rodar:
         tela.button(key="fii_estudo_rodar").click().run()
-    assert not tela.exception
+        assert not tela.exception
     return tela
 
 
@@ -80,27 +89,157 @@ def _textos(tela, tipo):
     return " ".join(item.value for item in getattr(tela, tipo))
 
 
-def test_tela_mostra_os_limites_e_nao_monta_sem_clique():
+def _tudo_o_que_se_le(tela):
+    partes = [str(item.value) for tipo in ("markdown", "caption", "info", "warning", "success",
+                                           "error", "subheader", "title")
+              for item in getattr(tela, tipo)]
+    partes += [w.label for tipo in ("button", "checkbox", "number_input", "expander")
+               for w in getattr(tela, tipo)]
+    for tabela in tela.dataframe:
+        partes += [str(c) for c in tabela.value.columns]
+    return " ".join(partes)
+
+
+def _tabela(tela, coluna="Peso-alvo (%)"):
+    return next(d.value for d in tela.dataframe if coluna in d.value.columns)
+
+
+def _esperada(cenario="normal"):
+    linhas = linhas_do_cenario(cenario).to_dict("records")
+    return fle.montar_da_vitrine(linhas, rendimentos_sinteticos, date.today())
+
+
+def _sem_jargao(texto):
+    assert "não provada" not in texto
+    assert not re.search(r"\bIC\b|intervalo", texto, re.IGNORECASE)
+    assert "estudo" not in texto.lower()
+
+
+def test_tela_sem_seletor_de_metodo_e_sem_os_modos_retirados():
     tela = _abrir(rodar=False)
-    assert fle.LIMITES[0] in _textos(tela, "info")
+    assert not tela.radio and not tela.slider
+    assert [b.key for b in tela.button] == ["fii_estudo_rodar"]
+    assert [s.value for s in tela.subheader] == ["Carteira de FIIs: até 10 fundos"]
     assert not tela.dataframe
+    assert not hasattr(_view, "_carteira_por_liquidez")
 
 
-def test_tela_monta_a_mesma_lista_da_regra_e_deixa_salvar():
+@pytest.mark.parametrize("cenario", ["normal", "inviavel"])
+def test_tela_nao_mostra_limites_nem_jargao(cenario):
+    tela = _abrir(cenario)
+    _sem_jargao(_tudo_o_que_se_le(tela))
+
+
+def test_texto_tecnico_fica_registrado_em_restricoes(monkeypatch):
+    registros = {}
+    monkeypatch.setattr(_view, "detalhe_tecnico",
+                        lambda texto, *, codigo, **_: registros.setdefault(codigo, texto))
+    _abrir(rodar=False)
+    registrado = " ".join(registros.values())
+    for texto in (*fle.LIMITES, fle.RESTRICAO, fle.TEXTO_METODO):
+        assert texto in registrado
+
+
+def test_tela_monta_a_mesma_lista_da_regra_com_um_botao_de_salvar():
     tela = _abrir()
-    tabela = next(d.value for d in tela.dataframe if "Peso-alvo (%)" in d.value.columns)
-    linhas = linhas_do_cenario("normal").to_dict("records")
-    esperado = fle.montar_da_vitrine(linhas, rendimentos_sinteticos, date.today())
+    tabela, esperado = _tabela(tela), _esperada()
     assert tabela["Ticker"].tolist() == [c["ticker"] for c in esperado["carteira"]]
     assert len(tabela) == 10
     assert tabela["Peso-alvo (%)"].tolist() == pytest.approx([10.0] * 10)
-    assert [b for b in tela.button if b.key and b.key.startswith("fii_save_model_estudo")]
+    salvar = [b for b in tela.button if b.key and b.key.startswith("fii_save_model")]
+    assert [b.key for b in salvar] == ["fii_save_model_estudo"]
+    # A Retrospectiva lê a carteira montada daqui.
+    assert tela.session_state["fii_port"] == pytest.approx(esperado["pesos"])
+    # A ressalva da regra liga a ciência; o motivo não é escrito na tela.
+    assert salvar[0].disabled
+    tela.checkbox(key="fii_save_model_estudo_ciente").check().run()
+    assert not tela.button(key="fii_save_model_estudo").disabled
+
+
+def test_lista_incompleta_diz_quantos_passaram():
+    tela = _abrir("inviavel")
+    aviso = _textos(tela, "warning")
+    assert "Carteira incompleta" in aviso and "Só 6 fundos" in aviso
 
 
 def test_tela_separa_rendimento_nao_lido_de_fundo_que_nao_pagou():
     tela = _abrir("sem_rendimentos")
     assert fle.FALHA_RENDIMENTOS["titulo"] in _textos(tela, "markdown")
     assert not tela.dataframe
+    assert "fii_port" not in tela.session_state
+
+
+def test_falha_de_leitura_nao_vira_carteira_vazia():
+    tela = _abrir("falha")
+    assert not tela.dataframe
+    assert "falha ao ler os dados" in _textos(tela, "markdown").lower()
+
+
+def test_lista_montada_nao_muda_quando_a_vitrine_muda_sem_novo_clique():
+    tela = _abrir()
+    antes = _tabela(tela)["Ticker"].tolist()
+    tela.session_state["_teste_cenario_vitrine"] = "inviavel"
+    tela.run()
+    assert not tela.exception
+    assert _tabela(tela)["Ticker"].tolist() == antes
+    assert "montada em" in _textos(tela, "caption")
+    tela.button(key="fii_estudo_rodar").click().run()
+    assert len(_tabela(tela)) == 6
+
+
+def _posicoes():
+    """Um fundo da lista muito acima do peso, um abaixo e sem cotação do dia, um de fora."""
+    primeiro, segundo = [c["ticker"] for c in _esperada()["carteira"][:2]]
+    return primeiro, segundo, [
+        {"ticker": primeiro, "classe": "FII", "valor_mercado": 4000.0, "cotacao_fonte": "live"},
+        {"ticker": segundo, "classe": "FII", "valor_mercado": 100.0,
+         "cotacao_fonte": "snapshot", "data_referencia": "2026-11-20"},
+        {"ticker": "FORA9911", "classe": "FII", "valor_mercado": 800.0, "cotacao_fonte": "live"},
+    ]
+
+
+def test_aporte_so_compra_nao_vende_e_nomeia_preco_velho():
+    primeiro, segundo, posicoes = _posicoes()
+    tela = _abrir(posicoes=posicoes)
+    tela.number_input(key="fii_liq_aporte").set_value(1000.0).run()
+    assert not tela.exception
+    compras = _tabela(tela, "Comprar (R$)")
+    assert compras["Comprar (R$)"].sum() == pytest.approx(1000.0)
+    assert primeiro not in compras["Ticker"].tolist()
+    assert (compras["Peso depois (%)"] <= compras["Peso-alvo (%)"] + 1e-9).all()
+    assert "nenhuma venda sugerida" in _textos(tela, "caption")
+    assert "FORA9911" in _textos(tela, "caption")
+    aviso = _textos(tela, "warning")
+    assert f"{segundo} (sem cotação atual (última foto ou custo), de 2026-11-20)" in aviso
+    precos = dict(zip(compras["Ticker"], compras["Preço da posição"]))
+    assert precos[segundo].startswith("sem cotação atual")
+
+
+def test_aporte_sem_carteira_real_nao_supoe_posicoes():
+    tela = _abrir(fonte_carteira="mock")
+    tela.number_input(key="fii_liq_aporte").set_value(1000.0).run()
+    assert "Sem sugestão de aporte" in _textos(tela, "warning")
+    assert not [d for d in tela.dataframe if "Comprar (R$)" in d.value.columns]
+
+
+def test_revisao_conta_da_data_da_montagem():
+    tela = _abrir()
+    montagem = tela.session_state["fii_estudo_montagem"]
+    formacao = date.fromisoformat(montagem["data_formacao"])
+    revisao = fml.proxima_revisao(formacao, fle.REVISAO_MESES)
+    assert revisao.strftime("%d/%m/%Y") in _textos(tela, "caption")
+    assert montagem["snapshot_as_of"] == "2026-11-28"
+
+
+def test_gravacao_leva_dy_pvp_e_datas_da_montagem():
+    with patch("views.fiis._render_save_portfolio") as salvar:
+        _abrir()
+    port, params = salvar.call_args.args[:2]
+    assert all(item["dy_12m"] is not None and item["pvp"] == pytest.approx(.95)
+               for item in port)
+    assert params["metodo"] == fle.METODO_ID
+    assert params["data_formacao"] and params["proxima_revisao"]
+    assert params["snapshot_as_of"] == "2026-11-28"
 
 
 # ── API ────────────────────────────────────────────────────────────────────
@@ -113,12 +252,15 @@ def _api(monkeypatch):
     monkeypatch.setattr(fc._mr, "load_fii_rendimentos", rendimentos_sinteticos)
 
 
-def test_spec_traz_o_terceiro_modo():
+def test_spec_descreve_uma_carteira_so_sem_texto_tecnico():
     spec = cliente.get("/api/fiis/carteira/liquidez").json()
-    assert spec["modos"][-1] == fle.METODO_NOME
-    assert spec["modo_padrao"] == fc.MODO_INTEGRADO
-    assert spec["estudo"] == {"metodo_nome": fle.METODO_NOME, "subtitulo": fle.SUBTITULO,
-                              "texto_metodo": fle.TEXTO_METODO, "limites": list(fle.LIMITES)}
+    assert "modos" not in spec and "modo_padrao" not in spec
+    assert spec["estudo"] == {"metodo_nome": fle.METODO_NOME, "subtitulo": fle.SUBTITULO}
+    _sem_jargao(json.dumps({k: v for k, v in spec.items() if k != "detalhes"},
+                           ensure_ascii=False).replace('"estudo":', ""))
+    registrado = " ".join(spec["detalhes"])
+    for texto in (*fle.LIMITES, fle.RESTRICAO, fle.TEXTO_METODO):
+        assert texto in registrado
 
 
 def test_api_monta_a_mesma_lista_e_devolve_o_bloco_de_gravar(_api):
@@ -130,6 +272,9 @@ def test_api_monta_a_mesma_lista_e_devolve_o_bloco_de_gravar(_api):
     assert [c["ticker"] for c in out["resultado"]["carteira"]] == [
         c["ticker"] for c in esperado["carteira"]]
     assert out["gravacao"]
+    _sem_jargao(json.dumps(out["textos"], ensure_ascii=False))
+    registrado = " ".join(out["detalhes"])
+    assert fle.RESTRICAO in registrado and fle.LIMITES[0] in registrado
     assert out["textos"]["cabecalho"] == fle.textos_resultado(
         esperado, date.today(), "2026-11-28")["cabecalho"]
 

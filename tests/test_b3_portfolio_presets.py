@@ -76,49 +76,22 @@ def test_recomendado_nao_dispara_alerta():
     assert avaliar_configuracao(dict(PRESETS[RECOMENDADO].valores)) == []
 
 
-def test_criterio_estatistico_alerta_sobre_zero_aprovados():
-    alertas = avaliar_configuracao({"pb3_criterio_aprov2": "Sinal fundamental (Rank-IC)",
-                                    "pb3_teto_setor": 30, "pb3_teto_ciclico": 60})
-    assert any("zero segmentos" in a for a in alertas)
-
-
-def test_resiliencia_com_spread_alto_alerta_com_o_numero_medido():
-    alertas = avaliar_configuracao({
-        "pb3_criterio_aprov2": "Econômico (Brasil)",
+def test_controles_do_motor_por_segmento_nao_geram_alerta():
+    """Critério, tetos, resiliência e margem saíram da tela em 30/12/2026:
+    alertar sobre um controle que não existe confunde quem lê."""
+    assert avaliar_configuracao({
+        "pb3_criterio_aprov2": "Sinal fundamental (Rank-IC)",
         "pb3_resiliencia": True, "pb3_roic_spread": 5.0,
-        "pb3_teto_setor": 30, "pb3_teto_ciclico": 60})
-    assert any("10 para 6" in a for a in alertas)
-    assert any("utilities" in a for a in alertas)
-
-
-def test_resiliencia_em_zero_nao_alerta():
-    """A 0 p.p. o custo é 1 ativo — não merece alerta."""
-    alertas = avaliar_configuracao({
-        "pb3_criterio_aprov2": "Econômico (Brasil)",
-        "pb3_resiliencia": True, "pb3_roic_spread": 0.0,
-        "pb3_teto_setor": 30, "pb3_teto_ciclico": 60})
-    assert not any("p.p." in a for a in alertas)
-
-
-def test_sem_tetos_alerta_sobre_concentracao():
-    alertas = avaliar_configuracao({
-        "pb3_criterio_aprov2": "Econômico (Brasil)",
-        "pb3_teto_setor": 100, "pb3_teto_ciclico": 100})
-    assert any("único fator" in a for a in alertas)
-
-
-def test_margem_alta_alerta_sobre_encolhimento():
-    alertas = avaliar_configuracao({
-        "pb3_criterio_aprov2": "Econômico (Brasil)", "pb3_thr_selic_hist": 25.0,
-        "pb3_teto_setor": 30, "pb3_teto_ciclico": 60})
-    assert any("7 ativos" in a for a in alertas)
+        "pb3_thr_selic_hist": 25.0, "pb3_teto_setor": 100,
+        "pb3_teto_ciclico": 100, "pb3_min_adtv": "≥ R$ 500 mil",
+        "pb3_min_mcap": "≥ R$ 1 bi", "pb3_min_empresas": 5}) == []
 
 
 def test_grupo_minimo_baixo_alerta():
     alertas = avaliar_configuracao({
         "pb3_criterio_aprov2": "Econômico (Brasil)", "pb3_min_empresas": 1,
         "pb3_teto_setor": 30, "pb3_teto_ciclico": 60})
-    assert any("1–2 empresas" in a for a in alertas)
+    assert any("uma ou duas" in a for a in alertas)
 
 
 def test_alertas_nunca_bloqueiam_apenas_informam():
@@ -132,7 +105,7 @@ def test_alertas_nunca_bloqueiam_apenas_informam():
 
 def test_seletor_de_perfil_renderiza_com_evidencia_e_alerta():
     """O perfil precisa aparecer com a evidência à vista, e a configuração
-    atual (padrão dos widgets, sem tetos) deve disparar o alerta medido."""
+    atual (padrão dos widgets, sem piso de liquidez) deve disparar o alerta."""
     from streamlit.testing.v1 import AppTest
 
     app = AppTest.from_string("""
@@ -146,9 +119,9 @@ view._render_perfil_configuracao()
     assert any("Aplicar perfil" in b.label for b in app.button)
     legendas = "\n".join(c.value for c in app.caption)
     assert "Equilibrado" in legendas
-    # sem nada configurado, os tetos ficam ausentes → alerta de concentração
+    # sem nada configurado, não há piso de liquidez → alerta
     avisos = "\n".join(w.value for w in app.warning)
-    assert "único fator" in avisos
+    assert "Sem piso de liquidez" in avisos
 
 
 def test_aplicar_perfil_grava_todos_os_parametros():
@@ -163,9 +136,9 @@ view._render_perfil_configuracao()
     assert not app.exception
     for chave, esperado in PRESETS[RECOMENDADO].valores.items():
         assert app.session_state[chave] == esperado, chave
-    # com o perfil aplicado, o alerta de concentração some
+    # com o perfil aplicado, o alerta de liquidez some
     avisos = "\n".join(w.value for w in app.warning)
-    assert "único fator" not in avisos
+    assert "Sem piso de liquidez" not in avisos
 
 
 def test_valores_de_preset_existem_nas_opcoes_do_widget():
