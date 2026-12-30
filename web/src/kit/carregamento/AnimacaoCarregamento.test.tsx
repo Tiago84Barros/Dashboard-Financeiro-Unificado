@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { Carregando } from "@/kit/CarregaDados"
 import { AnimacaoCarregamento } from "./AnimacaoCarregamento"
-import { preco, quadro, vela } from "./velas"
+import { ALTURA, CICLO, PILHAS, PRONTO, quadro } from "./moedas"
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
@@ -43,25 +43,48 @@ describe("animação de carregamento", () => {
   })
 })
 
-describe("gráfico de velas", () => {
-  it("cada vela abre onde a anterior fechou e cabe na grade", () => {
-    for (let i = 0; i < 300; i++) {
-      const v = vela(i)
-      expect(v.abre).toBe(vela(i - 1).fecha)
-      expect(v.alta).toBeGreaterThanOrEqual(Math.max(v.abre, v.fecha))
-      expect(v.baixa).toBeLessThanOrEqual(Math.min(v.abre, v.fecha))
-      expect(preco(i)).toBeGreaterThanOrEqual(0)
-      expect(preco(i)).toBeLessThanOrEqual(1)
+describe("moedas que viram patrimônio", () => {
+  const total = PILHAS.reduce((a, b) => a + b, 0)
+
+  it("as moedas chegam aos poucos, cada pilha com a sua altura, e só depois vem a linha", () => {
+    expect(quadro(560, 0).moedas).toHaveLength(0)
+    const meio = quadro(560, 2)
+    expect(meio.moedas.length).toBeGreaterThan(0)
+    expect(meio.moedas.length).toBeLessThan(total)
+    expect(meio.linha).toHaveLength(0)
+
+    const fim = quadro(560, PRONTO)
+    const porPilha = new Map<number, number>()
+    for (const m of fim.moedas) porPilha.set(m.x, (porPilha.get(m.x) ?? 0) + 1)
+    expect([...porPilha.values()]).toEqual(PILHAS)
+    expect(fim.linha).toHaveLength(PILHAS.length)
+    expect(fim.opacidade).toBe(1)
+  })
+
+  it("a linha de alta nunca desce nem encosta nas moedas", () => {
+    const { linha, moedas } = quadro(560, PRONTO)
+    linha.forEach(([x, y], i) => {
+      if (i) expect(y).toBeLessThanOrEqual(linha[i - 1][1])
+      expect(y).toBeLessThan(Math.min(...moedas.filter((m) => m.x === x).map((m) => m.y)) - 7)
+    })
+  })
+
+  it("cabe na tela, também no celular, e as pilhas não se tocam", () => {
+    for (const largura of [260, 320, 560]) {
+      for (let s = 0; s < CICLO; s += 0.1) {
+        for (const m of quadro(largura, s).moedas) {
+          expect(m.x - m.raio).toBeGreaterThanOrEqual(0)
+          expect(m.x + m.raio).toBeLessThanOrEqual(largura)
+          expect(m.y + m.raio * 0.3).toBeLessThan(ALTURA)
+        }
+      }
+      const { moedas } = quadro(largura, PRONTO)
+      expect(moedas[PILHAS[0]].x - moedas[0].x).toBeGreaterThan(moedas[0].raio * 2)
     }
   })
 
-  it("todas as letras ficam dentro da grade, também no celular", () => {
-    for (const [colunas, linhas] of [[51, 17], [22, 13]]) {
-      for (const s of [0, 20, 33.3, 5000]) {
-        const q = quadro(colunas, linhas, s)
-        expect(q.every((c) => c.letra && c.coluna < colunas && c.linha >= 0 && c.linha < linhas)).toBe(true)
-        expect(new Set(q.map((c) => c.papel))).toEqual(new Set(["chuva", "sobe", "desce", "agora"]))
-      }
-    }
+  it("some antes de recomeçar", () => {
+    expect(quadro(560, CICLO - 0.05).opacidade).toBe(0)
+    expect(quadro(560, CICLO)).toEqual(quadro(560, 0))
   })
 })

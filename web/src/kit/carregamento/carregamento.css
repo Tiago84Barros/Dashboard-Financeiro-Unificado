@@ -1,11 +1,11 @@
+:root { --moeda: #e0b000; --moeda-borda: #9a7600; }
+.dark { --moeda: #f6c90e; --moeda-borda: #b8920a; }
 /* O espaço já nasce reservado; o desenho só surge se a espera passar de um instante. */
 .animacao-carregamento {
   display: block;
-  width: min(100%, 720px);
-  height: clamp(182px, 34vh, 280px);
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 16%, #000 92%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 16%, #000 92%, transparent);
-  animation: surgir-carregamento .4s ease-out .25s both;
+  width: min(100%, 560px);
+  height: 210px; /* ALTURA em moedas.ts */
+  animation: surgir-carregamento .3s ease-out .25s both;
 }
 @keyframes surgir-carregamento { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .animacao-carregamento { animation-duration: .01s; } }
