@@ -654,7 +654,7 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "barras por mês e a lista de pagamentos. A coluna Situação diz se o app já tinha "
             "o pagamento por outra fonte ou se ele entrou pela Rico.",
             ("core/proventos_rico.py::get_proventos_rico()",
-             "open_finance.proventos, gravada pela carga diária do Open Finance",
+             "open_finance.proventos, gravada pela carga automática do Open Finance",
              "GET /api/investimentos/proventos-rico",
              "Amortização de título público fica fora: é devolução de principal"),
             "É a visão da corretora. Os totais das outras subabas saem de public.dividends e "
@@ -2554,7 +2554,7 @@ FLOW_DASHBOARD_GERAL = FlowSpec(
                 "Subtítulo conforme as seções no menu (_subtitulo_do_cabecalho); sem "
                 "nenhuma seção com resumo, o aviso Painel sem seções aponta onde ligá-las",
                 "Open Finance: o aviso não aparece na tela; vai para Configurações > Restrições: "
-                "carga da noite que falhou ou não rodou, conexão a refazer, autorização "
+                "carga automática que falhou ou não rodou, conexão a refazer, autorização "
                 "perto de vencer ou papel que a corretora deixou de listar sem venda, com a "
                 "data das cotas mantidas (core/open_finance/saude.py lê open_finance.execucoes)",
                 "O resumo agregado (get_visao_geral) junta caixa e carteira numa leitura só "
