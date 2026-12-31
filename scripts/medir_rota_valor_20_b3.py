@@ -152,11 +152,26 @@ def carteira_da_safra(quadro, selic: float, safra: int, volumes, parados,
     return list(estudo.get("ordem") or []), list(estudo.get("financeiras") or [])
 
 
+def cadastro_de_setores():
+    """O cadastro que a tela usa, em que PN e Unit herdam o setor da ON.
+
+    ``core.b3_db`` lê a tabela crua, que só tem a ON de vários bancos: a carteira
+    medida ficaria com ITUB3 onde a tela põe ITUB4, ou sem o banco. A tela aceita
+    essa tabela como reserva; aqui ela é recusada.
+    """
+    from core.b3_data import load_setores
+
+    setores = load_setores()
+    if setores.empty or setores.attrs.get("fallback_legado"):
+        raise RuntimeError("o cadastro de setores da tela não abriu: a medição sairia "
+                           "com outra carteira")
+    return setores
+
+
 def _medir(leitor, pasta: Path | None) -> str:
     """O texto do arquivo de medição. Quem grava é ``main``, com a guarda fechada."""
     import core.b3_comparacao_estrategias as ce
     import core.b3_troca_codigo as _troca
-    from core.b3_db import load_setores
     from core.b3_geracao_carga import _load_volume_mensal_historico
     from core.b3_methodology import SCORE_VERSION
     from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
@@ -180,7 +195,7 @@ def _medir(leitor, pasta: Path | None) -> str:
     contexto, _ = rc["M"]._segmentos_por_safra(
         *prep["rodada"], prep["cost_cfg"], prep["hoje"])
     selic_macro = contexto["selic_macro"]
-    setores = load_setores()
+    setores = cadastro_de_setores()
 
     universo = {str(t).upper() for p in por_ano.values() for t in p["universo"]}
     trocas = tuple(sorted(_troca.deduplicar_por_empresa(so_acoes(setores))[1].items()))

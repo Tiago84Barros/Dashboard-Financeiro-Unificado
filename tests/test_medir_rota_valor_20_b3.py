@@ -137,3 +137,26 @@ def test_rodada_conferida_e_reaproveitada_e_dry_run_nao_grava(rodar):
     _rodar(extra=("--dry-run",))
     assert vistos == [[], ["oos_x.pkl"]]
     assert saida.read_text(encoding="utf-8") == "a medição anterior"
+
+
+def _cadastro(*tickers):
+    return pd.DataFrame({"ticker": list(tickers), "SETOR": ["Financeiro"] * len(tickers)})
+
+
+def test_cadastro_de_setores_e_o_da_tela(monkeypatch):
+    """A tabela só traz a ON de vários bancos; a tela dá o setor também à PN e à Unit."""
+    from scripts.medir_rota_valor_20_b3 import cadastro_de_setores
+
+    monkeypatch.setattr("core.b3_db.load_setores", lambda: _cadastro("ITUB3"))
+    monkeypatch.setattr("core.market_read.load_setores", lambda: _cadastro("ITUB3", "ITUB4"))
+    assert set(cadastro_de_setores()["ticker"]) == {"ITUB3", "ITUB4"}
+
+
+def test_sem_o_cadastro_da_tela_a_medicao_para(monkeypatch):
+    """A tela aceita a tabela antiga como reserva; o estudo mediria outra carteira."""
+    from scripts.medir_rota_valor_20_b3 import cadastro_de_setores
+
+    monkeypatch.setattr("core.b3_db.load_setores", lambda: _cadastro("ITUB3"))
+    monkeypatch.setattr("core.market_read.load_setores", lambda: pd.DataFrame())
+    with pytest.raises(RuntimeError, match="cadastro"):
+        cadastro_de_setores()
