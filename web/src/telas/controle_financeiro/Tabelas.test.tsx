@@ -144,10 +144,10 @@ describe("aba Tabelas: consulta de lançamentos", () => {
     expect(await screen.findByLabelText("Tipo")).toBeInTheDocument()
   })
 
-  it("mostra os avisos da API e o aviso do que ainda segue no Streamlit", async () => {
+  it("mostra os avisos da API, sem texto de instruções no fim", async () => {
     await abrir(com({ avisos: ["Fonte parcial."] }))
     expect(screen.getByText(/Fonte parcial\./)).toBeInTheDocument()
-    expect(screen.getByText('Lançamentos: crie no botão "Novo lançamento" do topo e edite pelo "Editar" de cada linha. Os extratos importados se revisam no "Revisar um movimento" logo acima. A fatura do cartão se categoriza e edita na aba Cartão de Crédito.')).toBeInTheDocument()
+    expect(screen.queryByText(/Lançamentos: crie no botão/)).not.toBeInTheDocument()
   })
 })
 
