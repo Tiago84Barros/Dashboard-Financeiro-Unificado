@@ -13,9 +13,6 @@ import { NovoLancamento } from "./NovoLancamento"
 import { Tabelas } from "./Tabelas"
 import type { Base, Secao } from "./tipos"
 
-const AVISO_ESCRITA =
-  "Lançamentos manuais: crie no botão abaixo e edite na aba Tabelas, onde também se revisam os extratos importados. A fatura do cartão se categoriza e edita na aba Cartão de Crédito."
-
 /** Mês na URL: "AAAA-MM". */
 const valorMes = (ano: number, mes: number): string => `${ano}-${String(mes).padStart(2, "0")}`
 
@@ -65,7 +62,6 @@ export function TelaControleFinanceiro() {
     <>
       <header className="mb-4">
         <h2 className="text-2xl font-semibold">Controle Financeiro</h2>
-        <p className="mt-1 text-xs" style={{ color: "var(--texto-suave)" }}>{AVISO_ESCRITA}</p>
       </header>
       <CarregaDados buscar={buscarBase}>{(base) => <Corpo base={base} />}</CarregaDados>
     </>

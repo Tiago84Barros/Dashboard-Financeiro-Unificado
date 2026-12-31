@@ -145,11 +145,11 @@ describe("Tela Controle Financeiro", () => {
     expect(window.location.hash).toContain("mes=2026-10")
   })
 
-  it("mostra avisos da base e o aviso do que já se grava na web", async () => {
+  it("mostra os avisos da base, sem texto de instruções no topo", async () => {
     mockarApi({ ...corpos, base: { ...baseFixture, avisos: ["Histórico indisponível."] } })
     render(<TelaControleFinanceiro />)
     expect(await screen.findByText(/Histórico indisponível\./)).toBeInTheDocument()
-    expect(screen.getByText(/crie no botão abaixo e edite na aba Tabelas/)).toBeInTheDocument()
+    expect(screen.queryByText(/Lançamentos manuais/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Somente leitura/)).not.toBeInTheDocument()
   })
 
