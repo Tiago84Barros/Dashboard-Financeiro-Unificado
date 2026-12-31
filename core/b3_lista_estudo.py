@@ -153,6 +153,15 @@ def carteira_da_tela(estado: Mapping[str, Any] | None, adtvs: Mapping[str, float
                         "ordem": []}
 
 
+def formato_antigo(estado: Mapping[str, Any] | None) -> bool:
+    """Carteira guardada na sessão antes de a aba ter uma lista só.
+
+    Ela traz a rota inteira e não tem ``ordem``: a tela descarta e pede para
+    gerar de novo.
+    """
+    return bool(estado) and "ordem" not in estado
+
+
 def _cortar(estado: Mapping[str, Any], adtvs: Mapping[str, float] | None,
             parados: Iterable[str] | None,
             limite: int | None = EMPRESAS_B3_MAX) -> dict[str, Any] | None:

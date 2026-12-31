@@ -337,3 +337,15 @@ def test_render_chama_render_safras_de_fato(tela, monkeypatch):
         "render() tocou o yfinance ao vivo (rede) em: "
         f"{sorted(set(tela.yf_proibido.acessos))} -- falta dublar esse caminho"
     )
+
+
+def test_carteira_de_antes_da_mudanca_e_descartada_em_vez_de_quebrar(tela):
+    """Sessão aberta durante a atualização guarda a rota inteira, sem ``ordem``."""
+    chave = mod._rota_valor.CHAVE_ESTADO
+    tela.session_state[chave] = {
+        "tabela": pd.DataFrame({"Ticker": ["AAAA3"]}), "pesos": {"AAAA3": 1.0}, "safra": 2024}
+    mod.render()
+    assert chave not in tela.session_state
+    assert "pb3_resultados" not in tela.session_state
+    avisos = [str(a[0]) for nome, a, _ in tela.chamadas if nome == "info" and a]
+    assert any("Gerar portfólio B3" in t for t in avisos)

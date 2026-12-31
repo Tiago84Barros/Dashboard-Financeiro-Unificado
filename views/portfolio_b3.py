@@ -1019,8 +1019,10 @@ def render(show_header: bool = True) -> None:
     # Resultados ficam em session_state e sobrevivem a deploys. Execuções feitas
     # antes do overhaul (holdout OOS + FDR) não têm as chaves _oos e quebrariam o
     # render. Detecta o schema antigo, descarta e pede novo "Rodar".
-    if resultados and any(
-        "val_est_oos" not in r or "lids_por_ano" not in r for r in resultados
+    # O mesmo vale para a carteira guardada antes de a aba ter uma lista só.
+    if resultados and (
+        _lista_estudo.formato_antigo(st.session_state.get(_rota_valor.CHAVE_ESTADO))
+        or any("val_est_oos" not in r or "lids_por_ano" not in r for r in resultados)
     ):
         for _k in (
             "pb3_resultados", "pb3_df_set", "pb3_precos_all",
