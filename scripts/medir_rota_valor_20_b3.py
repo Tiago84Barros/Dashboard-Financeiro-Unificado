@@ -30,6 +30,8 @@ if str(ROOT) not in sys.path:
 
 CAMINHO = ROOT / "data" / "oos_rota_valor_20_b3.json"
 ROTA_INTEIRA = "rota_valor_inteira"
+#: Arquivo que diz: as rodadas desta pasta são de uma medição que a guarda aceitou.
+MARCA_DO_CACHE = "conferida"
 
 
 #: Por que esta é a carteira da aba. A de ``comparar_estrategias_b3`` fala da
@@ -68,6 +70,12 @@ def volumes_e_parados(mensal, safra: int) -> tuple[dict[str, float], set[str]]:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--dry-run", action="store_true", help="mede e imprime sem gravar")
+    ap.add_argument("--cache-dir", type=Path, default=None,
+                    help="pasta das rodadas; cada versão da base tem a sua subpasta")
+    args = ap.parse_args()
+
     from core.base_validada.desvio import desviado
     from core.base_validada.versao import LeitorBase
 
@@ -77,7 +85,16 @@ def main() -> int:
         os.environ["SUPABASE_DB_URL_B3"] = leitor.engine.url.render_as_string(
             hide_password=False)
         with desviado(leitor, externas=externas_do_corte(leitor.data_corte)):
-            return _medir(leitor)
+            pasta = cache_da_versao(args.cache_dir, leitor.versao)
+            abrir_cache(pasta)
+            texto = _medir(leitor, pasta)
+        # Só aqui: uma consulta recusada que o código da aba engoliu aparece
+        # quando o desvio fecha, e o que ela contaminou não pode ficar gravado.
+        fechar_cache(pasta)
+    if not args.dry_run:
+        CAMINHO.write_text(texto + "\n", encoding="utf-8")
+        print(f"gravado em {CAMINHO}")
+    return 0
 
 
 def externas_do_corte(corte) -> dict[str, str]:
@@ -103,6 +120,24 @@ def cache_da_versao(cache_dir: Path | None, versao: str) -> Path | None:
     return None if cache_dir is None else Path(cache_dir) / versao
 
 
+def abrir_cache(pasta: Path | None) -> None:
+    """Joga fora as rodadas que nenhuma medição aceita conferiu, e tira a marca:
+    ela só volta em ``fechar_cache``, se esta medição também for aceita."""
+    if pasta is None:
+        return
+    marca = pasta / MARCA_DO_CACHE
+    if not marca.exists():
+        for arquivo in pasta.glob("oos_*.pkl*"):
+            arquivo.unlink()
+    marca.unlink(missing_ok=True)
+
+
+def fechar_cache(pasta: Path | None) -> None:
+    """Marca como conferidas as rodadas de uma medição que a guarda aceitou."""
+    if pasta is not None and pasta.is_dir():
+        (pasta / MARCA_DO_CACHE).touch()
+
+
 def carteira_da_safra(quadro, selic: float, safra: int, volumes, parados,
                       setores) -> tuple[list[str], list[str]]:
     """As empresas do abril, na ordem da tela, e quais entraram pela regra das
@@ -117,13 +152,8 @@ def carteira_da_safra(quadro, selic: float, safra: int, volumes, parados,
     return list(estudo.get("ordem") or []), list(estudo.get("financeiras") or [])
 
 
-def _medir(leitor) -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--dry-run", action="store_true", help="mede e imprime sem gravar")
-    ap.add_argument("--cache-dir", type=Path, default=None,
-                    help="pasta das rodadas; cada versão da base tem a sua subpasta")
-    args = ap.parse_args()
-
+def _medir(leitor, pasta: Path | None) -> str:
+    """O texto do arquivo de medição. Quem grava é ``main``, com a guarda fechada."""
     import core.b3_comparacao_estrategias as ce
     import core.b3_troca_codigo as _troca
     from core.b3_db import load_setores
@@ -144,7 +174,7 @@ def _medir(leitor) -> int:
         selic_ate,
     )
 
-    rc = montar_recorte(cache_da_versao(args.cache_dir, leitor.versao))
+    rc = montar_recorte(pasta)
     fe, oos, prep = rc["fe"], rc["oos"], rc["prep"]
     por_ano = {int(p["safra"]): p for p in rc["por_safra"]}
     contexto, _ = rc["M"]._segmentos_por_safra(
@@ -254,12 +284,7 @@ def _medir(leitor) -> int:
             "o volume que escolhe a classe é a mediana dos seis meses antes de cada abril",
         ],
     }
-    texto = json.dumps(saida, indent=2, ensure_ascii=False, default=str)
-    if args.dry_run:
-        return 0
-    CAMINHO.write_text(texto + "\n", encoding="utf-8")
-    print(f"gravado em {CAMINHO}")
-    return 0
+    return json.dumps(saida, indent=2, ensure_ascii=False, default=str)
 
 
 if __name__ == "__main__":

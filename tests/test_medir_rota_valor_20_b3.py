@@ -2,6 +2,7 @@
 from datetime import date
 
 import pandas as pd
+import pytest
 
 from scripts.medir_rota_valor_20_b3 import volumes_e_parados
 
@@ -68,3 +69,71 @@ def test_rodada_da_base_viva_ou_de_outra_versao_nao_e_reaproveitada(tmp_path):
     for pasta in (a, b):
         assert ler_rodada_em_cache(caminho_do_cache(pasta, "Padrão"), {}) is None
     assert cache_da_versao(None, "base_a") is None
+
+
+@pytest.fixture
+def rodar(tmp_path, monkeypatch):
+    """``main()`` com a guarda de verdade e a conta trocada por uma de mentira."""
+    from sqlalchemy import create_engine, text
+
+    import scripts.medir_rota_valor_20_b3 as mod
+    from core.base_validada import versao
+    from core.base_validada.versao import BaseNaoValidada
+
+    class _Leitor:
+        versao, data_corte, engine = "base_a", date(2026, 12, 19), create_engine("sqlite://")
+        _manifesto: dict = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def fonte_congelada(self, nome):
+            raise BaseNaoValidada(nome)
+
+    saida, cache = tmp_path / "medicao.json", tmp_path / "cache"
+    saida.write_text("a medição anterior", encoding="utf-8")
+    monkeypatch.setenv("SUPABASE_DB_URL_B3", "")
+    monkeypatch.setattr(versao, "LeitorBase", _Leitor)
+    monkeypatch.setattr(mod, "CAMINHO", saida)
+    vistos = []
+
+    def _rodar(*, engole_falha=False, extra=()):
+        def conta(leitor, pasta):
+            vistos.append(sorted(p.name for p in pasta.glob("oos_*")))
+            if engole_falha:
+                try:
+                    with leitor.engine.connect() as con:
+                        con.execute(text("SELECT 1 FROM market.fora_da_versao"))
+                except BaseNaoValidada:
+                    pass
+            pasta.mkdir(parents=True, exist_ok=True)
+            (pasta / "oos_x.pkl").write_bytes(b"rodada")
+            return "medição nova"
+
+        monkeypatch.setattr(mod, "_medir", conta)
+        monkeypatch.setattr("sys.argv", ["medir", "--cache-dir", str(cache), *extra])
+        return mod.main()
+
+    return _rodar, saida, vistos, BaseNaoValidada
+
+
+def test_falha_engolida_nao_troca_o_arquivo_nem_deixa_rodada_para_a_proxima(rodar):
+    """A guarda só recusa a medição no fim: nada dela pode ter sido publicado antes."""
+    _rodar, saida, vistos, recusa = rodar
+    with pytest.raises(recusa):
+        _rodar(engole_falha=True)
+    assert saida.read_text(encoding="utf-8") == "a medição anterior"
+    _rodar()
+    assert vistos == [[], []]
+    assert saida.read_text(encoding="utf-8") == "medição nova\n"
+
+
+def test_rodada_conferida_e_reaproveitada_e_dry_run_nao_grava(rodar):
+    _rodar, saida, vistos, _ = rodar
+    _rodar(extra=("--dry-run",))
+    _rodar(extra=("--dry-run",))
+    assert vistos == [[], ["oos_x.pkl"]]
+    assert saida.read_text(encoding="utf-8") == "a medição anterior"
