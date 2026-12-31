@@ -152,13 +152,18 @@ def pesos_no_total(itens: Iterable[tuple[str, float]], classe_pct: float
     return [(t, p / soma * classe_pct) for t, p in lista] if soma else []
 
 
+def _sem_percentual(carteira: dict) -> bool:
+    """A carteira não sustenta um "hoje": é a de demonstração, ou tem posição
+    fora da conta (sem câmbio), que incharia o peso das outras."""
+    return carteira.get("data_source") == "mock" or bool(carteira.get("posicoes_excluidas"))
+
+
 def _hoje(carteira: Any, divisao: dict[str, float], classe: str, rotulo: str) -> str | None:
-    """Quanto do patrimônio está na classe; None sem carteira legível ou com
-    posição fora da conta (sem câmbio), que incharia o peso das outras."""
-    lida = encaixe_fluxo.carteira_lida(carteira)
-    if (lida or {}).get("posicoes_excluidas"):
+    """Quanto do patrimônio está na classe; None sem carteira que sustente a conta."""
+    lida = encaixe_fluxo.carteira_lida(carteira) or {}
+    if _sem_percentual(lida):
         return None
-    p = cr.progresso(list((lida or {}).get("posicoes") or []), divisao)
+    p = cr.progresso(list(lida.get("posicoes") or []), divisao)
     if p is None:
         return None
     atual = next((x.atual_pct for x in p.linhas if x.classe == classe), 0.0)
@@ -179,7 +184,7 @@ def nota_de_criacao(mercado: str, politica: dict | None, motivo: str = "",
     pct = (salva or cr.DIVISAO)[classe]
     rotulo = dict(pol.CLASSES)[classe]
     lida = encaixe_fluxo.carteira_lida(carteira) or {}
-    fora = encaixe_fluxo.avisos_da_carteira(lida) if lida.get("posicoes_excluidas") else []
+    fora = encaixe_fluxo.avisos_da_carteira(lida) if _sem_percentual(lida) else []
     dono = "A sua estratégia" if salva else "A divisão sugerida pelo app"
     if pct <= 0:
         texto = f"{dono} não reserva nada para {rotulo}."

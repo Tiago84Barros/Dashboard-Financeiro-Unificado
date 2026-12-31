@@ -7,7 +7,7 @@ from core.estrategia import aporte_tempo_fluxo as at_fluxo
 from core.estrategia import carteira_referencia as cr
 from core.estrategia import carteira_referencia_fluxo as fluxo
 from core.estrategia import carteira_referencia_llm as llm
-from core.estrategia import encaixe_llm
+from core.estrategia import encaixe_fluxo, encaixe_llm
 
 
 def _pos(ticker, label, valor, moeda="BRL"):
@@ -117,6 +117,13 @@ def test_nota_de_criacao_nao_da_percentual_com_posicao_fora_da_conta():
         posicoes_excluidas=["ZZZZ"], avisos_dados=[aviso]))
     assert n["hoje"] is None
     assert aviso in n["detalhes"]
+
+
+@pytest.mark.parametrize("mercado", ["b3", "fii", "us"])
+def test_nota_de_criacao_nao_trata_a_demonstracao_como_a_carteira_da_pessoa(mercado):
+    n = fluxo.nota_de_criacao(mercado, {}, carteira=_carteira(data_source="mock"))
+    assert n["hoje"] is None
+    assert encaixe_fluxo.DEMONSTRACAO in n["detalhes"]
 
 
 def test_nota_de_criacao_usa_a_estrategia_salva():
