@@ -54,3 +54,17 @@ def test_fontes_fora_da_base_nao_trazem_dado_de_depois_do_corte():
         "market.brapi_raw_payloads": "fetched_at < DATE '2026-12-20'",
         # Cotação ao vivo: a versão a deixa fora de propósito, e a medição a lê vazia.
         "market.b3_cotacao_atual": "FALSE"}
+
+
+def test_rodada_da_base_viva_ou_de_outra_versao_nao_e_reaproveitada(tmp_path):
+    """O pickle sem selo é aceito pela leitura comum; a pasta por versão o isola."""
+    from scripts.medir_nota_fatores_b3 import caminho_do_cache
+    from scripts.medir_oos_carteira_b3 import ler_rodada_em_cache
+    from scripts.medir_rota_valor_20_b3 import cache_da_versao
+
+    (tmp_path / caminho_do_cache(tmp_path, "Padrão").name).write_bytes(b"rodada viva sem selo")
+    a, b = (cache_da_versao(tmp_path, v) for v in ("base_a", "base_b"))
+    assert len({tmp_path, a, b}) == 3
+    for pasta in (a, b):
+        assert ler_rodada_em_cache(caminho_do_cache(pasta, "Padrão"), {}) is None
+    assert cache_da_versao(None, "base_a") is None

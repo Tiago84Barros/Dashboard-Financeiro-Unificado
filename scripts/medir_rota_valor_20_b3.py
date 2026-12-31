@@ -93,6 +93,16 @@ def externas_do_corte(corte) -> dict[str, str]:
             "market.b3_cotacao_atual": "FALSE"}
 
 
+def cache_da_versao(cache_dir: Path | None, versao: str) -> Path | None:
+    """A pasta de cache desta versão da base.
+
+    A leitura do pickle não passa pelo desvio das consultas e aceita cache sem
+    selo. Numa pasta comum, a rodada da base viva sairia carimbada como desta
+    versão; numa pasta por versão, só entra o que foi montado lendo dela.
+    """
+    return None if cache_dir is None else Path(cache_dir) / versao
+
+
 def carteira_da_safra(quadro, selic: float, safra: int, volumes, parados,
                       setores) -> tuple[list[str], list[str]]:
     """As empresas do abril, na ordem da tela, e quais entraram pela regra das
@@ -111,7 +121,7 @@ def _medir(leitor) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry-run", action="store_true", help="mede e imprime sem gravar")
     ap.add_argument("--cache-dir", type=Path, default=None,
-                    help="recorte já montado (evita recarregar os bancos)")
+                    help="pasta das rodadas; cada versão da base tem a sua subpasta")
     args = ap.parse_args()
 
     import core.b3_comparacao_estrategias as ce
@@ -134,7 +144,7 @@ def _medir(leitor) -> int:
         selic_ate,
     )
 
-    rc = montar_recorte(args.cache_dir)
+    rc = montar_recorte(cache_da_versao(args.cache_dir, leitor.versao))
     fe, oos, prep = rc["fe"], rc["oos"], rc["prep"]
     por_ano = {int(p["safra"]): p for p in rc["por_safra"]}
     contexto, _ = rc["M"]._segmentos_por_safra(
