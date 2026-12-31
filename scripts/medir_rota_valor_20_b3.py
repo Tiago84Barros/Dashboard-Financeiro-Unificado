@@ -81,13 +81,30 @@ def main() -> int:
 
 
 def externas_do_corte(corte) -> dict[str, str]:
-    """O que a régua lê e a versão não tem: as respostas da brapi (proventos).
+    """O que a régua lê e a versão não tem.
 
-    Só as coletadas até o corte da versão. A tabela do armazém recebe respostas
-    novas e guarda as antigas, então o mesmo corte devolve as mesmas linhas.
+    Respostas da brapi (proventos): só as coletadas até o corte da versão. A
+    tabela do armazém recebe respostas novas e guarda as antigas, então o mesmo
+    corte devolve as mesmas linhas. Cotação ao vivo: a versão a deixa fora de
+    propósito, e aqui ela é lida vazia, para o preço de hoje não entrar.
     """
     return {"market.brapi_raw_payloads":
-            f"fetched_at < DATE '{corte + timedelta(days=1):%Y-%m-%d}'"}
+            f"fetched_at < DATE '{corte + timedelta(days=1):%Y-%m-%d}'",
+            "market.b3_cotacao_atual": "FALSE"}
+
+
+def carteira_da_safra(quadro, selic: float, safra: int, volumes, parados,
+                      setores) -> tuple[list[str], list[str]]:
+    """As empresas do abril, na ordem da tela, e quais entraram pela regra das
+    financeiras. A rota vazia não encerra a conta: banco elegível ainda entra."""
+    import core.b3_lista_estudo as le
+    import core.b3_value_route as rota
+
+    if quadro.empty:
+        return [], []
+    estado = {"tabela": rota.rank_value_opportunities(quadro, selic=selic), "safra": safra}
+    estudo = le.estado_do_estudo(estado, volumes, parados, setores) or {}
+    return list(estudo.get("ordem") or []), list(estudo.get("financeiras") or [])
 
 
 def _medir(leitor) -> int:
@@ -98,13 +115,11 @@ def _medir(leitor) -> int:
     args = ap.parse_args()
 
     import core.b3_comparacao_estrategias as ce
-    import core.b3_lista_estudo as le
     import core.b3_troca_codigo as _troca
     from core.b3_db import load_setores
     from core.b3_geracao_carga import _load_volume_mensal_historico
     from core.b3_methodology import SCORE_VERSION
     from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
-    from core.b3_value_route import rank_value_opportunities
     from core.empresas_b3_setores import so_acoes
     from scripts.comparar_estrategias_b3 import (
         CAMINHO as COMPARACAO,
@@ -135,16 +150,11 @@ def _medir(leitor) -> int:
     for s, p in por_ano.items():
         inteira[s] = list(rc["escolhas"][fe.ROTA_VALOR](p))
         quadro = fe._do_universo(p["df_pit"], p["universo"])
-        if quadro.empty or not inteira[s]:
-            vinte[s] = []
-            continue
         selic = selic_ate(selic_macro, s - 1)
         selic = float(contexto["taxa_selic_aa"]) if selic is None else selic
         volumes, parados = volumes_e_parados(mensal, s)
-        estado = {"tabela": rank_value_opportunities(quadro, selic=selic), "safra": s}
-        estudo = le.estado_do_estudo(estado, volumes, parados, setores)
-        vinte[s] = list(estudo["ordem"]) if estudo else []
-        financeiras[s] = list((estudo or {}).get("financeiras") or [])
+        vinte[s], financeiras[s] = carteira_da_safra(
+            quadro, selic, s, volumes, parados, setores)
         print(f"{s}: rota {len(inteira[s])} -> {len(vinte[s])} "
               f"financeiras={financeiras[s]}", flush=True)
 

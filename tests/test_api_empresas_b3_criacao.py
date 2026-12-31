@@ -252,17 +252,17 @@ def test_rota_de_valor_le_o_quadro_enriquecido_como_no_streamlit(geracao_falsa, 
 
     def _enriquece(universo, **k):
         g = original(universo, **k)
-        return replace(g, df_mult_todos=g.df_mult_todos.assign(n_anos_payout=7))
+        return replace(g, df_mult_todos=g.df_mult_todos.assign(n_anos_com_dividendo=7))
     monkeypatch.setattr(runner, "gerar", _enriquece)
     assert cliente.get(RODAR).json()["erro"] is None
-    assert list(geracao_falsa["quadro_rota"]["n_anos_payout"]) == [7]
+    assert list(geracao_falsa["quadro_rota"]["n_anos_com_dividendo"]) == [7]
 
 
 def _linha(ticker, classificacao=OPORTUNIDADE, **extra):
     return {"Ticker": ticker, "classificacao": classificacao, "valor_score": 71.0,
             "margem_valor": 0.4, "forca_solvencia": 80.0, "explicacao": "Barata.",
             "falhas_solvencia": [], "criticos_ausentes": [], "ROE": 0.1,
-            "n_anos_payout": 9, **extra}
+            "n_anos_com_dividendo": 9, **extra}
 
 
 def _rota_com(monkeypatch, linhas):

@@ -100,7 +100,7 @@ def _sem_evidencia(ticker: str, margem: float = 0.5, **muda) -> dict:
     linha = _linha(ticker, float("nan"), margem, classe="sem_evidencia")
     linha.update({"forca_solvencia": float("nan"), "falhas_solvencia": [],
                   "criticos_ausentes": ["P_FCO", "Liquidez_Corrente"], "ROE": 0.15,
-                  "n_anos_payout": 8, "Patrimonio_Negativo": 0.0,
+                  "n_anos_payout": 8, "n_anos_com_dividendo": 8, "Patrimonio_Negativo": 0.0,
                   "explicacao": "Falta dado crítico"})
     return {**linha, **muda}
 
@@ -130,6 +130,7 @@ def test_a_explicacao_do_banco_diz_o_que_falta_medir():
     porque = le.tabela_para_exibicao(estudo)["Por quê"].iloc[0]
     assert "50% acima do preço" in porque and "lucro" in porque
     assert "fluxo de caixa" in porque and "liquidez" in porque
+    assert "8 anos com dividendos pagos" in porque
     assert "P_FCO" not in porque
 
 
@@ -139,8 +140,9 @@ def test_so_entra_financeira_que_cumpre_a_regra_inteira():
         "falha de solvência": {"falhas_solvencia": ["dívida alta"]},
         "prejuízo": {"ROE": -0.02},
         "sem ROE": {"ROE": float("nan")},
-        "poucos anos": {"n_anos_payout": 4},
-        "sem histórico": {"n_anos_payout": float("nan")},
+        "poucos anos": {"n_anos_com_dividendo": 4},
+        "anos conhecidos, mas sem dividendo": {"n_anos_com_dividendo": 0},
+        "sem histórico": {"n_anos_com_dividendo": float("nan")},
         "patrimônio negativo": {"Patrimonio_Negativo": 1.0},
         "sem desconto": {"margem_valor": 0.19},
         "sem valor justo": {"margem_valor": float("nan")},

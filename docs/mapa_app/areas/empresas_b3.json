@@ -311,7 +311,7 @@
         {
           "nome": "Rota de valor: a carteira",
           "resumo": "Até 20 empresas baratas e com contas em dia",
-          "explicacao": "A carteira da aba e a única estratégia dela desde 30/12/2026. Entra a empresa com valor justo pelo menos 20% acima do preço e com dívida, caixa e liquidez dentro dos limites. Bancos, seguradoras e holdings entram com o mesmo desconto, lucro e 5 anos de dividendos. São até 20 empresas, em partes iguais, cada uma com a sua ação mais negociada. Seis cartões mostram o que essa carteira rendeu no passado, ao lado das ações em partes iguais. A tabela traz a nota, o desconto e o motivo de cada empresa. A carteira é refeita todo mês de abril; de janeiro a março ela aparece como prévia. Os limites da medição ficam em Configurações, na aba Restrições.",
+          "explicacao": "A carteira da aba e a única estratégia dela desde 30/12/2026. Entra a empresa com valor justo pelo menos 20% acima do preço e com dívida, caixa e liquidez dentro dos limites. Bancos, seguradoras e holdings entram com o mesmo desconto, lucro e dividendo pago em 5 anos ou mais. São até 20 empresas, em partes iguais, cada uma com a sua ação mais negociada. Seis cartões mostram o que essa carteira rendeu no passado, ao lado das ações em partes iguais. A tabela traz a nota, o desconto e o motivo de cada empresa. A carteira é refeita todo mês de abril; de janeiro a março ela aparece como prévia. Os limites da medição ficam em Configurações, na aba Restrições.",
           "so_admin": false,
           "fonte": "views/portfolio_b3.py::_rota_rota_valor -> views/portfolio_b3_rota_valor.py (regra em core/b3_value_route.py e core/b3_lista_estudo.py); web: api/empresas_b3_criacao.py",
           "filhos": []

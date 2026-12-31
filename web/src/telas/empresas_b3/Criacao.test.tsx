@@ -272,7 +272,7 @@ const safras = {
       pontos: [{ safra: 2021, serie: "Série A", valor: 4.2 }, { safra: 2021, serie: "Série B", valor: 1.5 }],
     },
     acumulado: {
-      pontos: [{ data: "2022-04-01", serie: "Série A", valor: 1.04 }], ordem: ["Série A"], cores: { "Série A": "#111111" },
+      pontos: [{ data: "abr/2022", serie: "Série A", valor: 1.04 }], ordem: ["Série A"], cores: { "Série A": "#111111" },
       legenda_linha: "Legenda da linha.", legenda: "Legenda do acumulado.",
       cartoes: [{ titulo: "Acumulado A", valor: "R$ 1,04", delta: null, positivo: null, ajuda: "" }],
     },
@@ -365,6 +365,7 @@ describe("AbaCriacaoB3 — Gerar portfólio", () => {
     expect(bloco.queryByText("Legenda da linha.")).toBeNull()
     fireEvent.click(bloco.getByRole("button", { name: "Acumulado (R$ 1)" }))
     expect(bloco.getByText("Legenda da linha.")).toBeInTheDocument()
+    expect(bloco.getByText("abr/2022")).toBeInTheDocument()
     expect(bloco.getByTestId("kpi-acumulado-0")).toHaveTextContent("R$ 1,04")
     expect(bloco.getByText("Legenda do acumulado.")).toBeInTheDocument()
     expect(bloco.queryByText("Legenda das barras.")).toBeNull()

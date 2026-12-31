@@ -198,7 +198,7 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "Bazin disponíveis) e contas que aguentam as dívidas: dívida até 2,5 vezes o "
             "patrimônio, liquidez corrente de 1 ou mais e caixa das operações positivo. "
             "Bancos, seguradoras e holdings não têm dívida e liquidez comparáveis; "
-            "entram com o mesmo desconto, lucro e 5 anos de dividendos. A ordem é a nota "
+            "entram com o mesmo desconto, lucro e dividendo pago em 5 anos ou mais. A ordem é a nota "
             "da rota: 60% desconto e 40% folga nas contas. A Selic usada é a do ano "
             "anterior à safra. De janeiro a março a lista é prévia; a carteira é refeita "
             "em abril. Os cartões mostram o que a carteira de até 20 empresas rendeu no "

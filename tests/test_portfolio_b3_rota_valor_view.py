@@ -296,7 +296,7 @@ def _carteira(setores=None, *extras) -> dict:
 def test_tela_diz_quais_bancos_entraram_so_no_detalhe_tecnico(monkeypatch):
     banco = {**_empresa("ITSA4"), "classificacao": "sem_evidencia", "margem_valor": 0.9,
              "forca_solvencia": float("nan"), "falhas_solvencia": [],
-             "criticos_ausentes": ["P_FCO"], "ROE": 0.2, "n_anos_payout": 9}
+             "criticos_ausentes": ["P_FCO"], "ROE": 0.2, "n_anos_com_dividendo": 9}
     estudo = _carteira(None, banco)
     assert estudo["financeiras"] == ["ITSA4"]
     tela, detalhes, lacunas = _desenhar_rota(monkeypatch, estudo)

@@ -79,23 +79,30 @@ def _anos_observados(df_hist: pd.DataFrame) -> list[float]:
 
 
 def leitura_da_serie(df_hist: pd.DataFrame) -> dict:
-    """Sustentabilidade média, payout mediano e nº de anos observados."""
+    """Sustentabilidade média, payout mediano, nº de anos observados e nº de
+    anos com dividendo pago.
+
+    Payout zero é ano observado, não ano pago: ``n_anos_payout`` mede cobertura
+    do dado e ``n_anos_com_dividendo`` mede pagamento.
+    """
     anos = _anos_observados(df_hist)
     n = len(anos)
+    pagos = sum(p > 0 for p in anos)
     if n < MIN_ANOS:
         return {"payout_sustentabilidade": None, "payout_mediano_hist": None,
-                "n_anos_payout": n}
+                "n_anos_payout": n, "n_anos_com_dividendo": pagos}
     notas = [sustentabilidade_do_ano(p) for p in anos]
     return {
         "payout_sustentabilidade": float(np.mean(notas)),
         "payout_mediano_hist": float(np.median(anos)),
         "n_anos_payout": n,
+        "n_anos_com_dividendo": pagos,
     }
 
 
 _COLUNAS_CONTRATO = (
     "payout_sustentabilidade", "payout_mediano_hist", "n_anos_payout",
-    "dy_sustentavel",
+    "n_anos_com_dividendo", "dy_sustentavel",
 )
 _COLUNAS_PATRIMONIAIS = ("pl_queda_com_lucro_frac", "n_pares_pl")
 
@@ -121,7 +128,7 @@ def _com_colunas_patrimoniais(df_mult: pd.DataFrame) -> pd.DataFrame:
 
 
 def _com_colunas_de_contrato(df_mult: pd.DataFrame) -> pd.DataFrame:
-    """Garante as quatro colunas do contrato de saída, mesmo sem histórico.
+    """Garante as colunas do contrato de saída, mesmo sem histórico.
 
     ``enrich_com_renda_sustentavel`` tinha saídas antecipadas que devolviam o
     quadro cru, sem estas colunas (I-3). Isso não quebrava porque o scorer
@@ -147,6 +154,7 @@ def enrich_com_renda_sustentavel(
             "payout_sustentabilidade": leitura["payout_sustentabilidade"],
             "payout_mediano_hist": leitura["payout_mediano_hist"],
             "n_anos_payout": leitura["n_anos_payout"],
+            "n_anos_com_dividendo": leitura["n_anos_com_dividendo"],
         }
     if not dados:
         return _com_colunas_de_contrato(df_mult)

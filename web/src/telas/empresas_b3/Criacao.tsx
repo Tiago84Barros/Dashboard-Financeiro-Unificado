@@ -12,7 +12,7 @@ import type { Coluna, Valor } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { GraficoBarras } from "@/kit/GraficoBarras"
 import { GraficoLinha } from "@/kit/GraficoLinha"
-import { dataCompleta, moeda, percentualFixo } from "@/lib/format"
+import { moeda, percentualFixo } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { salvarCarteiraPadraoB3 } from "@/telas/configuracoes/carteiraPadraoApi"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
@@ -429,7 +429,7 @@ function SafraASafra({ s }: { s: SafrasB3 }) {
           {soma ? (
             <>
               <GraficoLinha rotulo={g.rotulo_acumulado} categoria="categoria" formatar={moeda}
-                            dados={porCategoria(soma.pontos, (p) => dataCompleta(p.data))}
+                            dados={porCategoria(soma.pontos, (p) => p.data)}
                             series={series(soma.ordem, soma.cores, true)} />
               <p className="mt-2 text-xs" style={suave}>{soma.legenda_linha}</p>
               <Cartoes cartoes={soma.cartoes} prefixo="acumulado" />

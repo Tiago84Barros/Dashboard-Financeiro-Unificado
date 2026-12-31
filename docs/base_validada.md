@@ -188,7 +188,7 @@ with LeitorBase() as base, desviado(base, externas={...}):
 - `externas` declara o que a medição precisa e a versão não tem, com o filtro de
   data do corte. Fica em `base.externas_lidas`, gravado junto do carimbo.
 - Exemplo: `scripts/medir_rota_valor_20_b3.py`, que lê os proventos das respostas
-  da brapi coletadas até o corte.
+  da brapi coletadas até o corte e a cotação ao vivo sempre vazia (`FALSE`).
 - Não reaproveite `--cache-dir` de uma rodada feita na base viva: o arquivo
   guarda os dados dela.
 

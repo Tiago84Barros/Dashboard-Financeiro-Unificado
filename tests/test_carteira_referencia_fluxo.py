@@ -110,6 +110,15 @@ def test_nota_de_criacao_sem_carteira_nao_inventa_o_hoje():
     assert fluxo.nota_de_criacao("b3", {}, carteira=vazia)["hoje"] is None
 
 
+def test_nota_de_criacao_nao_da_percentual_com_posicao_fora_da_conta():
+    """Sem câmbio, o exterior sai das posições e os outros pesos incham."""
+    aviso = "Posições em USD sem cotação USD/BRL válida foram mantidas fora."
+    n = fluxo.nota_de_criacao("b3", {}, carteira=_carteira(
+        posicoes_excluidas=["ZZZZ"], avisos_dados=[aviso]))
+    assert n["hoje"] is None
+    assert aviso in n["detalhes"]
+
+
 def test_nota_de_criacao_usa_a_estrategia_salva():
     n = fluxo.nota_de_criacao("us", _politica(SALVA))
     assert n["classe_pct"] == 10.0 and n["origem"] == "estrategia"

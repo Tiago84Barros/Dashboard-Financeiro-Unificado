@@ -30,7 +30,7 @@ from core.estrategia.carteira_referencia import EMPRESAS_B3_MAX
 #: que não têm dívida e liquidez comparáveis. Lista fixada no estudo.
 HOLDINGS = frozenset({"ITSA3", "ITSA4", "BRAP3", "BRAP4", "BBSE3", "CXSE3"})
 
-#: Exercícios com histórico de dividendos exigidos de uma financeira.
+#: Exercícios com dividendo pago exigidos de uma financeira.
 ANOS_DIVIDENDO_MIN = 5
 
 _NOME_DO_DADO = {
@@ -74,11 +74,11 @@ def com_financeiras(tabela: pd.DataFrame,
     """A tabela da rota com as financeiras que só não tinham dado de solvência.
 
     Entra quem a rota deixou "sem evidência" e cumpre tudo: é financeira, não
-    tem nenhuma falha de solvência, lucra (ROE positivo), tem 5 anos ou mais de
-    histórico de dividendos, patrimônio não negativo e o desconto mínimo da
+    tem nenhuma falha de solvência, lucra (ROE positivo), pagou dividendo em 5
+    anos ou mais, tem patrimônio não negativo e o desconto mínimo da
     rota. A nota é a da rota. Devolve também os tickers que entraram.
     """
-    precisa = {"falhas_solvencia", "criticos_ausentes", "ROE", "n_anos_payout"}
+    precisa = {"falhas_solvencia", "criticos_ausentes", "ROE", "n_anos_com_dividendo"}
     if not precisa <= set(tabela.columns):
         return tabela, []
     def num(coluna: str) -> pd.Series:
@@ -88,7 +88,7 @@ def com_financeiras(tabela: pd.DataFrame,
         & _financeiras(tabela["Ticker"], setores)
         & tabela["falhas_solvencia"].map(lambda f: isinstance(f, list) and not f)
         & (num("ROE") > 0)
-        & (num("n_anos_payout") >= ANOS_DIVIDENDO_MIN)
+        & (num("n_anos_com_dividendo") >= ANOS_DIVIDENDO_MIN)
         & (num("margem_valor") >= rota.ValuePolicy().margem_minima)
     )
     if "Patrimonio_Negativo" in tabela:
@@ -103,7 +103,7 @@ def com_financeiras(tabela: pd.DataFrame,
         nova.at[i, "valor_score"] = rota.nota_de_valor(margem, nova.at[i, "forca_solvencia"])
         nova.at[i, "explicacao"] = (
             f"Valor justo {margem:.0%} acima do preço, com lucro e "
-            f"{int(nova.at[i, 'n_anos_payout'])} anos de histórico de dividendos. "
+            f"{int(nova.at[i, 'n_anos_com_dividendo'])} anos com dividendos pagos. "
             f"Banco, seguradora ou holding: sem medida de {falta}.")
     return nova, [_norm(t) for t in nova.loc[passa, "Ticker"]]
 

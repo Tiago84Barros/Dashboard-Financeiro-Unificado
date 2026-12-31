@@ -153,8 +153,11 @@ def pesos_no_total(itens: Iterable[tuple[str, float]], classe_pct: float
 
 
 def _hoje(carteira: Any, divisao: dict[str, float], classe: str, rotulo: str) -> str | None:
-    """Quanto do patrimônio está na classe; None sem carteira legível."""
+    """Quanto do patrimônio está na classe; None sem carteira legível ou com
+    posição fora da conta (sem câmbio), que incharia o peso das outras."""
     lida = encaixe_fluxo.carteira_lida(carteira)
+    if (lida or {}).get("posicoes_excluidas"):
+        return None
     p = cr.progresso(list((lida or {}).get("posicoes") or []), divisao)
     if p is None:
         return None
@@ -175,6 +178,8 @@ def nota_de_criacao(mercado: str, politica: dict | None, motivo: str = "",
     origem = ESTRATEGIA if salva else ESTUDO
     pct = (salva or cr.DIVISAO)[classe]
     rotulo = dict(pol.CLASSES)[classe]
+    lida = encaixe_fluxo.carteira_lida(carteira) or {}
+    fora = encaixe_fluxo.avisos_da_carteira(lida) if lida.get("posicoes_excluidas") else []
     dono = "A sua estratégia" if salva else "A divisão sugerida pelo app"
     if pct <= 0:
         texto = f"{dono} não reserva nada para {rotulo}."
@@ -188,5 +193,5 @@ def nota_de_criacao(mercado: str, politica: dict | None, motivo: str = "",
         "etfs": [{"ticker": t, "nome": cr.NOME_ETF[t], "pct_total": v}
                  for t, v in cr.etfs_no_total(pct)] if mercado == "us" and pct > 0 else [],
         "aviso": None if salva else _MOTIVOS.get(motivo),
-        "detalhes": [LIMITES[0], *([LIMITES[2]] if mercado == "us" else [])],
+        "detalhes": [LIMITES[0], *([LIMITES[2]] if mercado == "us" else []), *fora],
     }
