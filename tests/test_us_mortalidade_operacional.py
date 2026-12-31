@@ -117,16 +117,15 @@ def test_frase_operacional_completa_e_verificada_eh_selecionada() -> None:
     assert "90% não publicam" not in frase
 
 
-@pytest.mark.parametrize("medido_em,espera_verificada", [
-    (datetime.now(timezone.utc).date().isoformat(), True),
-    ((datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat(), True),
-    ((datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat(), False),
-])
+@pytest.mark.parametrize("dias,espera_verificada", [(0, True), (-1, True), (1, False)])
 def test_coorte_operacional_rejeita_somente_data_futura_utc(
-    medido_em: str, espera_verificada: bool,
+    dias: int, espera_verificada: bool,
 ) -> None:
+    # A data sai aqui, e nao no parametrize: a coleta da suite pode acontecer
+    # antes da meia-noite UTC e o teste rodar depois, e "amanha" virava hoje.
     coorte = _coorte_operacional_valida()
-    coorte["medido_em"] = medido_em
+    hoje_utc = datetime.now(timezone.utc).date()
+    coorte["medido_em"] = (hoje_utc + timedelta(days=dias)).isoformat()
     frase = frase_mortalidade({"coorte_operacional": coorte})
     assert ("NÃO VERIFICADO" not in frase) is espera_verificada
 
