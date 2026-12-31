@@ -1,4 +1,4 @@
-"""Patch 5 da web: a resposta da brapi parada vira aviso, como no Streamlit."""
+"""Qualidade das empresas na web: a resposta da brapi parada vira aviso, como no Streamlit."""
 from datetime import date, timedelta
 from types import SimpleNamespace
 
@@ -9,7 +9,7 @@ from api import empresas_b3_paineis as ep
 
 def _out():
     painel = {"empresas": [{"ticker": "AAAA3"}, {"ticker": "BBBB4"}], "qualidade": []}
-    return {"avisos": [], "rota_valor": {"painel": painel}, "lider": None}
+    return {"avisos": [], "rota_valor": {"painel": painel}}
 
 
 def _df(dias_atras):
@@ -28,3 +28,12 @@ def test_foto_velha_da_brapi_vira_aviso(monkeypatch):
     velhos = [a for a in out["avisos"] if "sem renovação" in a]
     assert len(velhos) == 1 and "AAAA3" in velhos[0]
     assert out["rota_valor"]["painel"]["qualidade"] == [{"Ticker": "AAAA3"}, {"Ticker": "BBBB4"}]
+
+
+def test_painel_da_rota_nao_tem_dominancia_nem_benchmark():
+    itens = [{"tk": "AAAA3", "nome": "A", "setor": "S", "segmento": "G",
+              "nota_rota": 70.0, "peso": 1.0, "alpha_selic": 0.0, "alpha_ew": 0.0}]
+    painel = ep.painel(itens, 2026)
+    assert set(painel) == {"pizza", "conviccao", "setores", "segmentos", "ano",
+                           "empresas", "qualidade"}
+    assert ep.painel([], 2026) is None

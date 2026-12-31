@@ -22,8 +22,8 @@ regra que a tela do Streamlit também usa. Com motivos, a gravação exige a
 mesma ciência que a caixa de confirmação da tela.
 
 A gravação da carteira B3 (**Salvar portfólio padrão** da aba 🚀 Criação de
-Portfólio, estratégia Líder de cada segmento) segue o mesmo princípio: a seção
-Líder guarda a carteira mostrada em ``api.b3_gravacao`` e o botão reenvia o
+Portfólio, rota de valor) segue o mesmo princípio: a seção da carteira guarda
+a lista mostrada em ``api.b3_gravacao`` e o botão reenvia o
 id. Os parâmetros, as métricas e a regra do botão saem de
 ``core.b3_carteira_gravacao``, a mesma da tela do Streamlit.
 
@@ -285,7 +285,7 @@ def salvar_fii(execucao: str, ciente: bool) -> dict[str, Any]:
     return {"id": model_id, "mensagem": _fgr.SALVAR_SUCESSO.format(id=model_id[:8])}
 
 
-#: A seção Líder guardou a carteira por um prazo; depois dele, gera-se de novo.
+#: A seção da carteira guardou a lista por um prazo; depois dele, gera-se de novo.
 GERE_DE_NOVO_B3 = ("A carteira desta geração não está mais guardada. Gere o "
                    "portfólio de novo antes de salvar: assim se grava a carteira "
                    "que está na tela.")
@@ -294,7 +294,7 @@ GERE_DE_NOVO_B3 = ("A carteira desta geração não está mais guardada. Gere o 
 def salvar_b3(execucao: str) -> dict[str, Any]:
     """Botão **Salvar portfólio padrão** da Criação de Portfólio B3.
 
-    ``execucao`` é o id que a seção Líder devolveu em ``salvar``. Só grava a
+    ``execucao`` é o id que a seção da carteira devolveu em ``salvar``. Só grava a
     carteira guardada daquela geração; expirada, pede para gerar de novo. Com
     a carteira inviável ou com limites relaxados, recusa como o botão
     desabilitado da tela antiga."""

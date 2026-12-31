@@ -127,7 +127,7 @@ describe("ProgressoDivisao", () => {
 
 describe("NotaDivisao", () => {
   const nota: NotaCriacao = {
-    texto: "TEXTO DA NOTA", estudo: null, aviso: null, limite: "LIMITE DA NOTA",
+    texto: "TEXTO DA NOTA", hoje: "HOJE DA NOTA", aviso: null, detalhes: ["DETALHE DA NOTA"],
     etfs: [{ ticker: "SPY", nome: "NOME", pct_total: 24 }],
   }
 
@@ -135,7 +135,9 @@ describe("NotaDivisao", () => {
     const urls = mockar(nota)
     render(<NotaDivisao mercado="us" />)
     expect(await screen.findByText("TEXTO DA NOTA")).toBeInTheDocument()
-    expect(screen.getByRole("list", { name: "Fundos de índice do estudo" })).toHaveTextContent("24,0% do patrimônio")
+    expect(screen.getByRole("list", { name: "Fundos de índice" })).toHaveTextContent("24,0% do patrimônio")
+    expect(screen.getByText("HOJE DA NOTA")).toBeInTheDocument()
+    expect(screen.queryByText("DETALHE DA NOTA")).not.toBeVisible()
     expect(urls()).toEqual(["/api/configuracoes/estrategia/divisao/criacao/us"])
   })
 

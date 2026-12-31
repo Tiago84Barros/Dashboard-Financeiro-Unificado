@@ -138,19 +138,15 @@ def test_reconstrucao_le_o_universo_historico_e_carteira_le_o_de_hoje():
     assert "_upit.incorporar_tamanho(" in src
 
 
-def test_backtest_e_safras_recebem_a_selic_sem_futuro():
+def test_backtest_recebe_a_selic_sem_futuro():
     chamadas = {}
     for no in (n for arvore in _arvores() for n in ast.walk(arvore)):
         if isinstance(no, ast.Call) and isinstance(no.func, ast.Name) \
-                and no.func.id in {"_processar_segmento", "render_safras"}:
+                and no.func.id in {"_processar_segmento"}:
             chamadas[no.func.id] = no
     proc = chamadas["_processar_segmento"]
     # 8º posicional é selic_macro.
     assert isinstance(proc.args[7], ast.Name) and proc.args[7].id == "selic_hist"
-    safras = chamadas["render_safras"]
-    kw = {k.arg: k.value for k in safras.keywords}
-    assert isinstance(kw["selic_por_ano"], ast.Name)
-    assert kw["selic_por_ano"].id == "selic_hist"
 
 
 def _hist_seg(tks: list[str], anos: range) -> dict[str, pd.DataFrame]:

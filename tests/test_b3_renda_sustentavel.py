@@ -142,8 +142,19 @@ def test_mesma_derivacao_para_as_mesmas_linhas():
 
 _COLUNAS_CONTRATO_RS = (
     "payout_sustentabilidade", "payout_mediano_hist", "n_anos_payout",
-    "dy_sustentavel",
+    "n_anos_com_dividendo", "dy_sustentavel",
 )
+
+
+def test_ano_sem_dividendo_conta_como_observado_mas_nao_como_pago():
+    """Payout zero é dado conhecido; quem exige pagamento lê a outra coluna."""
+    hist = {"ZERO3": _serie([0.0] * 5, [0.0] * 5),
+            "PAGA3": _serie([0.40, 0.0, 0.50, 0.30, 0.45], [0.05, 0.0, 0.05, 0.05, 0.05]),
+            "NOVA3": _serie([0.40])}
+    quadro = pd.DataFrame({"Ticker": list(hist), "DY": [0.0, 0.05, 0.05]})
+    out = enrich_com_renda_sustentavel(quadro, hist).set_index("Ticker")
+    assert list(out["n_anos_payout"]) == [5, 5, 1]
+    assert list(out["n_anos_com_dividendo"]) == [0, 4, 1]
 
 
 def test_enrich_preserva_quadro_sem_historico():

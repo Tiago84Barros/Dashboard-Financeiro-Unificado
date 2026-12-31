@@ -170,6 +170,28 @@ Conferência e leituras correm numa só transação `REPEATABLE READ` somente
 leitura: a rotina que grava no meio não separa o que foi conferido do que foi
 lido. Feche com `base.fechar()` ou use `with LeitorBase() as base:`.
 
+### Medição que roda o código do app
+
+A medição que refaz uma aba usa os carregadores do app, e eles consultam as
+tabelas vivas pelo nome. `core/base_validada/desvio.py` troca cada tabela pela
+fonte congelada enquanto o bloco dura:
+
+```python
+from core.base_validada.desvio import desviado
+
+with LeitorBase() as base, desviado(base, externas={...}):
+    medir()
+```
+
+- Tabela fora da versão, consulta a outro banco e escrita são recusadas. A
+  recusa derruba a medição no fim do bloco, mesmo que o app a tenha engolido.
+- `externas` declara o que a medição precisa e a versão não tem, com o filtro de
+  data do corte. Fica em `base.externas_lidas`, gravado junto do carimbo.
+- Exemplo: `scripts/medir_rota_valor_20_b3.py`, que lê os proventos das respostas
+  da brapi coletadas até o corte e a cotação ao vivo sempre vazia (`FALSE`).
+- Não reaproveite `--cache-dir` de uma rodada feita na base viva: o arquivo
+  guarda os dados dela.
+
 ### Tabelas incluídas em 20/12
 
 A `base_2026-12-18` tinha só preços, proventos e macro mensal. A régua B3

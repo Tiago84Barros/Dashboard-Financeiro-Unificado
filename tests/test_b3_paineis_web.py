@@ -9,7 +9,7 @@ def test_distribuicao_preserva_sobra_e_distingue_quantidade_de_peso():
     carteira = [{"tk": "AAAA3", "setor": "A", "peso": .25},
                 {"tk": "BBBB4", "setor": "A", "peso": .125},
                 {"tk": "CCCC3", "setor": "B", "peso": .5}]
-    p = diagnosticos(carteira, [], False)
+    p = diagnosticos(carteira)
     assert p["pizza"] == [{"nome": "B", "valor": 50}, {"nome": "A", "valor": 37.5},
                           {"nome": "Não alocado", "valor": 12.5}]
     assert p["setores"][0] == {"nome": "A", "valor": 2}
@@ -22,16 +22,11 @@ def test_sem_pizza_quando_peso_invalido(peso):
     assert distribuicao([{"tk": "AAAA3", "peso": peso}]) == []
 
 
-def test_dominancia_e_regua_da_lider_so_usam_selecionadas():
-    itens = [{"tk": "AAAA3"}, {"tk": "BBBB4"}]
-    resultados = [{"lideres_rows": [{"ticker": "AAAA3", "Ano": ano} for ano in [2024, 2025, 2025]],
-                   "score_rows": [{"ticker": tk, "Ano": ano, "Score_Ajustado": nota}
-                                  for tk, ano, nota in [("AAAA3", 2024, 99), ("AAAA3", 2025, 1),
-                                                        ("BBBB4", 2025, 3), ("CCCC3", 2025, 70)]]}]
-    dados = diagnosticos(itens, resultados, False)
-    assert dados["dominancia"][0]["anos"] == [2024, 2025]
-    assert dados["conviccao"] == [{"nome": "BBBB4", "valor": pytest.approx(100)},
-                                 {"nome": "AAAA3", "valor": 0}]
+def test_regua_usa_a_nota_da_rota_da_maior_para_a_menor():
+    dados = diagnosticos([{"tk": "AAAA3", "nota_rota": 40.0}, {"tk": "BBBB4", "nota_rota": 90.0},
+                          {"tk": "CCCC3", "nota_rota": None}])
+    assert dados["conviccao"] == [{"nome": "BBBB4", "valor": 90.0}, {"nome": "AAAA3", "valor": 40.0}]
+    assert "dominancia" not in dados and "benchmark" not in dados  # mediam a líder
 
 
 def test_qualidade_unidades_e_ausencias():

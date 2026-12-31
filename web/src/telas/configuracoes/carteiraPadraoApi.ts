@@ -52,8 +52,8 @@ export interface RespostaSalvarFII { id: string; mensagem: string }
 export const salvarCarteiraPadraoFII = (execucao: string, ciente: boolean) =>
   postarJson<RespostaSalvarFII>(`${BASE}/fii/salvar`, { execucao, ciente })
 
-/** 💾 Salvar portfólio padrão (B3, estratégia Líder): só o id que a geração devolveu em
- *  `lider.salvar`. A API grava a carteira que ela mesma guardou daquela geração e recusa a
+/** 💾 Salvar portfólio padrão (B3, rota de valor): só o id que a geração devolveu em
+ *  `rota_valor.salvar`. A API grava a carteira que ela mesma guardou daquela geração e recusa a
  *  inviável ou com limites relaxados; nada da carteira sai daqui. */
 export const salvarCarteiraPadraoB3 = (execucao: string) =>
   postarJson<RespostaRestaurar>(`${BASE}/b3/salvar`, { execucao })

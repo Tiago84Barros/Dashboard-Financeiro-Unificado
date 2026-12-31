@@ -6,6 +6,7 @@ import { useDados } from "@/hooks/useDados"
 import { Avisos } from "@/kit/Avisos"
 import { BaixarJson } from "@/kit/BaixarJson"
 import { Carregando, FalhaAoCarregar } from "@/kit/CarregaDados"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { GraficoDispersao } from "@/kit/GraficoDispersao"
 import { GraficoPizza } from "@/kit/GraficoPizza"
 import { KpiCard } from "@/kit/KpiCard"
@@ -109,6 +110,7 @@ export function AbaCriacao() {
       <Avisos avisos={spec?.avisos ?? []} />
       {spec && <NotaDivisao mercado="us" />}
       {spec && <SecaoCarteiraEstudo s={spec.estudo} aoSalvar={() => setSalvas((n) => n + 1)} />}
+      {spec && <DetalhesTecnicos detalhes={spec.detalhes} />}
       {estado.tipo === "carregando" && <div className="mt-4"><Carregando /></div>}
       {estado.tipo === "erro" && <div className="mt-4"><FalhaAoCarregar mensagem={estado.mensagem} recarregar={recarregar} /></div>}
       {spec && (
@@ -195,7 +197,6 @@ function PainelPerfil({ spec, perfil, erro, aplicar }: {
           Aplicar perfil
         </button>
       </div>
-      {medido?.ressalva && <p className="mt-1 text-xs" style={{ color: "var(--cor-alerta)" }}>{medido.ressalva}</p>}
       {perfil.personalizado && <p className="mt-2 text-sm" style={suave}>{perfil.personalizado}</p>}
       {perfil.alertas.length > 0 && (
         <ul className="mt-2 space-y-1 text-sm" aria-label="Alertas do perfil" style={{ color: "var(--cor-alerta)" }}>
@@ -445,7 +446,7 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
 
 const pctInteiro = (v: Valor) => `${Number(v).toFixed(0)}%`
 
-/** Os três fundos de índice do estudo, prontos para salvar. Fica antes da criação com
+/** Os três fundos de índice, prontos para salvar. Fica antes da criação com
  *  empresas e não muda nada nela. */
 function SecaoCarteiraEstudo({ s, aoSalvar }: { s: CarteiraEstudoUS; aoSalvar: () => void }) {
   const salvar = useAcaoEditor(aoSalvar)
@@ -462,9 +463,6 @@ function SecaoCarteiraEstudo({ s, aoSalvar }: { s: CarteiraEstudoUS; aoSalvar: (
       <div className="mt-2">
         <Tabela rotulo={s.titulo} colunas={colunas} linhas={s.tabela} idLinha={(l) => l.ticker} />
       </div>
-      <ul className="mt-2 list-disc rounded-md border p-2 pl-6 text-sm" style={caixa}>
-        {s.limites.map((l) => <li key={l}>{l}</li>)}
-      </ul>
       <div className="mt-3 space-y-2">
         <button type="button" title={s.salvar.ajuda} disabled={salvar.ocupado}
                 onClick={() => void salvar.rodar(salvarCarteiraEstudoUS)}

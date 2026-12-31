@@ -88,206 +88,67 @@
     },
     {
       "nome": "Carteira-modelo",
-      "resumo": "Monta automaticamente uma carteira de FIIs",
-      "explicacao": "No topo, a escolha do método de criação: Seleção integrada (o padrão), Diversificada por liquidez ou Lista do estudo (10 fundos). Na seleção integrada, você define suas preferências e clica em Rodar seleção de FIIs para o app montar uma carteira diversificada de fundos. Antes do clique, a aba mostra só os ajustes. Mostra por que cada fundo entrou ou saiu, riscos, desempenho passado e um chat, e permite salvar a carteira.",
+      "resumo": "Carteira de FIIs: até 10 fundos",
+      "explicacao": "Monta uma carteira só, de até 10 fundos, com o mesmo peso. Não há método para escolher nem ajuste para preencher. Depois de montar, dá para salvar a carteira e pedir uma sugestão de aporte.",
       "so_admin": false,
-      "fonte": "views/fiis.py:2042 (botão em :2094, montagem em :2108)",
+      "fonte": "views/fiis.py (_tab_carteira); web/src/telas/fiis/Carteira.tsx",
       "filhos": [
         {
           "nome": "Globo dos lugares",
           "resumo": "Mostra no planeta onde estão os nomes",
           "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra os fundos no estado onde cada um tem mais imóveis, pela lista de imóveis do Status Invest e da brapi. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
           "so_admin": false,
-          "fonte": "web: web/src/telas/fiis/Carteira.tsx e CarteiraIntegrada.tsx -> web/src/kit/GloboEmpresas.tsx -> api/telas/globo.py"
+          "fonte": "web: web/src/telas/fiis/Carteira.tsx -> web/src/kit/GloboEmpresas.tsx -> api/telas/globo.py"
         },
         {
           "nome": "🧩 Onde este portfólio entra no seu patrimônio",
           "resumo": "Quanto do patrimônio cabe aos FIIs",
-          "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para FIIs ou, sem estratégia concluída, quanto a divisão dos estudos reserva (20%). O portfólio criado aqui divide só essa parte, não o patrimônio todo. Lembra também que o estudo usou 10 fundos; com mais fundos na lista, a parte de cada um diminui. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
+          "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para FIIs ou, sem estratégia concluída, a divisão sugerida pelo app (20%), e quanto está lá hoje. O portfólio criado aqui divide só essa parte, não o patrimônio todo. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
           "so_admin": false,
           "fonte": "views/estrategia_referencia.py; na web, web/src/telas/investimentos/NotaDivisao.tsx",
           "filhos": []
         },
         {
-          "nome": "Método de criação",
-          "resumo": "Seleção integrada, Diversificada por liquidez ou Lista do estudo",
-          "explicacao": "Botões de escolha no topo da aba. Seleção integrada é o padrão e mostra tudo o que vem abaixo. Diversificada por liquidez e Lista do estudo (10 fundos) trocam a aba por regras simples, descritas nos dois itens seguintes.",
-          "so_admin": false,
-          "fonte": "views/fiis.py:2047"
-        },
-        {
-          "nome": "Diversificada por liquidez",
-          "resumo": "Os fundos mais negociados, com o mesmo peso",
-          "explicacao": "Regra simples, sem previsão. O app ordena os fundos pela liquidez média de 12 meses, a maior primeiro, e desempata pelo código. Depois dá o mesmo peso aos 20 primeiros (quantidade ajustável). Só entram fundos com a liquidez e o histórico mínimos. O fundo que passaria do teto por fundo, administrador, tipo, segmento, inquilino ou devedor é pulado, e o próximo da fila entra. A tela diz que a regra não prevê juros, não tem portão de mercado, não busca renda alta e não promete bater o IFIX. Medida nas safras de 2020 a 2025, a regra rendeu 2,4 pontos por ano abaixo do IFIX. A lista é revista uma vez por ano.",
-          "so_admin": false,
-          "fonte": "views/fiis.py:2190 (regra em core/fii_metodo_liquidez.py)",
-          "filhos": [
-            {
-              "nome": "Critérios e tetos",
-              "resumo": "Quantidade, liquidez, histórico e limites",
-              "explicacao": "Quantidade-alvo de fundos (20), liquidez mínima por dia (R$ 1 milhão), histórico mínimo (24 meses) e os tetos em porcentagem da carteira. Os valores iniciais são os mesmos da seleção integrada. O teto por fundo começa em 10%.",
-              "so_admin": false,
-              "fonte": "views/fiis.py:2152"
-            },
-            {
-              "nome": "Montar carteira por liquidez",
-              "resumo": "Botão que aplica a regra",
-              "explicacao": "Nada é calculado antes do clique. Se você mudar um ajuste depois, a carteira mostrada continua a anterior e a tela avisa.",
-              "so_admin": false,
-              "fonte": "views/fiis.py:2204"
-            },
-            {
-              "nome": "Resultado",
-              "resumo": "Carteira completa, incompleta ou inviável",
-              "explicacao": "Faixa verde quando a carteira fecha com todos os fundos. Faixa amarela quando ela só fecha com menos fundos que o alvo, com o motivo. Faixa vermelha quando ela não fecha sem passar de algum teto: nesse caso, nenhum peso é gerado e a tela diz que o teto não foi afrouxado. Abaixo vêm a tabela da carteira, com a posição de cada fundo na fila e a origem da liquidez, e a data da próxima revisão, contada do dia da montagem. A lista fica fixa desde o clique: uma vitrine nova não a troca sozinha. Se a vitrine ainda não traz a liquidez de 12 meses, a fila usa a liquidez diária que o app escolhe fundo a fundo (fita da B3 ou cadastro), e a tela avisa quantos fundos vêm de cada origem.",
-              "so_admin": false,
-              "fonte": "views/fiis.py:2226"
-            },
-            {
-              "nome": "Controles de concentração",
-              "resumo": "Quais tetos foram aplicados e quais ficaram sem dados",
-              "explicacao": "Tabela com cada teto, a situação (ativo, sem dados ou não se aplica), a cobertura entre os fundos elegíveis e a cobertura na carteira escolhida. Teto sem dado suficiente não é aplicado e aparece como sem dados. Se poucos fundos da carteira têm o dado, o teto também vira sem dados, porque a carteira não consegue provar que o cumpre. A gestora aparece sempre como sem dados: o app só tem o administrador do fundo. Seções que abrem ao clicar listam os fundos pulados por teto e os que ficaram fora dos critérios, com o motivo.",
-              "so_admin": false,
-              "fonte": "views/fiis.py:2274"
-            },
-            {
-              "nome": "Sugestão de aporte",
-              "resumo": "Como repartir um aporte, só com compras",
-              "explicacao": "Você digita o valor do aporte. O app lê os seus FIIs na Carteira e reparte o valor entre os fundos da lista que estão abaixo do peso-alvo, sem passar do alvo. Nunca sugere venda: fundos que você tem e que estão fora da lista ficam como estão. Se a sua carteira não puder ser lida, não há sugestão.",
-              "so_admin": false,
-              "fonte": "views/fiis.py:2367"
-            },
-            {
-              "nome": "Salvar a carteira por liquidez",
-              "resumo": "Mesma publicação da seleção integrada",
-              "explicacao": "Usa o mesmo botão Salvar carteira-modelo. Antes, a tela lista os motivos de cautela: a regra foi medida contra o IFIX nas safras de 2020 a 2025 e rendeu 2,4 pontos por ano abaixo dele, e tetos sem dados não foram aplicados. O botão só libera depois de você marcar que entendeu. Carteira inviável não pode ser salva.",
-              "so_admin": false,
-              "fonte": "views/fiis.py:2307"
-            }
-          ]
-        },
-        {
-          "nome": "Lista do estudo (10 fundos)",
-          "resumo": "Até 10 fundos que pagaram todo mês, do maior dividendo para o menor",
-          "explicacao": "É a parte de fundos imobiliários do estudo da divisão 30/20/40/10. O app escolhe até 10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo 3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses, custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo muito acima dos outros fica de fora. Quando faltam fundos, a tela diz que o estudo pôs o resto num fundo de índice do IFIX. A lista pode ser salva depois de marcar que você sabe que a regra é aceitável, não provada. É revista uma vez por ano.",
+          "nome": "Montar a carteira",
+          "resumo": "Botão que aplica a regra dos 10 fundos",
+          "explicacao": "Nada é calculado antes do clique e não há ajuste para preencher. O app escolhe até 10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo 3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses, custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo muito acima dos outros fica de fora. No site o botão se chama Gerar portfólio. O método e os limites ficam guardados como detalhe técnico, fora da tela.",
           "so_admin": false,
           "fonte": "views/fiis.py (regra em core/fii_lista_estudo.py)"
         },
         {
-          "nome": "Preferências da seleção",
-          "resumo": "Regras e cenário que definem a carteira",
-          "explicacao": "Quadro com os ajustes que mudam toda a carteira, divididos em duas seções que abrem ao clicar.",
+          "nome": "Carteira de FIIs",
+          "resumo": "Carteira completa ou incompleta, com os fundos e os pesos",
+          "explicacao": "Mostra quantos fundos passaram, se a carteira está completa e a tabela com dividendo de 12 meses, preço sobre patrimônio, meses com renda e peso de cada um. Quando faltam fundos, a tela diz que a parte que falta pode ir para um fundo de índice do IFIX. Abaixo vem a data da próxima revisão, uma vez por ano. A carteira fica fixa até lá.",
           "so_admin": false,
-          "fonte": "views/fiis.py:1933 (controles em :1255)",
-          "filhos": [
-            {
-              "nome": "Carteira e elegibilidade",
-              "resumo": "Quantidade de fundos, limites e filtros",
-              "explicacao": "Já vem aberta. Número máximo de fundos, peso máximo por fundo, liquidez mínima, histórico mínimo, renda recorrente mínima, maior queda tolerada, penalidade para fundos que oscilam juntos, exigir P/VP abaixo de 1 e filtros opcionais para fundos de imóveis (regiões, número de imóveis).",
-              "so_admin": false,
-              "fonte": "views/fiis.py:1260"
-            },
-            {
-              "nome": "Cenário macroeconômico e estresse",
-              "resumo": "Selic, inflação e choques simulados",
-              "explicacao": "Campos de Selic, IPCA e variação da Selic, já preenchidos com valores observados quando existem, mais choques de vacância e de calote. Também define quanto o histórico econômico influencia os pesos.",
-              "so_admin": false,
-              "fonte": "views/fiis.py:1303"
-            }
-          ]
+          "fonte": "views/fiis.py; web/src/telas/fiis/Carteira.tsx"
         },
         {
-          "nome": "Rodar seleção de FIIs",
-          "resumo": "Botão principal que monta a carteira",
-          "explicacao": "Ao clicar, o app aplica os filtros, pontua os fundos e calcula os pesos com os ajustes escolhidos acima. Se você mudar algum ajuste depois, a carteira mostrada continua a anterior e a tela avisa que é preciso rodar de novo.",
+          "nome": "Sugestão de aporte",
+          "resumo": "Como repartir um aporte, só com compras",
+          "explicacao": "Você digita o valor do aporte. O app lê os seus FIIs na Carteira e reparte o valor entre os fundos da lista que estão abaixo do peso-alvo, sem passar do alvo. Nunca sugere venda: fundos que você tem e que estão fora da lista ficam como estão. Se a sua carteira não puder ser lida, não há sugestão.",
           "so_admin": false,
-          "fonte": "views/fiis.py:1985"
+          "fonte": "views/fiis.py (_sugestao_de_aporte_liquidez)"
         },
         {
-          "nome": "Resultado da seleção",
-          "resumo": "Exigência cedida, trocas e diagnóstico",
-          "explicacao": "Começa pelo resultado da carteira. Quando os filtros precisaram ser afrouxados para diversificar, um cartão diz qual exigência foi cedida. Quando houver trocas, a seção Inteligência dos Ativos — vetos e substituições abre ao clicar. Se nenhum fundo passar nos filtros, aparecem os motivos de exclusão e um diagnóstico. No site, a lista de motivos de exclusão só aparece nesse caso.",
+          "nome": "Salvar carteira-modelo",
+          "resumo": "Grava a carteira para o Dashboard e o Portfólio Global",
+          "explicacao": "Um botão só. Antes, você marca que entendeu. A carteira salva passa a ser usada no Dashboard Geral e no Portfólio Global.",
           "so_admin": false,
-          "fonte": "views/fiis.py:2028 (cessão em :2087, fora em :495, trocas em :2231, diagnóstico em :2253)"
+          "fonte": "views/fiis.py (_render_save_portfolio)"
         },
         {
-          "nome": "Carteira apta à publicação / Rascunho não publicável",
-          "resumo": "Diz se a carteira já pode ser salva",
-          "explicacao": "Cartões de prontidão e confiança dos dados, seguidos de uma faixa verde (Carteira apta à publicação) ou amarela (Rascunho não publicável). Só uma carteira apta pode ser salva.",
+          "nome": "Inteligência dos Ativos na carteira-modelo salva (ativa)",
+          "resumo": "Trocas registradas na carteira já salva",
+          "explicacao": "Mostra os vetos e substituições feitos quando a carteira atualmente salva foi criada, que pode ser diferente da carteira montada acima. Só aparece se já existe carteira salva.",
           "so_admin": false,
-          "fonte": "views/fiis.py:2293"
+          "fonte": "views/fiis.py:2573"
         },
         {
-          "nome": "Ativos selecionados",
-          "resumo": "Cartões dos fundos e indicadores gerais",
-          "explicacao": "Um cartão por fundo, com peso, tipo, nota, renda recorrente e P/VP; Ver detalhes abre os demais dados, como confiança e liquidez. Há também cartões com número de fundos, P/VP médio, número efetivo de fundos (quantos fundos de mesmo peso dariam a mesma diversificação) e confiança média.",
+          "nome": "Histórico e restauração da Carteira-modelo",
+          "resumo": "Volte a uma carteira salva antes",
+          "explicacao": "Seção que abre ao clicar, só quando existem versões antigas. Escolha a versão, confirme e clique para restaurar.",
           "so_admin": false,
-          "fonte": "views/fiis.py:2388 (cartões em :2397)"
-        },
-        {
-          "nome": "Correlação entre os FIIs selecionados",
-          "resumo": "Quais fundos oscilam juntos",
-          "explicacao": "Mapa de cores que mostra quais fundos da carteira costumam subir e cair ao mesmo tempo, o que reduz a diversificação. Azul indica menor correlação e rosa, maior; a legenda traz a média entre os pares. Sem dois fundos com 12 meses em comum, a tela mostra só o aviso, sem o mapa. Aparece também na tela web.",
-          "so_admin": false,
-          "fonte": "core/fii_carteira_integrada.py (mapa_de_correlacao); views/fiis.py (_render_portfolio_correlation)"
-        },
-        {
-          "nome": "Cenários estruturais",
-          "resumo": "Efeito de cenários e mistura por tipo",
-          "explicacao": "Cartões com o impacto estimado de cenários econômicos na carteira (não são previsões) e, ao lado, a composição da carteira por tipo de fundo.",
-          "so_admin": false,
-          "fonte": "views/fiis.py:2444"
-        },
-        {
-          "nome": "Por que estes FIIs avançaram para a seleção",
-          "resumo": "Ficha explicando cada escolha",
-          "explicacao": "Cartões, em duas colunas, explicando por que cada fundo entrou: posição no ranking, pontos fortes e cuidados.",
-          "so_admin": false,
-          "fonte": "views/fiis.py:2468"
-        },
-        {
-          "nome": "Retrospectiva da seleção vs. mercado",
-          "resumo": "Como a seleção teria rendido contra o IFIX",
-          "explicacao": "Cartões comparando o retorno anual da seleção com o IFIX e com o conjunto dos fundos, e o gráfico Risco × número de fundos, que mostra como o risco cai ao adicionar fundos, com a volatilidade do IFIX tracejada. Os cartões só aparecem com 6 meses em comum; sem histórico para a curva, a tela mostra só o aviso. Aparece também na tela web, sem os textos de explicação.",
-          "so_admin": false,
-          "fonte": "core/fii_carteira_integrada.py (retrospectiva_vs_mercado, curva_de_risco); views/fiis.py (_render_portfolio_history_diagnostics)"
-        },
-        {
-          "nome": "Tire dúvidas sobre os FIIs e a seleção",
-          "resumo": "Chat com a IA sobre a carteira",
-          "explicacao": "Caixa de conversa com respostas curtas, em tabela quando os números pedem comparação. A conversa recomeça quando a seleção ou o cenário muda. Só funciona quando a IA está configurada. Os fundos citados na pergunta chegam com os pregões diários recentes da bolsa.",
-          "so_admin": false,
-          "fonte": "views/fiis.py:1008; core/pregoes_recentes.py"
-        },
-        {
-          "nome": "Publicação da carteira-modelo",
-          "resumo": "Salvar a carteira e ver versões antigas",
-          "explicacao": "Explica que a carteira salva passa a ser usada no Dashboard Geral e no Portfólio Global e diz qual carteira está no banco hoje e se ela é a montada acima. Na tela antiga, lista os motivos quando a carteira não passa nos gates da metodologia; no site, essa lista não aparece. Traz o botão principal da aba e, quando existirem, as informações da carteira já salva e das versões anteriores. No site não há a frase da carteira no banco.",
-          "so_admin": false,
-          "fonte": "views/fiis.py:2614",
-          "filhos": [
-            {
-              "nome": "Salvar carteira-modelo",
-              "resumo": "Grava a carteira para o Dashboard e o Portfólio Global",
-              "explicacao": "Salva a carteira montada. Se ela não passou nos gates da metodologia, o botão só libera depois de você marcar que sabe disso, e a carteira fica gravada como salva sem aprovação da metodologia.",
-              "so_admin": false,
-              "fonte": "views/fiis.py:2666"
-            },
-            {
-              "nome": "Inteligência dos Ativos na carteira-modelo salva (ativa)",
-              "resumo": "Trocas registradas na carteira já salva",
-              "explicacao": "Mostra os vetos e substituições feitos quando a carteira atualmente salva foi criada, que pode ser diferente da carteira montada acima. Só aparece se já existe carteira salva.",
-              "so_admin": false,
-              "fonte": "views/fiis.py:2573"
-            },
-            {
-              "nome": "Histórico e restauração da Carteira-modelo",
-              "resumo": "Volte a uma carteira salva antes",
-              "explicacao": "Seção que abre ao clicar, só quando existem versões antigas. Escolha a versão, confirme e clique para restaurar.",
-              "so_admin": false,
-              "fonte": "views/fiis.py:2600"
-            }
-          ]
+          "fonte": "views/fiis.py:2600"
         }
       ]
     },

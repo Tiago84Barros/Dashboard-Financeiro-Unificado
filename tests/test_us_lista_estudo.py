@@ -30,7 +30,7 @@ def test_payload_tem_os_fundos_e_os_pesos_do_estudo():
     assert sum(i["weight"] for i in p["items"]) == pytest.approx(1.0)
     assert p["params"]["metodo"] == le.METODO_ID
     assert p["params"]["ano_compra"] == 2026
-    assert p["name"] == "Fundos de índice do estudo 2026"
+    assert p["name"] == "Fundos de índice 2026"
 
 
 def test_payload_passa_pela_normalizacao_da_gravacao():
@@ -43,12 +43,20 @@ def test_secao_mostra_parte_da_carteira_e_do_patrimonio():
     assert s["tabela"][0] == {"ticker": "SPY", "nome": cr.NOME_ETF["SPY"],
                               "carteira_pct": 60.0, "patrimonio_pct": 24.0}
     assert [linha["patrimonio_pct"] for linha in s["tabela"]] == [24.0, 8.0, 8.0]
-    assert s["limites"] == list(le.LIMITES)
+    assert "limites" not in s
     assert s["salvar"]["botao"] and s["salvar"]["ajuda"]
 
 
-def test_limites_dizem_que_nao_e_prova():
-    assert any("não provada" in t for t in le.LIMITES)
+def test_texto_visivel_so_diz_o_que_comprar():
+    visivel = " ".join([le.TITULO, le.LEGENDA, le.NOTA_CARTAO, le.SALVAR_BOTAO, le.SALVAR_AJUDA,
+                        le.payload()["name"], str(le.secao())]).lower()
+    for proibido in ("estudo", "provada", "ic 95", "p-valor"):
+        assert proibido not in visivel
+
+
+def test_o_limite_vai_para_os_detalhes_e_a_ia_continua_avisada():
+    assert any("não provada" in t for t in le.DETALHES_TECNICOS)
+    assert "estudo" in le.AVISO_IA
 
 
 def test_rotulo_do_fundo_atravessa_a_traducao_de_setor():
@@ -100,6 +108,8 @@ def test_tela_streamlit_mostra_os_fundos_e_salva(monkeypatch):
 
     monkeypatch.setattr(usm, "save_us_portfolio_model", gravar)
     monkeypatch.setattr(tela, "_mostrar_carteira_us_salva", lambda simbolos: None)
+    registrados: list[str] = []
+    monkeypatch.setattr(tela, "detalhe_tecnico", lambda texto, **k: registrados.append(texto))
 
     def app():
         from views.empresas_americanas import _render_carteira_estudo_us
@@ -109,7 +119,10 @@ def test_tela_streamlit_mostra_os_fundos_e_salva(monkeypatch):
     assert not at.exception
     assert any(le.TITULO in m.value for m in at.markdown)
     assert list(at.dataframe[0].value["Fundo"]) == ["SPY", "IEFA", "IEMG"]
-    assert all(t in at.info[0].value for t in le.LIMITES)
+    assert not at.info
+    visivel = " ".join(e.value for e in [*at.markdown, *at.caption]).lower()
+    assert "estudo" not in visivel and "provada" not in visivel
+    assert all(t in " ".join(registrados) for t in le.DETALHES_TECNICOS)
     at.button(key="us_estudo_salvar").click().run()
     assert not at.exception
     assert feitas == [le.payload()]

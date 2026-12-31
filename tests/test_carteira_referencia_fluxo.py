@@ -7,7 +7,7 @@ from core.estrategia import aporte_tempo_fluxo as at_fluxo
 from core.estrategia import carteira_referencia as cr
 from core.estrategia import carteira_referencia_fluxo as fluxo
 from core.estrategia import carteira_referencia_llm as llm
-from core.estrategia import encaixe_llm
+from core.estrategia import encaixe_fluxo, encaixe_llm
 
 
 def _pos(ticker, label, valor, moeda="BRL"):
@@ -86,6 +86,44 @@ def test_nota_de_criacao_usa_o_estudo_sem_estrategia(mercado, pct):
     n = fluxo.nota_de_criacao(mercado, {})
     assert n["classe_pct"] == pct and n["origem"] == "estudo"
     assert bool(n["etfs"]) is (mercado == "us")
+
+
+@pytest.mark.parametrize("mercado", ["b3", "fii", "us"])
+def test_nota_de_criacao_so_traz_o_util_e_manda_o_limite_aos_detalhes(mercado):
+    n = fluxo.nota_de_criacao(mercado, {}, carteira=_carteira())
+    assert "limite" not in n and "estudo" not in n
+    visivel = " ".join([n["texto"], n["hoje"] or "", *(e["nome"] for e in n["etfs"])]).lower()
+    for proibido in ("estudo", "provada", "estratégia desta tela", "lista do estudo"):
+        assert proibido not in visivel
+    assert fluxo.LIMITES[0] in n["detalhes"]
+
+
+@pytest.mark.parametrize("mercado,hoje", [("b3", "50%"), ("fii", "10%"), ("us", "0%")])
+def test_nota_de_criacao_diz_quanto_esta_hoje(mercado, hoje):
+    n = fluxo.nota_de_criacao(mercado, {}, carteira=_carteira())
+    assert n["hoje"].startswith(f"Hoje: {hoje} do patrimônio")
+
+
+def test_nota_de_criacao_sem_carteira_nao_inventa_o_hoje():
+    assert fluxo.nota_de_criacao("b3", {})["hoje"] is None
+    vazia = {"data_source": "real", "posicoes": []}
+    assert fluxo.nota_de_criacao("b3", {}, carteira=vazia)["hoje"] is None
+
+
+def test_nota_de_criacao_nao_da_percentual_com_posicao_fora_da_conta():
+    """Sem câmbio, o exterior sai das posições e os outros pesos incham."""
+    aviso = "Posições em USD sem cotação USD/BRL válida foram mantidas fora."
+    n = fluxo.nota_de_criacao("b3", {}, carteira=_carteira(
+        posicoes_excluidas=["ZZZZ"], avisos_dados=[aviso]))
+    assert n["hoje"] is None
+    assert aviso in n["detalhes"]
+
+
+@pytest.mark.parametrize("mercado", ["b3", "fii", "us"])
+def test_nota_de_criacao_nao_trata_a_demonstracao_como_a_carteira_da_pessoa(mercado):
+    n = fluxo.nota_de_criacao(mercado, {}, carteira=_carteira(data_source="mock"))
+    assert n["hoje"] is None
+    assert encaixe_fluxo.DEMONSTRACAO in n["detalhes"]
 
 
 def test_nota_de_criacao_usa_a_estrategia_salva():

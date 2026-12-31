@@ -20,7 +20,6 @@ const spec: CriacaoSpec = {
     colunas: { ticker: "Fundo", nome: "O que reúne", carteira_pct: "Parte da carteira", patrimonio_pct: "Parte do patrimônio total" },
     tabela: [{ ticker: "FND1", nome: "Fundo de teste um", carteira_pct: 70, patrimonio_pct: 28 },
              { ticker: "FND2", nome: "Fundo de teste dois", carteira_pct: 30, patrimonio_pct: 12 }],
-    limites: ["Regra não provada (teste)."],
     salvar: { botao: "💾 Salvar os fundos do estudo", ajuda: "Grava os fundos do estudo." },
   },
   titulo: "🚀 Criação de Portfólio — EUA",
@@ -37,8 +36,8 @@ const spec: CriacaoSpec = {
     { chave: "historico", rotulo: "Usar histórico", tipo: "booleano", padrao: false, ajuda: null, exige_historico: true },
   ],
   perfis: [
-    { nome: "Equilibrado", resumo: "Resumo equilibrado.", valores: { modo: "a", n: 10 }, evidencias: ["Evidência **um**."], ressalva: null },
-    { nome: "Concentrado", resumo: "Resumo concentrado.", valores: { modo: "b", n: 5 }, evidencias: [], ressalva: "Ressalva de teste." },
+    { nome: "Equilibrado", resumo: "Resumo equilibrado.", valores: { modo: "a", n: 10 } },
+    { nome: "Concentrado", resumo: "Resumo concentrado.", valores: { modo: "b", n: 5 } },
   ],
   valores: { modo: "a", n: 10, teto: false, teto_valor: 0.2, historico: false },
   perfil: perfilPadrao,
@@ -229,7 +228,7 @@ describe("AbaCriacao", () => {
       render(<AbaCriacao />)
       const secao = await screen.findByRole("region", { name: spec.estudo.titulo })
       expect(within(secao).getByRole("row", { name: /FND1.*70%.*28%/ })).toBeInTheDocument()
-      expect(within(secao).getByText("Regra não provada (teste).")).toBeInTheDocument()
+      expect(within(secao).queryByRole("list")).not.toBeInTheDocument()
       fireEvent.click(within(secao).getByRole("button", { name: spec.estudo.salvar.botao }))
       expect(await within(secao).findByRole("status")).toHaveTextContent("Fundos salvos (teste).")
       expect(corpos).toEqual([{}])
@@ -308,7 +307,7 @@ describe("AbaCriacao", () => {
     render(<AbaCriacao />)
     await abrirOpcoes()
     fireEvent.change(await screen.findByLabelText("Perfil"), { target: { value: "Concentrado" } })
-    expect(screen.getByText("Ressalva de teste.")).toBeInTheDocument()
+    expect(screen.queryByText("Ressalva de teste.")).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Aplicar perfil" }))
     expect(screen.getByLabelText("Modo")).toHaveValue("b")
     expect(screen.getByLabelText("Número de empresas")).toHaveValue(5)

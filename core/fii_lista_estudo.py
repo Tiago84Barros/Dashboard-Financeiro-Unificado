@@ -41,8 +41,8 @@ from core.fii_metodo_liquidez import proxima_revisao
 from core.fii_safras_carteira import chave_do_segmento
 
 METODO_ID = "fii_lista_estudo_v1"
-METODO_NOME = f"Lista do estudo ({FUNDOS} fundos)"
-SUBTITULO = f"Lista do estudo: até {FUNDOS} fundos"
+METODO_NOME = f"Carteira de FIIs ({FUNDOS} fundos)"
+SUBTITULO = f"Carteira de FIIs: até {FUNDOS} fundos"
 
 LEVE_LIQUIDEZ_MIN = 300_000.0
 LEVE_HISTORICO_MIN = 24
@@ -68,14 +68,16 @@ LIMITES: tuple[str, ...] = (
 )
 RESTRICAO = ("regra aceitável, não provada: foi escolhida depois de olhar o passado e ainda "
              "não tem teste com dados novos")
+#: Método e limites: não vão para a tela; as telas os registram em Restrições.
+TEXTO_TECNICO: tuple[str, ...] = (TEXTO_METODO, *LIMITES, RESTRICAO)
 
 
 FALHA_RENDIMENTOS = {
     "titulo": "Os rendimentos dos fundos não foram lidos",
-    "texto": ("Sem eles não dá para saber quem pagou todo mês, e a lista não foi montada. "
+    "texto": ("Sem eles não dá para saber quem pagou todo mês, e a carteira não foi montada. "
               "Nenhum fundo foi reprovado por isso. Tente de novo em alguns minutos."),
     "detalhe": "Leitura dos rendimentos dos FIIs (market.dividends): falhou ou voltou vazia."}
-ROTULO_STATUS = {"completa": "Lista completa", "incompleta": "Lista incompleta",
+ROTULO_STATUS = {"completa": "Carteira completa", "incompleta": "Carteira incompleta",
                  "inviavel": "Nenhum fundo passou"}
 
 
@@ -161,7 +163,7 @@ def _regra() -> dict[str, Any]:
 
 
 def montar_lista(linhas: Iterable[dict], meses: Mapping[str, int]) -> dict[str, Any]:
-    """A lista do estudo com o quadro de hoje. Não levanta por falta de fundo:
+    """A carteira de até 10 fundos com o quadro de hoje. Não levanta por falta de fundo:
     ``status`` diz ``completa``, ``incompleta`` ou ``inviavel``."""
     linhas = [dict(linha) for linha in linhas]
 
@@ -196,8 +198,8 @@ def montar_lista(linhas: Iterable[dict], meses: Mapping[str, int]) -> dict[str, 
 
     n = len(escolhidos)
     if n and n < FUNDOS:
-        avisos.append(f"Só {n} fundos passaram na regra, de {FUNDOS}. No estudo, a parte que "
-                      "falta vai para um fundo de índice do IFIX.")
+        avisos.append(f"Só {n} fundos passaram na regra, de {FUNDOS}. A parte que falta "
+                      "pode ir para um fundo de índice do IFIX.")
     pesos = {_ticker(linha): 1.0 / n for linha in escolhidos}
     return {
         "metodo": METODO_ID, "regra": _regra(),
@@ -252,6 +254,6 @@ def textos_resultado(resultado: Mapping[str, Any], formacao: date,
         "texto_status": (f"{len(resultado['pesos'])} fundos com o mesmo peso."
                          if resultado["pesos"] else "Nenhum peso foi gerado."),
         "lista_status": list(resultado["motivos_inviavel"] or resultado["avisos"]),
-        "revisao": (f"Próxima revisão da lista: **{revisao.strftime('%d/%m/%Y')}**. Até lá, a "
-                    "lista não muda; só os aportes reequilibram.") if resultado["pesos"] else None,
+        "revisao": (f"Próxima revisão da carteira: **{revisao.strftime('%d/%m/%Y')}**. Até lá, a "
+                    "carteira não muda; só os aportes reequilibram.") if resultado["pesos"] else None,
     }

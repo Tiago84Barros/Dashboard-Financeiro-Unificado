@@ -181,14 +181,12 @@ def test_registrar_aviso_ancoragem_so_guarda_quando_ha():
     assert log == {"avisos_ancoragem": {"CCCC3": "37% sem lastro"}}
 
 
-def test_tela_mostra_os_avisos_do_portao():
+def test_o_portao_guarda_o_aviso_do_titular_e_do_substituto():
     # A regra do portão mora no core desde a migração para a web: o aviso é
-    # guardado para o titular e para o substituto, e a tela o mostra.
+    # guardado para o titular e para o substituto. A tela B3 do Streamlit não
+    # roda mais o portão (a carteira é a rota de valor, sem LLM).
     regra = (_RAIZ / "core" / "b3_lider_selecao.py").read_text(encoding="utf-8")
     assert regra.count("registrar_aviso_ancoragem(log,") == 2
-    fonte = (_RAIZ / "views" / "portfolio_b3.py").read_text(encoding="utf-8")
-    assert "avaliador=_quali_avaliar_cached" in fonte
-    assert 'quali_log.get("avisos_ancoragem")' in fonte
 
 
 # ── 4. Túnel pela relevância e release fora ──────────────────────────────

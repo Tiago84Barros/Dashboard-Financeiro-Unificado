@@ -69,8 +69,7 @@ def test_streamlit_grava_so_no_clique(monkeypatch):
     assert not botoes
 
 
-@pytest.mark.parametrize("rota", ["_rota_rota_valor", "_rota_nota_fatores"])
-def test_as_duas_rotas_oferecem_salvar(rota):
+def test_a_carteira_da_tela_oferece_salvar():
     arvore = ast.parse((RAIZ / "views" / "portfolio_b3.py").read_text(encoding="utf-8"))
-    no = next(n for n in arvore.body if isinstance(n, ast.FunctionDef) and n.name == rota)
+    no = next(n for n in arvore.body if isinstance(n, ast.FunctionDef) and n.name == "_rota_rota_valor")
     assert "_render_salvar_pesos_iguais" in ast.unparse(no)

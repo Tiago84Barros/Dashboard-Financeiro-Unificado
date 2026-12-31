@@ -148,34 +148,9 @@ def distribuicao(itens):
             sorted(setores.items(), key=lambda x: -x[1])]
 
 
-def diagnosticos(itens, resultados, rota):
-    """Convicção de 0 a 100, dominância em anos distintos e contagens por grupo."""
-    selecionados = {p["tk"] for p in itens}
-    anos = defaultdict(set)
-    scores = {}
-    ultimo = None
-    for r in resultados:
-        for linha in r.get("lideres_rows", []):
-            tk, ano = linha.get("ticker"), _numero(linha.get("Ano"))
-            if tk in selecionados and ano is not None:
-                anos[tk, linha.get("SETOR"), linha.get("SEGMENTO")].add(int(ano))
-        if rota:
-            continue
-        for linha in r.get("score_rows", []):
-            ano = _numero(linha.get("Ano"))
-            if ano is None or (ultimo is not None and ano < ultimo):
-                continue
-            if ano != ultimo:
-                scores.clear()
-                ultimo = ano
-            tk, nota = linha.get("ticker"), _numero(linha.get("Score_Ajustado"))
-            if tk in selecionados and nota is not None:
-                scores[tk] = max(nota, scores.get(tk, nota))
-    if rota:
-        scores = {p["tk"]: p["nota_rota"] for p in itens if _numero(p.get("nota_rota")) is not None}
-    elif scores:
-        menor, maior = min(scores.values()), max(scores.values())
-        scores = {tk: (v - menor) / (maior - menor + 1e-9) * 100 for tk, v in scores.items()}
+def diagnosticos(itens):
+    """Setores por peso, nota da rota por papel e contagens por grupo."""
+    notas = {p["tk"]: p["nota_rota"] for p in itens if _numero(p.get("nota_rota")) is not None}
 
     def contagem(chave, limite=None):
         grupos = Counter(p[chave] for p in itens if p.get(chave))
@@ -184,11 +159,6 @@ def diagnosticos(itens, resultados, rota):
     return {
         "pizza": distribuicao(itens),
         "conviccao": [{"nome": k, "valor": v} for k, v in
-                      sorted(scores.items(), key=lambda x: (-x[1], x[0]))],
-        "dominancia": [{"ticker": tk, "setor": setor, "segmento": seg, "anos": sorted(datas)}
-                       for (tk, setor, seg), datas in sorted(anos.items(), key=lambda x: -len(x[1]))],
+                      sorted(notas.items(), key=lambda x: (-x[1], x[0]))],
         "setores": contagem("setor"), "segmentos": contagem("segmento", 12),
-        "benchmark": [{"ticker": p["tk"], "segmento": p.get("segmento"), "setor": p.get("setor"),
-                       "rank": _numero(p.get("rank_score")), "selic": _numero(p.get("alpha_selic")),
-                       "iguais": _numero(p.get("alpha_ew"))} for p in itens],
     }

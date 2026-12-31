@@ -28,14 +28,16 @@ METODO_ID = "fundos_indice_estudo_v1"
 #: Setor gravado nos itens. É por ele que a leitura reconhece o fundo.
 SETOR = "Fundo de índice"
 
-TITULO = "📚 Carteira do estudo: três fundos de índice"
+TITULO = "📚 Três fundos de índice para comprar"
 
 LEGENDA = (
-    "Para fora do Brasil, o estudo comprou três fundos de índice (ETFs) no lugar "
-    "de empresas escolhidas uma a uma. Cada fundo reúne centenas de empresas."
+    "Para a parte fora do Brasil, compre estes três fundos de índice (ETFs), nas "
+    "partes da tabela. Cada um reúne centenas de empresas. São negociados em dólar."
 )
 
-LIMITES: tuple[str, ...] = (
+#: Limites da escolha. Não vão para a tela: a Streamlit registra em Restrições e
+#: a web leva em ``detalhes``.
+DETALHES_TECNICOS: tuple[str, ...] = (
     "A escolha é aceitável, não provada: o estudo não mostrou que ela ganha do "
     "mercado com segurança.",
     "Os fundos são negociados em dólar. O valor em reais sobe e desce com o câmbio.",
@@ -53,8 +55,7 @@ SALVAR_AJUDA = (
     "lugar da carteira ativa. A anterior fica guardada no histórico."
 )
 
-NOTA_CARTAO = ("Os três fundos de índice do estudo da divisão 30/20/40/10. "
-               "É uma escolha aceitável, não provada.")
+NOTA_CARTAO = "Três fundos de índice para a parte do patrimônio fora do Brasil."
 
 AVISO_IA = (
     "ATENÇÃO: esta carteira tem só fundos de índice (ETFs), escolhidos pelo "
@@ -73,7 +74,6 @@ def tabela() -> list[dict[str, Any]]:
 def secao() -> dict[str, Any]:
     """O bloco pronto para a tela, igual no Streamlit e na web."""
     return {"titulo": TITULO, "legenda": LEGENDA, "colunas": dict(COLUNAS), "tabela": tabela(),
-            "limites": list(LIMITES),
             "salvar": {"botao": SALVAR_BOTAO, "ajuda": SALVAR_AJUDA}}
 
 
@@ -86,7 +86,7 @@ def payload(hoje: date | None = None) -> dict[str, Any]:
                   for t, pct in ETFS],
         "params": {"metodo": METODO_ID, "ano_compra": ano},
         "metrics": {"num_items": len(ETFS)},
-        "name": f"Fundos de índice do estudo {ano}",
+        "name": f"Fundos de índice {ano}",
     }
 
 

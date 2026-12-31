@@ -181,7 +181,6 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/chat/casa-financiada/mensagem",
                                 "/api/chat/controle-financeiro/limpar",
                                 "/api/chat/controle-financeiro/mensagem",
-                                "/api/chat/empresas-b3/criacao/rodar-com-portao",
                                 "/api/chat/imoveis-dividas/limpar",
                                 "/api/chat/imoveis-dividas/mensagem",
                                 "/api/chat/inteligencia/fit/{ticker}/leitura",

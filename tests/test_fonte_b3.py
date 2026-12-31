@@ -522,7 +522,6 @@ def test_resultado_gerado_com_o_armazem_nao_avisa(monkeypatch):
 
 
 @pytest.mark.parametrize("chave, view, funcao, avaliador", [
-    ("pb3_intel_cache", "views.portfolio_b3", "_intel_avaliar_cached", "veredito.avaliar_acao_b3"),
     ("pb3_quali_cache", "views.portfolio_b3", "_quali_avaliar_cached", "avaliar_para_selecao"),
     ("fii_intel_cache", "views.fiis", "_intel_avaliar_fii", "veredito.avaliar_ativo"),
     ("us_intel_cache", "views.empresas_americanas", "_intel_avaliar_us", "veredito.avaliar_ativo"),

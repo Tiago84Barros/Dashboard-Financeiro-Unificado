@@ -85,7 +85,7 @@ def render_preview(mode="partial", history=True, llm=True, falha_llm=False):
         st.markdown(view._CSS, unsafe_allow_html=True)
         st.title("Carteira-modelo · Seleção de FIIs")
         st.caption("VALIDAÇÃO LOCAL — fundos, preços e resposta de IA sintéticos.")
-        view._tab_carteira(pd.DataFrame())
+        view._selecao_integrada(pd.DataFrame())
 
 
 if __name__ == "__main__":

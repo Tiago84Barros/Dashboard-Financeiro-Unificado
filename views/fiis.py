@@ -240,12 +240,13 @@ def render(show_header: bool = True) -> None:
             "🏬",
             metadados=[
                 ("Validação", fii_tela.rotulo_validacao(validation_applicable)),
-                # FII-02: o selo acima atesta o protocolo e a média positiva,
-                # não a significância. O IC do excesso fica ao lado no cabeçalho.
-                ("Excesso vs IFIX", _metadado_do_excesso(validation)),
             ],
         )
-        st.caption(INTERVALO_95_EXCESSO_IFIX)
+        # FII-02: o selo acima atesta o protocolo e a média positiva, não a
+        # significância. O excesso e o intervalo ficam em Restrições.
+        detalhe_tecnico(
+            f"Excesso vs IFIX: {_metadado_do_excesso(validation)}. "
+            f"{INTERVALO_95_EXCESSO_IFIX}", codigo="fii.excesso_ifix")
 
     with st.spinner("Carregando snapshot auditável de FIIs…"):
         inputs = _mr.load_fii_methodology_inputs()
@@ -1214,26 +1215,19 @@ def _tab_busca(df: pd.DataFrame) -> None:
 
 # ── Tab 3: Carteira-modelo ────────────────────────────────────────────────────
 
-_MODO_INTEGRADO = "Seleção integrada"
-_MODOS_DE_CRIACAO = (_MODO_INTEGRADO, _fml.METODO_NOME, _fle.METODO_NOME)
-
-
 def _tab_carteira(ranked: pd.DataFrame) -> None:
-    # Três modos de criação lado a lado. O padrão continua sendo a seleção
-    # integrada; a regra diversificada por liquidez é a decisão de 30/11/2026
-    # (ordenar por liquidez e repartir em pesos iguais, sem previsão de juros,
-    # portão de mercado nem promessa de bater o IFIX). Medida depois como
-    # hipótese 4, ficou abaixo do IFIX; a tela diz isso. O terceiro é a regra
-    # dos 10 fundos do estudo da divisão 30/20/40/10 (30/12/2026).
-    modo = st.radio("Método de criação", _MODOS_DE_CRIACAO, horizontal=True,
-                    key="fii_carteira_modo")
+    # Uma carteira só, a de até 10 fundos (pedido de 30/12/2026: manter como
+    # padrão a escolhida e tirar da criação os outros métodos).
     estrategia_referencia.nota("fii")
-    if modo == _fml.METODO_NOME:
-        _carteira_por_liquidez()
-        return
-    if modo == _fle.METODO_NOME:
-        _carteira_do_estudo()
-        return
+    _carteira_do_estudo()
+
+
+def _selecao_integrada(ranked: pd.DataFrame) -> None:
+    """A seleção integrada, que saiu da tela de criação em 30/12/2026.
+
+    Nenhuma tela chama esta função. Ela fica porque as carteiras salvas com
+    este método, a API e o conteúdo dos chats ainda usam o mesmo motor.
+    """
     st.subheader("Preferências da seleção")
     st.markdown(_info_card_html(
         # FII-07: o card dizia "v6.7" fixo enquanto a metodologia era a
@@ -1308,72 +1302,27 @@ def _assinatura_dos_controles() -> tuple:
     ))
 
 
-# ── Modo "Diversificada por liquidez" ────────────────────────────────────────
-
-#: A montagem fica guardada na sessão desde o clique: a lista é o alvo até a
-#: próxima revisão, e não pode mudar sozinha a cada rerun quando a vitrine é
-#: republicada. Guarda o resultado, a data da montagem e a da vitrine.
-_CHAVE_MONTAGEM_LIQUIDEZ = "fii_liq_montagem"
-_CHAVE_ASSINATURA_LIQUIDEZ = "fii_liq_assinatura_rodada"
+# ── A carteira de até 10 fundos (``core.fii_lista_estudo``) ──────────────────
 
 #: Origem do preço de cada posição (``cotacao_fonte`` de ``get_carteira``).
 _ROTULO_COTACAO = _fcl.ROTULO_COTACAO
+#: A regra por liquidez não é mais oferecida na tela; a API ainda a lê daqui.
 _O_QUE_A_REGRA_NAO_FAZ = _fcl.O_QUE_A_REGRA_NAO_FAZ
 _ROTULO_STATUS = _fcl.ROTULO_STATUS
 
 
-def _assinatura_liquidez() -> tuple:
-    return tuple(sorted(
-        (chave, repr(valor)) for chave, valor in st.session_state.items()
-        if str(chave).startswith("fii_liq_cfg_")
-    ))
-
-
-def _controles_regra_liquidez() -> _fml.RegraDiversificada | None:
-    """Parâmetros da regra, com os padrões dos presets da seleção integrada."""
-    padrao = _fml.RegraDiversificada()
-    st.markdown("**Critérios operacionais** (decidem quem pode entrar, não o retorno)")
-    c1, c2, c3 = st.columns(3)
-    n_alvo = c1.number_input(
-        "Quantidade-alvo de fundos", min_value=1, max_value=60,
-        value=padrao.n_alvo, step=1, key="fii_liq_cfg_n_alvo",
-        help="Pesos-alvo iguais: cada fundo recebe 1/N da carteira.")
-    liquidez_mi = c2.number_input(
-        "Liquidez mínima (R$ milhões por dia)", min_value=0.0, max_value=100.0,
-        value=padrao.liquidez_minima / 1e6, step=0.1, format="%.1f",
-        key="fii_liq_cfg_liquidez")
-    historico = c3.number_input(
-        "Histórico mínimo (meses)", min_value=0, max_value=240,
-        value=padrao.historico_minimo_meses, step=1, key="fii_liq_cfg_historico")
-    st.markdown("**Tetos de concentração** (% da carteira)")
-    tetos = st.columns(6)
-    campos = _fcl.CAMPOS_TETO
-    valores: dict[str, float] = {}
-    for coluna, (campo, rotulo) in zip(tetos, campos):
-        valores[campo] = coluna.number_input(
-            rotulo, min_value=1, max_value=100,
-            value=int(round(100 * getattr(padrao, campo))), step=1,
-            key=f"fii_liq_cfg_{campo}") / 100.0
-    try:
-        return _fml.RegraDiversificada(
-            n_alvo=int(n_alvo), liquidez_minima=float(liquidez_mi) * 1e6,
-            historico_minimo_meses=int(historico), **valores)
-    except ValueError as exc:
-        st.error(f"Parâmetro inválido: {exc}")
-        return None
-
-
+#: A montagem fica guardada na sessão desde o clique: a carteira é o alvo até a
+#: próxima revisão, e não muda sozinha quando a vitrine é republicada.
 _CHAVE_MONTAGEM_ESTUDO = "fii_estudo_montagem"
 
 
 def _carteira_do_estudo() -> None:
     st.subheader(_fle.SUBTITULO)
-    st.markdown(_info_card_html(_fle.METODO_NOME, _fle.TEXTO_METODO, accent="#00C896"),
-                unsafe_allow_html=True)
-    st.info("\n".join(f"- {limite}" for limite in _fle.LIMITES))
-    if st.button("🚀 Montar a lista do estudo", type="primary", key="fii_estudo_rodar"):
+    detalhe_tecnico(" ".join(_fle.TEXTO_TECNICO), codigo="fii.carteira_10_metodo")
+    if st.button("🚀 Montar a carteira", type="primary", key="fii_estudo_rodar"):
         inputs = _mr.load_fii_methodology_inputs()
         if _falha_de_leitura_da_vitrine(inputs):
+            _descartar_montagem()
             return
         _aviso_de_idade_da_vitrine(inputs)
         hoje = date.today()
@@ -1381,7 +1330,7 @@ def _carteira_do_estudo() -> None:
             resultado = _fle.montar_da_vitrine(
                 inputs.to_dict("records"), _mr.load_fii_rendimentos, hoje)
         except _fle.RendimentosIndisponiveis:
-            st.session_state.pop(_CHAVE_MONTAGEM_ESTUDO, None)
+            _descartar_montagem()
             falha = _fle.FALHA_RENDIMENTOS
             detalhe_tecnico(falha["detalhe"], codigo="fii.rendimentos_falha_leitura")
             st.markdown(_info_card_html(falha["titulo"], falha["texto"], accent="#FC5C7D"),
@@ -1396,6 +1345,11 @@ def _carteira_do_estudo() -> None:
         _mostrar_resultado_estudo(montagem)
 
 
+def _descartar_montagem() -> None:
+    st.session_state.pop(_CHAVE_MONTAGEM_ESTUDO, None)
+    st.session_state.pop("fii_port", None)
+
+
 def _mostrar_resultado_estudo(montagem: dict) -> None:
     resultado = montagem["resultado"]
     textos = _fle.textos_resultado(
@@ -1407,7 +1361,10 @@ def _mostrar_resultado_estudo(montagem: dict) -> None:
     mostrar(f"**{textos['rotulo_status']}**: {textos['texto_status']}"
             + "".join(f"\n- {item}" for item in textos["lista_status"]))
     if not resultado["pesos"]:
+        st.session_state.pop("fii_port", None)
         return
+    # A carteira que a aba de desempenho lê.
+    st.session_state["fii_port"] = dict(resultado["pesos"])
     st.dataframe(pd.DataFrame([{
         "Ordem": item["posicao"], "Ticker": item["ticker"], "Nome": item["nome"] or "—",
         "Tipo": item["tipo"], "Segmento": item["segmento"] or "sem dado",
@@ -1425,139 +1382,7 @@ def _mostrar_resultado_estudo(montagem: dict) -> None:
                              data_formacao=montagem["data_formacao"]),
         key="fii_save_model_estudo",
         motivos=_fgr.motivos_estudo(resultado),
-    )
-
-
-def _carteira_por_liquidez() -> None:
-    st.subheader(f"Carteira {_fml.METODO_NOME.lower()}")
-    st.markdown(_info_card_html(
-        _fml.METODO_NOME,
-        _fcl.TEXTO_METODO,
-        accent="#00C896",
-    ), unsafe_allow_html=True)
-    st.info(_O_QUE_A_REGRA_NAO_FAZ)
-    with st.container(border=True):
-        regra = _controles_regra_liquidez()
-
-    rodar = st.button("🚀 Montar carteira por liquidez", type="primary",
-                      key="fii_liq_rodar", disabled=regra is None)
-    if rodar and regra is not None:
-        # Só o clique lê a vitrine e monta. Uma vitrine republicada depois não
-        # troca a lista em silêncio: o alvo é o desta montagem até a revisão.
-        inputs = _mr.load_fii_methodology_inputs()
-        if _falha_de_leitura_da_vitrine(inputs):
-            return
-        _aviso_de_idade_da_vitrine(inputs)
-        st.session_state[_CHAVE_MONTAGEM_LIQUIDEZ] = {
-            "resultado": _fml.montar_carteira(inputs.to_dict("records"), regra),
-            "data_formacao": date.today().isoformat(),
-            "snapshot_as_of": str(inputs.attrs.get("snapshot_as_of") or ""),
-        }
-        st.session_state[_CHAVE_ASSINATURA_LIQUIDEZ] = _assinatura_liquidez()
-    montagem = st.session_state.get(_CHAVE_MONTAGEM_LIQUIDEZ)
-    if montagem is None:
-        st.info("Ajuste os critérios acima e clique **🚀 Montar carteira por "
-                "liquidez**.")
-        return
-    if st.session_state.get(_CHAVE_ASSINATURA_LIQUIDEZ) != _assinatura_liquidez():
-        st.info("Os critérios mudaram desde a última montagem. A carteira abaixo "
-                "ainda é a anterior; clique no botão para atualizá-la.")
-    _mostrar_resultado_liquidez(montagem)
-
-
-def _mostrar_resultado_liquidez(montagem: dict) -> None:
-    resultado = montagem["resultado"]
-    status = resultado["status"]
-    formacao = date.fromisoformat(montagem["data_formacao"])
-    st.subheader("Resultado")
-    st.caption(
-        f"Fila ordenada por **{resultado['medida_rotulo']}** · "
-        f"{resultado['n_elegiveis']} de {resultado['n_universo']} fundos passaram "
-        f"nos critérios operacionais · montada em {formacao.strftime('%d/%m/%Y')} "
-        f"com a vitrine de {montagem['snapshot_as_of'] or 'data não informada'}")
-    if resultado.get("aviso_medida"):
-        st.warning(resultado["aviso_medida"])
-
-    if status == "inviavel":
-        st.error(
-            f"**{_ROTULO_STATUS[status]}.** Nenhum peso foi gerado.\n\n"
-            + "\n".join(f"- {motivo}" for motivo in resultado["motivos_inviavel"])
-            + "\n\nPara montar, mude os critérios ou os tetos acima, sabendo o "
-            "que cada mudança afrouxa.")
-    elif status == "incompleta":
-        st.warning(f"**{_ROTULO_STATUS[status]}.**\n\n"
-                   + "\n".join(f"- {aviso}" for aviso in resultado["avisos"]
-                               if aviso != resultado.get("aviso_medida")))
-    else:
-        st.success(f"**{_ROTULO_STATUS[status]}**: {len(resultado['pesos'])} "
-                   "fundos com o mesmo peso, todos os tetos ativos respeitados.")
-        outros = [a for a in resultado["avisos"] if a != resultado.get("aviso_medida")]
-        if outros:
-            st.warning("\n".join(f"- {aviso}" for aviso in outros))
-
-    if resultado["carteira"]:
-        tabela = pd.DataFrame([{
-            "Posição na fila": item["posicao"],
-            "Ticker": item["ticker"],
-            "Nome": item.get("nome") or "—",
-            "Tipo": item.get("tipo") or "sem dado",
-            "Segmento": item.get("segmento") or "sem dado",
-            "Administrador": item.get("administrador") or "sem dado",
-            "Liquidez (R$ mi/dia)": item["liquidez"] / 1e6,
-            "Origem da liquidez": item.get("origem_liquidez") or "não informada",
-            "Peso-alvo (%)": 100 * item["peso"],
-        } for item in resultado["carteira"]])
-        st.dataframe(tabela, hide_index=True, width="stretch", column_config={
-            "Liquidez (R$ mi/dia)": st.column_config.NumberColumn(format="%.2f"),
-            "Peso-alvo (%)": st.column_config.NumberColumn(format="%.1f"),
-        })
-        revisao = _fml.proxima_revisao(formacao, resultado["regra"]["revisao_meses"])
-        st.caption(f"Próxima revisão da lista: **{revisao.strftime('%d/%m/%Y')}** "
-                   "(anual, contada da montagem). Até lá, a lista não muda; só os "
-                   "aportes reequilibram. Nesta tela, a lista fica fixa enquanto a "
-                   "sessão durar; salve a carteira-modelo para guardá-la até a "
-                   "revisão.")
-
-    st.markdown("**Controles de concentração**")
-    st.dataframe(pd.DataFrame([{
-        "Controle": controle["rotulo"],
-        "Teto": "—" if controle.get("teto") is None
-        else f"{100 * controle['teto']:.0f}%",
-        "Situação": controle["situacao"],
-        "Cobertura": "—" if controle.get("cobertura") is None
-        else f"{100 * controle['cobertura']:.0f}%",
-        "Cobertura na carteira": "—" if controle.get("cobertura_carteira") is None
-        else f"{100 * controle['cobertura_carteira']:.0f}%",
-        "Observação": controle.get("motivo") or "",
-    } for controle in resultado["controles"]]), hide_index=True, width="stretch")
-    sem_dados = [c["rotulo"] for c in resultado["controles"]
-                 if c["situacao"] == "sem dados"]
-    if sem_dados:
-        st.caption("Sem dados: " + ", ".join(sem_dados) + ". Esses tetos não "
-                   "foram aplicados, e a carteira não afirma cumpri-los.")
-
-    if resultado["pulados_por_teto"]:
-        with st.expander(f"Pulados por teto ({len(resultado['pulados_por_teto'])})"):
-            st.dataframe(pd.DataFrame([{
-                "Ticker": item["ticker"], "Motivo": item["motivo"],
-                "Liquidez (R$ mi/dia)": item["liquidez"] / 1e6,
-            } for item in resultado["pulados_por_teto"]]), hide_index=True,
-                width="stretch")
-    if resultado["excluidos"]:
-        with st.expander("Fora dos critérios operacionais "
-                         f"({len(resultado['excluidos'])})"):
-            st.dataframe(pd.DataFrame([{
-                "Ticker": item["ticker"], "Motivo": item["motivo"],
-            } for item in resultado["excluidos"]]), hide_index=True, width="stretch")
-
-    if not resultado["pesos"]:
-        return
-    _sugestao_de_aporte_liquidez(resultado["pesos"])
-    _render_save_portfolio(
-        *_fgr.payload_liquidez(resultado, snapshot_as_of=montagem["snapshot_as_of"],
-                               data_formacao=montagem["data_formacao"]),
-        key="fii_save_model_liquidez",
-        motivos=_fgr.motivos_liquidez(resultado),
+        mostrar_motivos=False,
     )
 
 
@@ -2125,7 +1950,8 @@ def motivos_do_bloqueio_de_publicacao() -> list[str]:
 
 
 def _render_save_portfolio(port: list[dict], params: dict, metrics: dict,
-                           *, key: str, motivos: list[str] | None = None) -> None:
+                           *, key: str, motivos: list[str] | None = None,
+                           mostrar_motivos: bool = True) -> None:
     """Oferece a mesma persistência para qualquer método de seleção.
 
     Até 08/11/2026 o botão ficava desabilitado sempre que um gate reprovava,
@@ -2138,6 +1964,9 @@ def _render_save_portfolio(port: list[dict], params: dict, metrics: dict,
     ``publication_blockers`` em ``params_json``. A integridade estrutural
     (tickers, pesos, releitura pós-gravação) continua bloqueando em
     ``core.fii_portfolio_model.save_fii_portfolio_model``.
+
+    ``mostrar_motivos=False`` (carteira de 10 fundos) não escreve os motivos na
+    tela; a ciência continua pedida e eles continuam gravados no modelo.
     """
     st.markdown("---")
     # Métodos sem os gates da seleção integrada passam os próprios motivos:
@@ -2149,7 +1978,7 @@ def _render_save_portfolio(port: list[dict], params: dict, metrics: dict,
         st.markdown(_info_card_html(
             _fgr.TITULO_PUBLICACAO, _fgr.TEXTO_PUBLICACAO, accent="#F6C90E",
         ), unsafe_allow_html=True)
-        if motivos:
+        if motivos and mostrar_motivos:
             st.warning(
                 f"**{_fgr.TITULO_MOTIVOS}**\n\n"
                 + "\n".join(f"- {motivo}" for motivo in motivos)

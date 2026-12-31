@@ -67,9 +67,8 @@ class Preset:
 PRESETS: dict[str, Preset] = {
     RECOMENDADO: Preset(
         nome=RECOMENDADO,
-        resumo="Diversificação protegida por tetos, sem filtros que estrangulam "
-               "o universo. Foi a única combinação verificada sem conflito "
-               "entre restrições.",
+        resumo="Empresas de R$ 1 bilhão ou mais, com ações fáceis de comprar e "
+               "vender. É a configuração usada na medição da carteira.",
         valores={
             "pb3_criterio_aprov2": "Econômico (Brasil)",
             "pb3_thr_selic_hist": 15.0,
@@ -98,8 +97,8 @@ PRESETS: dict[str, Preset] = {
     ),
     CONSERVADOR: Preset(
         nome=CONSERVADOR,
-        resumo="Menos exposição ao ciclo industrial/commodities e exigência de "
-               "retorno acima do risco-livre. Carteira menor por construção.",
+        resumo="Só empresas maiores (R$ 2 bilhões ou mais) e muito negociadas. "
+               "A lista de candidatas fica menor.",
         valores={
             "pb3_criterio_aprov2": "Econômico (Brasil)",
             "pb3_thr_selic_hist": 20.0,
@@ -124,8 +123,8 @@ PRESETS: dict[str, Preset] = {
     ),
     AMPLO: Preset(
         nome=AMPLO,
-        resumo="Universo máximo para EXPLORAR o que o motor enxerga. Sem tetos "
-               "de concentração — não use para decidir alocação.",
+        resumo="Sem filtro de tamanho nem de negociação. Serve para explorar, "
+               "não para decidir a compra.",
         valores={
             "pb3_criterio_aprov2": "Econômico (Brasil)",
             "pb3_thr_selic_hist": 10.0,
@@ -158,51 +157,13 @@ PRESETS: dict[str, Preset] = {
 # configuração atual cai no caso — para o usuário saber que foi a calibragem,
 # não o mercado, que mudou o resultado.
 def avaliar_configuracao(valores: dict) -> list[str]:
-    """Alertas sobre configurações com custo conhecido. Nunca bloqueia."""
+    """Alertas sobre configurações com custo conhecido. Nunca bloqueia.
+
+    Só os controles que mudam a carteira da aba, que é a rota de valor. Os
+    alertas do motor por segmento (critério, tetos, resiliência, piso) saíram
+    em 30/12/2026 com os controles deles.
+    """
     alertas: list[str] = []
-    criterio = str(valores.get("pb3_criterio_aprov2") or "")
-    if criterio and not criterio.startswith("Econômico"):
-        alertas.append(
-            f"O critério “{criterio}” aprovou **zero segmentos** na varredura "
-            "sobre o universo real. Com mediana de 3 empresas por segmento, o "
-            "teste não tem poder para aprovar nada — use-o como diagnóstico, "
-            "não para montar carteira.")
-
-    if valores.get("pb3_resiliencia"):
-        spread = float(valores.get("pb3_roic_spread") or 0.0)
-        if spread >= 3.0:
-            alertas.append(
-                f"Exigir ROIC acima da Selic por {spread:g} p.p. cortou a "
-                "carteira de 10 para 6 ativos na medição, e penaliza utilities "
-                "(20% passam) mais que cíclicas (27%) — concessão limita "
-                "retorno contábil por desenho regulatório.")
-
-    if float(valores.get("pb3_thr_selic_hist") or 0) >= 25.0:
-        alertas.append(
-            "Margem de 25% ou mais vs Selic reduziu a carteira para 7 ativos "
-            "na medição. Exigência alta encolhe a diversificação.")
-
-    teto_setor = int(valores.get("pb3_teto_setor") or 100)
-    teto_ciclico = int(valores.get("pb3_teto_ciclico") or 100)
-    if teto_setor >= 100 and teto_ciclico >= 100:
-        alertas.append(
-            "Sem teto setorial nem de ciclo: nada impede a carteira de "
-            "concentrar num único fator de risco. Foi assim que uma carteira "
-            "real saiu 100% cíclica.")
-    if teto_setor <= 25 and teto_ciclico <= 50:
-        alertas.append(
-            "Tetos de 25% por setor e 50% para cíclicos são difíceis de "
-            "satisfazer juntos — se conflitarem, o app avisa em vez de violar "
-            "em silêncio.")
-
-    if "pb3_piso_qualidade" in valores and not valores.get("pb3_piso_qualidade"):
-        alertas.append(
-            "Piso absoluto de qualidade DESLIGADO: a carteira volta a aceitar o "
-            "líder do segmento seja ele qual for. No universo real há **103 "
-            "empresas** com sinal conclusivo de FCO negativo, patrimônio "
-            "negativo ou endividamento fora de faixa — e o líder de um segmento "
-            "pode ser uma delas.")
-
     # Negociabilidade: o piso é uma escolha sobre TAMANHO DE POSIÇÃO, não sobre
     # qualidade da empresa, e o padrão do controle está calibrado para bolso
     # institucional. Com aporte de R$ 1.000/mês, um papel que gira R$ 700 mil
@@ -234,8 +195,8 @@ def avaliar_configuracao(valores: dict) -> list[str]:
 
     if int(valores.get("pb3_min_empresas") or 5) <= 2:
         alertas.append(
-            "Grupo mínimo baixo cria segmentos com 1–2 empresas, onde nenhuma "
-            "medida de poder preditivo é calculável.")
+            "Grupo mínimo baixo compara cada empresa com só uma ou duas do "
+            "mesmo segmento. A comparação fica fraca.")
     return alertas
 
 

@@ -210,7 +210,7 @@ function Disponiveis({ base, aoResponder }: { base: DisponiveisFii | null; aoRes
 
 /**
  * Tela 🏬 Seleção de FIIs: só leitura. Cabeçalho comum e as abas 📋 FIIs Disponíveis (7a), 🔎 Busca de ativo (7b)
- * 💼 Carteira-modelo (7c1, 7c2) e 🧠 Avaliação de Portfólio;
+ * 💼 Carteira-modelo (7c1) e 🧠 Avaliação de Portfólio;
  * a aba escolhida fica na URL (`?aba=`), e o FII da busca em `?ticker=`.
  */
 export function TelaFiis() {

@@ -410,15 +410,6 @@ def test_guarda_de_entrada_preserva_degradacoes_atraves_do_concat(monkeypatch):
     assert sorted(avisos) == sorted(marcas)
 
 
-def test_criacao_de_portfolio_avisa_degradacoes_da_guarda_na_tela():
-    import inspect
-
-    import views.portfolio_b3 as pb3
-    corpo = inspect.getsource(pb3.render)
-    i = corpo.index("_registrar_qualidade_dos_fundamentos(quality_summary")
-    assert '_avisar_degradacoes(st.session_state.get("pb3_entry_guard_df"' in corpo[i:i + 400]
-
-
 def test_risk_engine_sem_codigo_morto_apos_o_return():
     import inspect
 
@@ -427,7 +418,7 @@ def test_risk_engine_sem_codigo_morto_apos_o_return():
     assert "Liquidez_Corrente" not in fonte and "penalty.clip" not in fonte
 
 
-# ── INF-M4 (resto): a Criação de Portfólio lê a marca ──────────────────────
+# ── INF-M4 (resto): o motor do segmento grava a marca ──────────────────────
 
 
 def _segmento(monkeypatch, explode: bool) -> dict:
@@ -454,45 +445,3 @@ def test_segmento_integro_nao_marca_resiliencia(monkeypatch):
     resultado = _segmento(monkeypatch, explode=False)
     assert resultado["anos_sem_resiliencia"] == []
     assert resultado["decisao_sem_resiliencia"] is False
-
-
-def test_criacao_de_portfolio_avisa_segmentos_sem_resiliencia(monkeypatch):
-    import views.portfolio_b3 as pb3
-    avisos: list[tuple[str, str]] = []
-    monkeypatch.setattr(pb3, "aviso_lacuna",
-                        lambda msg, **k: avisos.append((k["codigo"], msg)))
-
-    pb3._avisar_segmentos_sem_resiliencia([
-        {"segmento": "Seg A", "anos_sem_resiliencia": [2020, 2021],
-         "decisao_sem_resiliencia": True},
-        {"segmento": "Seg B", "anos_sem_resiliencia": [],
-         "decisao_sem_resiliencia": False},
-        {"segmento": "Seg C"},  # resultado antigo na sessão, sem as chaves
-    ])
-
-    codigos = dict(avisos)
-    assert set(codigos) == {"tela.b3.carteira_score_sem_resiliencia",
-                            "tela.b3.carteira_historico_sem_resiliencia"}
-    assert "Seg A" in codigos["tela.b3.carteira_score_sem_resiliencia"]
-    assert "Seg A (2020, 2021)" in codigos["tela.b3.carteira_historico_sem_resiliencia"]
-    assert "Seg B" not in " ".join(codigos.values())
-
-
-def test_criacao_de_portfolio_integra_nao_avisa(monkeypatch):
-    import views.portfolio_b3 as pb3
-    avisos: list[str] = []
-    monkeypatch.setattr(pb3, "aviso_lacuna", lambda msg, **k: avisos.append(msg))
-    pb3._avisar_segmentos_sem_resiliencia([
-        {"segmento": "Seg A", "anos_sem_resiliencia": [],
-         "decisao_sem_resiliencia": False},
-    ])
-    assert avisos == []
-
-
-def test_render_chama_aviso_de_segmentos_sem_resiliencia():
-    import inspect
-
-    import views.portfolio_b3 as pb3
-    corpo = inspect.getsource(pb3.render)
-    i = corpo.index("_registrar_qualidade_dos_fundamentos(quality_summary")
-    assert "_avisar_segmentos_sem_resiliencia(resultados)" in corpo[i:i + 500]

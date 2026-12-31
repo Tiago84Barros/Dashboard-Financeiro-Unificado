@@ -5,8 +5,8 @@ alpha_selic NaN -> alpha_selic_medio NaN, quebrando o INSERT do portfólio model
 """
 import numpy as np
 
+from core.b3_aprovacao_segmento import margem_pct as _margem_pct
 from views.empresas_b3 import _weights_from_scores
-from views.portfolio_b3 import _margem_pct
 
 
 def test_weights_from_scores_ignora_nan():

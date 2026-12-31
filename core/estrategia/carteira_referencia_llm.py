@@ -46,7 +46,8 @@ def _linhas_da_referencia(r: dict) -> list[str]:
 def _estudo() -> list[str]:
     etfs = ", ".join(f"{t} {numero(v)}%" for t, v in cr.etfs_no_total(cr.DIVISAO["exterior"]))
     return [f"Divisão dos estudos: {fluxo.texto_da_divisao(cr.DIVISAO)}. {fluxo.ORIGEM}",
-            f"Por dentro: até {cr.EMPRESAS_B3_MAX} empresas da B3 pela rota de valor, "
+            f"Por dentro: até {cr.EMPRESAS_B3_MAX} empresas da B3 pela rota de valor (a lista "
+            f"da tela aceita também bancos e seguradoras; a do estudo dos números abaixo, não), "
             f"{cr.FUNDOS} fundos imobiliários e, no exterior, {etfs} do patrimônio."]
 
 

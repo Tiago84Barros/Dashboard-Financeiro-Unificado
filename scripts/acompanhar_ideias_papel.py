@@ -1,4 +1,4 @@
-"""Acompanhamento em papel de cinco modelos (sem dinheiro, sem banco, sem tela).
+"""Acompanhamento em papel de sete modelos (sem dinheiro, sem banco, sem tela).
 
 Protocolo registrado antes da primeira leitura no vault
 (``metodologia_estudo_portfolios.md``, §10 item 5d, 21/12/2026). As regras moram
@@ -8,6 +8,9 @@ D1, C3 e C5 vêm do estudo de portfólios. Rota de valor (RV) e Nota por fatores
 (NF) são modelos do app, acrescentados em 27/12/2026: foram os que melhor
 juntaram valorização e dividendo crescente na comparação da B3. A lista deles
 sai do motor da própria tela, até 10 dias antes da compra, e é gravada uma vez.
+
+Lista do estudo (item 5d-quater, 30/12/2026): LF é a que a tela mostra, com
+bancos, seguradoras e holdings; LE é a mesma sem eles. O par mede só essa troca.
 
 Desde 28/12/2026 a página traz também a divisão 30/20/40/10 (item 5d-ter): a
 Rota de valor já medida aqui, mais fundos de índice com preço oficial da B3 e a
@@ -34,7 +37,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
-import re
 import sys
 import zipfile
 from pathlib import Path
@@ -62,10 +64,11 @@ ANTECEDENCIA = 10                         # dias antes da compra em que a lista 
 RENDA_BASE = 100_000.0                    # reais no começo, para mostrar a renda em dinheiro
 
 NOMES = {"RV": "Rota de valor", "NF": "Nota por fatores", "D1": "Dividendo + qualidade",
-         "C3": "Qualidade + ações calmas", "C5": "CDI + opção de compra"}
+         "C3": "Qualidade + ações calmas", "C5": "CDI + opção de compra",
+         "LF": "Lista do estudo com bancos", "LE": "Lista do estudo sem bancos"}
 DIVISAO_PAPEL = "DIVISAO"                 # fora de NOMES: não é um modelo de ação
 APORTE_DIVISAO = 1_000.0                  # reais no começo de cada mês, sem correção
-BLOCO_DO_APP = {"RV": "rota_valor", "NF": "nota_fatores"}
+DO_APP = ("RV", "NF", "LF", "LE")          # listas que saem do motor do app
 
 # Ligações papel -> CVM que as tabelas não trazem (as mesmas do estudo).
 LIGACAO_MANUAL = {
@@ -534,7 +537,7 @@ def rodar_modelos_app(d: ip.Dados, refs, leitura: str, reg: Registro, listas) ->
         return {"papeis": dentro, "fora": fora, "gerada_em": x["gerada_em"],
                 "atrasada": bool(reg.hoje > t)}
 
-    for ideia in BLOCO_DO_APP:
+    for ideia in DO_APP:
         medidos: set = set()
         for t, meses in datas_do_app(reg.hoje):
             cart = reg.carteira(ideia, leitura, t, lambda t=t, i=ideia: formar(i, t))
@@ -592,30 +595,66 @@ def listas_do_app() -> dict:
         if (p / ".env").is_file():
             load_dotenv(p / ".env")
             break
-    import core.criacao_portfolio_b3 as cr
     from api import empresas_b3_criacao as tela
 
-    valores = cr.normalizar_valores({})
-    x = tela._gerar(valores, cr.params_de_valores(valores))
-    if x.get("erro"):
-        raise RuntimeError(str(x["erro"]))
-    return {ideia: lista_do_bloco(x.get(bloco), x["gerado_em"])
-            for ideia, bloco in BLOCO_DO_APP.items()}
+    return listas_do_estudo(tela.gerar_para_estudo())
 
 
-def lista_do_bloco(bloco: dict | None, gerado_em) -> dict:
-    """A lista de uma seção da tela, ou ``{"motivo"}`` quando ela não trouxe lista.
+def _lista(estado: dict, papeis, vazio: str) -> dict:
+    """A lista no formato do registro, ou ``{"motivo"}`` quando não há papel."""
+    papeis = [str(t).upper() for t in papeis]
+    if not papeis:
+        return {"motivo": vazio}
+    return {"papeis": papeis, "safra": int(estado["safra"]), "previa": bool(estado.get("previa")),
+            "gerada_em": dt.date.today().isoformat()}
 
-    A tela entrega a safra numa frase ("Safra 2026: ...") e a prévia como aviso.
+
+def listas_do_estudo(base: dict) -> dict:
+    """As quatro listas, dos estados do core sobre a geração da tela.
+
+    RV é a rota inteira, sem o corte de 20 da tela; LF e LE são a lista do
+    estudo com e sem bancos, seguradoras e holdings; NF é a nota por fatores.
+    Cada uma falha sozinha, com o motivo.
     """
-    linhas = ((bloco or {}).get("tabela") or {}).get("linhas") or []
-    if not linhas:
-        return {"motivo": (bloco or {}).get("vazio") or "o app não devolveu lista"}
-    safra = re.match(r"Safra (\d{4})\b", str(bloco["safra"]))
-    if safra is None:
-        return {"motivo": "não deu para ler a safra da lista do app"}
-    return {"papeis": [str(x["Ticker"]).upper() for x in linhas], "safra": int(safra[1]),
-            "previa": bool(bloco["previa"]), "gerada_em": str(gerado_em)}
+    g, universo = base["geracao"], base["universo"]
+    if g is None:
+        return {i: {"motivo": base["motivo"]} for i in DO_APP}
+    import core.b3_lista_estudo as le
+    import core.b3_nota_fatores_tela as nft
+    import core.b3_rota_valor as rv
+
+    perfil = base["perfil"] or ""
+    out: dict = {}
+    try:
+        estado = rv.formar_hoje(
+            g.resultados or [], g.df_mult_todos,
+            selic=rv.selic_da_safra(universo.selic_macro, dt.date.today().year,
+                                    universo.taxa_selic_aa),
+            perfil=perfil)
+        if not estado:
+            out.update({i: {"motivo": rv.SEM_LISTA} for i in ("RV", "LF", "LE")})
+        else:
+            rota = rv.tabela_para_exibicao(estado["tabela"])
+            out["RV"] = _lista(estado, [] if rota.empty else rota["Ticker"], rv.SEM_OPORTUNIDADE)
+            estudo = le.estado_do_estudo(estado, universo.adtvs, universo.parados_hoje,
+                                         g.df_set_atual) or {}
+            for i, chave in (("LF", "ordem"), ("LE", "sem_financeiras")):
+                out[i] = _lista(estado, estudo.get(chave) or [],
+                                "o app não devolveu a lista do estudo")
+    except Exception as e:  # noqa: BLE001 - o motivo entra no registro
+        falha = {"motivo": f"a carteira rota de valor não pôde ser montada ({type(e).__name__})"}
+        for i in ("RV", "LF", "LE"):
+            out.setdefault(i, falha)
+    try:
+        estado = nft.formar_hoje(g.resultados or [], g.df_precos_all, g.hist_batch, perfil=perfil)
+        if not estado:
+            out["NF"] = {"motivo": nft.SEM_LISTA}
+        else:
+            tabela = nft.tabela_para_exibicao(estado.get("tabela"))
+            out["NF"] = _lista(estado, [] if tabela.empty else tabela["Ticker"], nft.SEM_UNIVERSO)
+    except Exception as e:  # noqa: BLE001
+        out["NF"] = {"motivo": f"a carteira nota + fatores não pôde ser montada ({type(e).__name__})"}
+    return out
 
 
 def rodar_opcoes(d: ip.Dados, o: ip.Opcoes, refs, leitura: str, reg: Registro,
@@ -836,7 +875,7 @@ def main(argv: list[str] | None = None) -> int:
                     fundos = ler_fundos_da_divisao(
                         a.cotahist or pasta_cotahist(), RAIZ / "local_staging" / "ideias_papel",
                         list(range(INICIO.year, ultimo.year + 1)))
-                except FileNotFoundError as e:     # os cinco modelos seguem sem a divisão
+                except FileNotFoundError as e:     # os outros modelos seguem sem a divisão
                     pend.append(f"divisão 30/20/40/10: {e}")
             if fundos is not None:                 # sem arquivo, nada é gravado como falta
                 pend += rodar_divisao(fundos, leitura, reg)

@@ -102,33 +102,6 @@ def portfolio_b3_analise(request: Request, corpo: PedidoAnaliseB3) -> dict:
     return executar(request, corpo.acompanhamento, executar_analise)
 
 
-_ChaveControle = Annotated[str, StringConstraints(min_length=1, max_length=40)]
-_ValorControle = Annotated[str, StringConstraints(max_length=40)]
-
-
-class PedidoCriacaoComPortao(BaseModel):
-    """Os controles da Criação de Portfólio B3, os mesmos da geração comum."""
-    model_config = ConfigDict(extra="forbid")
-
-    controles: dict[_ChaveControle, _ValorControle] = Field(default_factory=dict,
-                                                           max_length=64)
-    acompanhamento: UUID | None = None
-
-
-@router.post("/empresas-b3/criacao/rodar-com-portao",
-             dependencies=[Depends(exigir_token)])
-def empresas_b3_criacao_rodar_com_portao(request: Request,
-                                         corpo: PedidoCriacaoComPortao) -> dict:
-    """Gerar portfólio B3 com o parecer qualitativo (LLM paga, uma de cada vez)."""
-    from api.empresas_b3_criacao import rodar_com_portao
-    try:
-        # Repetir com a mesma chave entra na mesma rodada: a IA paga roda uma vez só.
-        return executar(request, corpo.acompanhamento,
-                        lambda: rodar_com_portao(corpo.controles), corpo.controles)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from None
-
-
 @router.post("/portfolio-b3/limpar", dependencies=[Depends(exigir_token)])
 def portfolio_b3_limpar() -> dict:
     return portfolio_b3.limpar()

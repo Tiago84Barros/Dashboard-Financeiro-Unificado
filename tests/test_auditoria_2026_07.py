@@ -153,7 +153,7 @@ def test_bl_vol_escala_com_periods_per_year():
 def test_margem_pct_grava_em_pontos_percentuais():
     # Contrato de escala: a Criação grava alpha_selic JÁ em p.p. — a
     # Avaliação (LLM) não pode multiplicar por 100 de novo.
-    from views.portfolio_b3 import _margem_pct
+    from core.b3_aprovacao_segmento import margem_pct as _margem_pct
     assert _margem_pct(112.5, 100.0) == pytest.approx(12.5)
     assert _margem_pct(100.0, 100.0) == pytest.approx(0.0)
     assert _margem_pct(float("nan"), 100.0) == 0.0

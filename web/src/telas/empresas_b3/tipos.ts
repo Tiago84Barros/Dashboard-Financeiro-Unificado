@@ -117,21 +117,11 @@ export interface PerfilMedidoB3 {
   nome: string
   resumo: string
   valores: Record<string, ValorControleB3>
-  evidencias: string[]
-  ressalva: string | null
 }
 
-/** Selo do perfil para os controles atuais e o quadro de aprovação que eles pedem. */
+/** Selo do perfil para os controles atuais. */
 export interface EstadoCriacaoB3 {
   perfil: { ativo: string; selo: string; tom: Tom; alertas: string[]; personalizado: string | null }
-  aprovacao: { legendas: string[]; detalhes: string[] }
-}
-
-export interface ComparacaoB3 {
-  titulo: string
-  nota: string
-  colunas: { chave: string; rotulo: string; casas: number | null; ajuda: string | null }[]
-  linhas: Record<string, CelulaB3>[]
 }
 
 /** Contrato de `/api/empresas-b3/criacao` (api/empresas_b3_criacao.py). */
@@ -143,18 +133,12 @@ export interface CriacaoSpecB3 extends EstadoCriacaoB3 {
   vazio: string | null
   grupos: string[]
   parametros: ParametroCriacaoB3[]
-  gate_quali: { chave: string; rotulo: string; ajuda: string; grupo: string; disponivel: boolean; aviso: string }
-  /** A caixa do filtro nota + fatores da Líder (desligada por padrão) e a frase da medição gravada. */
-  filtro_nf: { chave: string; rotulo: string; ajuda: string; grupo: string; medicao: string }
   perfis: PerfilMedidoB3[]
   valores: Record<string, ValorControleB3>
-  /** As estratégias lado a lado (core/b3_veredito_estrategias.py); nulo sem medição gravada. */
-  comparacao: ComparacaoB3 | null
   textos: {
     intro: string
     titulo_parametros: string
     legenda_parametros: string
-    titulo_aprovacao: string
     rotulo_botao: string
     titulo_perfil: string
     ajuda_perfil: string
@@ -162,9 +146,6 @@ export interface CriacaoSpecB3 extends EstadoCriacaoB3 {
     nota_streamlit: string
     nota_demora: string
     sem_execucao: string
-    /** Seletor de estratégia, na ordem do Streamlit; a primeira é a padrão. */
-    estrategias: { chave: string; rotulo: string }[]
-    ajuda_estrategia: string
   }
 }
 
@@ -172,117 +153,35 @@ export interface CriacaoSpecB3 extends EstadoCriacaoB3 {
 export interface CartaoRotaB3 { titulo: string; valor: string; delta: string | null; positivo: boolean | null; ajuda: string }
 export type CelulaB3 = string | number | null
 
-/** Seção "Carteira padrão: rota de valor", a mesma do Streamlit. */
-/** Lista de até 20 empresas do estudo (core/b3_lista_estudo), com gravação própria. */
-export interface ListaEstudoB3 {
-  titulo: string
-  legenda: string
-  lista: string
-  limites: string[]
-  sem_volume: string | null
-  tabela: RotaValorB3["tabela"]
-  salvar: SalvarLiderB3 | null
+/** Tabela pronta da API: as colunas com o formato e as linhas. */
+export interface TabelaB3 {
+  colunas: { chave: string; rotulo: string; casas: number | null; ajuda: string | null }[]
+  linhas: Record<string, CelulaB3>[]
 }
 
+/** A carteira a comprar (rota de valor), a mesma do Streamlit. */
 export interface RotaValorB3 {
-  estudo?: ListaEstudoB3 | null
-  salvar?: SalvarLiderB3 | null
-  painel?: import("./Paineis").PainelB3 | null
   titulo: string
   legenda: string
   avisos: string[]
   cartoes: CartaoRotaB3[]
-  leitura: string | null
-  ressalva: string | null
   renda: Record<string, CelulaB3>[]
-  rodape: string | null
   previa: string | null
   safra: string | null
   vazio: string | null
-  tabela: {
-    colunas: { chave: string; rotulo: string; casas: number | null; ajuda: string | null }[]
-    linhas: Record<string, CelulaB3>[]
-  } | null
+  /** Texto curto a mostrar junto da lista; vazio quando não há nada a dizer. */
+  cuidados: string | null
+  tabela: TabelaB3 | null
+  painel?: import("./Paineis").PainelB3 | null
+  /** O botão 💾 Salvar portfólio padrão; null sem carteira. */
+  salvar?: SalvarCarteiraB3 | null
 }
 
-/** Seção "Carteira nota + fatores" (core/b3_nota_fatores_tela), a mesma do Streamlit. */
-export interface NotaFatoresB3 {
-  salvar?: SalvarLiderB3 | null
-  titulo: string
-  legenda: string
-  avisos: string[]
-  cartoes: CartaoRotaB3[]
-  acumulado: { cartoes: CartaoRotaB3[] } | null
-  previa: string | null
-  safra: string | null
-  vazio: string | null
-  tabela: RotaValorB3["tabela"]
-}
-
-/** Contrato de `/api/empresas-b3/criacao/rodar`: nada é gravado. */
-/** Topo da seção safra a safra para uma estratégia (api/empresas_b3_safras). */
-export interface TopoSafrasB3 {
-  medido: boolean
-  aviso: string | null
-  legenda: string
-  cartoes: CartaoRotaB3[]
-  tabela: RotaValorB3["tabela"]
-  rodape: string[]
-  detalhe: string | null
-  com_grafico: boolean
-  detalhe_peso: string | null
-  aviso_peso: string | null
-}
-
-export interface GraficoSafrasB3 {
-  rotulo_ano: string
-  rotulo_acumulado: string
-  barras: {
-    medidas: boolean
-    pontos: { safra: number; serie: string; valor: number }[]
-    ordem: string[]
-    cores: Record<string, string>
-    legenda: string
-  }
-  acumulado: {
-    pontos: { data: string; serie: string; valor: number }[]
-    ordem: string[]
-    cores: Record<string, string>
-    legenda_linha: string
-    cartoes: CartaoRotaB3[]
-    legenda: string
-  } | null
-  avisos: string[]
-}
-
-/** Bloco 3, "🎯 O que esperar da safra vigente" (core/b3_safras_expectativa). */
-export interface ExpectativaSafrasB3 {
-  titulo: string
-  cartoes: CartaoRotaB3[]
-  legenda: string
-  fonte: string
-  leitura: string | null
-  ic_medio: number | null
-  detalhes: { codigo: string; texto: string }[]
-}
-
-/** Seção "🗂️ Desempenho safra a safra": os Blocos 1 e 3 do Streamlit. */
-export interface SafrasB3 {
-  titulo: string
-  vazio: string | null
-  aviso_base?: string | null
-  topo_lider: TopoSafrasB3 | null
-  topo_rota: TopoSafrasB3 | null
-  grafico: GraficoSafrasB3 | null
-  expectativa?: ExpectativaSafrasB3 | null
-}
-
-/** Seção "Empresas líderes para o próximo ano" (api/empresas_b3_criacao._lider). */
-export interface SalvarLiderB3 {
+export interface SalvarCarteiraB3 {
   /** O id da carteira que a API guardou desta geração; o botão só reenvia este id. */
   execucao: string
   pode_salvar: boolean
-  /** Por que o botão está desligado (carteira inviável ou limites relaxados). */
+  /** Por que o botão está desligado. */
   motivo: string | null
   titulo: string
   legenda: string
@@ -290,67 +189,32 @@ export interface SalvarLiderB3 {
   cartoes: CartaoRotaB3[]
 }
 
-export interface LiderB3 {
-  painel?: import("./Paineis").PainelB3 | null
+/** Seção "🗂️ Desempenho safra a safra" (api/empresas_b3_safras). */
+export interface SafrasB3 {
   titulo: string
-  legenda: string
-  ano: number
-  avisos: string[]
-  cartoes: {
-    ticker: string; nome: string; logo?: string | null; setor: string | null; segmento: string | null; peso: number | null
-    /** O peso antes do ajuste pela economia; igual a `peso` sem a camada macro. */
-    peso_fundamental: number | null
-    /** null quando a camada macro não rodou. */
-    impacto_macro: number | null
-    motivos: string[]
-    /** O parecer da IA sobre o cartão; null quando o filtro por IA não rodou. */
-    quali?: { classificacao: string; motivo: string } | null
-  }[]
-  /** A camada macro aplicada aos pesos (a mesma regra da tela antiga); null quando não rodou. */
-  macro: {
-    contexto: string; modo: string
-    /** O expander da trajetória macro: textos e o id da carteira mostrada (rota /criacao/trajetoria). */
-    trajetoria: { titulo: string; legenda: string; botao: string; execucao: string } | null
-  } | null
-  /** O filtro nota + fatores; null quando a caixa está desligada ou não havia a carteira nota + fatores. */
-  filtro_nf: {
-    medicao: string
-    titulo: string | null
-    sem_trocas: string | null
-    /** `entra` null: o segmento ficou sem representante. */
-    trocas: { sai: string; entra: string | null; segmento: string | null }[]
-  } | null
-  /** O filtro por IA (parecer qualitativo); null quando a geração rodou sem ele. */
-  quali?: {
-    titulo: string
-    legenda: string
-    aviso_nao_avaliados: string | null
-    sem_veto: string | null
-    vetados: { ticker: string; segmento: string | null; motivo: string }[]
-    substituicoes: { sai: string; entra: string; segmento: string | null }[]
-    titulo_ressalvas: string | null
-    ressalvas: { ticker: string; motivo: string }[]
-    nao_avaliados: string[]
-  } | null
-  /** Troca de classe da mesma empresa: um par de cartões (saiu, entrou) por troca. */
-  liquidez: { titulo: string; legenda: string; cartoes: CartaoRotaB3[]; rodape: string } | null
-  /** null quando a diversificação por correlação está desligada. */
-  correlacao: {
-    titulo: string
-    legenda: string | null
-    /** Por que a diversificação não foi aplicada (então o resto vem vazio). */
-    aviso: string | null
-    cartoes: CartaoRotaB3[]
-    detalhes: string[]
-    trocas: string[]
-    sem_trocas: string | null
-    pares: { titulo: string; legenda: string; linhas: string[] } | null
-  } | null
   vazio: string | null
-  /** O botão 💾 Salvar portfólio padrão; null sem carteira. */
-  salvar: SalvarLiderB3 | null
+  topo: { legenda: string; cartoes: CartaoRotaB3[]; tabela: TabelaB3 | null; rodape: string[] } | null
+  grafico: {
+    rotulo_ano: string
+    rotulo_acumulado: string
+    barras: {
+      pontos: { safra: number; serie: string; valor: number }[]
+      ordem: string[]
+      cores: Record<string, string>
+      legenda: string
+    }
+    acumulado: {
+      pontos: { data: string; serie: string; valor: number }[]
+      ordem: string[]
+      cores: Record<string, string>
+      legenda_linha: string
+      cartoes: CartaoRotaB3[]
+      legenda: string
+    } | null
+  } | null
 }
 
+/** Contrato de `/api/empresas-b3/criacao/rodar`: nada é gravado. */
 export interface ResultadoCriacaoB3 {
   avisos: string[]
   detalhes: string[]
@@ -358,8 +222,6 @@ export interface ResultadoCriacaoB3 {
   vazio: string | null
   n_segmentos: number
   rota_valor: RotaValorB3 | null
-  nota_fatores: NotaFatoresB3 | null
-  lider?: LiderB3 | null
   safras?: SafrasB3 | null
   execucao: string
   gerado_em: string

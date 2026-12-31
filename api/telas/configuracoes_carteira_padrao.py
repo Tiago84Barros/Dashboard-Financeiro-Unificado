@@ -19,7 +19,7 @@ devolveu em ``gravacao``. ``ciente`` é a caixa de ciência (``ROTULO_CIENTE``);
 com motivos de publicação, sem ela a gravação é recusada (422).
 
 A gravação do portfólio padrão B3 (``POST /b3/salvar``) também: exige o
-token, não pede ``confirmar`` e leva o id que a seção Líder da Criação
+token, não pede ``confirmar`` e leva o id que a carteira da Criação
 devolveu em ``salvar``. Carteira inviável ou com limites relaxados é recusada
 (422), como o botão desabilitado da tela antiga.
 """

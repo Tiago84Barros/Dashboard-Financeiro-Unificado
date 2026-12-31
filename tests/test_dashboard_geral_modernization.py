@@ -237,6 +237,7 @@ def test_carteira_do_estudo_aparece_como_fundos_e_nao_como_empresas(monkeypatch)
         "ano_compra": 2026, "created_at": datetime(2026, 7, 1)})
     assert "SPY" in html and "Fundos selecionados" in html
     assert us_lista_estudo.NOTA_CARTAO in html
+    assert "do estudo" not in html and "provada" not in html
     for proibido in ("Empresas selecionadas", "Score de entrada", "líderes de indústria"):
         assert proibido not in html
 

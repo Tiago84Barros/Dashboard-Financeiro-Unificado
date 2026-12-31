@@ -17,6 +17,7 @@ import streamlit as st
 from core.estrategia import carteira_referencia_fluxo as fluxo
 from core.estrategia import encaixe_fluxo, encaixe_llm
 from core.utils import escapar_cifrao, fmt_moeda
+from design.lacunas import detalhe_tecnico
 from views import estrategia_encaixe
 
 _log = logging.getLogger(__name__)
@@ -41,7 +42,7 @@ def nota(mercado: str) -> None:
     """Situa a criação de um portfólio de uma classe só na divisão do patrimônio todo."""
     try:
         politica, motivo = encaixe_llm.estrategia_vigente()
-        n = fluxo.nota_de_criacao(mercado, politica, motivo)
+        n = fluxo.nota_de_criacao(mercado, politica, motivo, estrategia_encaixe._carteira())
     except Exception as exc:  # noqa: BLE001 - a criação não depende da nota; a tela diz que faltou
         _log.warning("divisão do patrimônio: falha na nota (%s)", type(exc).__name__)
         st.caption("Não foi possível ler a divisão do patrimônio agora.")
@@ -51,12 +52,13 @@ def nota(mercado: str) -> None:
         if n["aviso"]:
             st.info(escapar_cifrao(n["aviso"]))
         st.markdown(escapar_cifrao(n["texto"]))
-        if n["estudo"]:
-            st.markdown(escapar_cifrao(n["estudo"]))
+        if n["hoje"]:
+            st.markdown(escapar_cifrao(n["hoje"]))
         if n["etfs"]:
             st.markdown(_lista([f"**{e['ticker']}** ({e['nome']}): {_pct(e['pct_total'])} do patrimônio"
                                 for e in n["etfs"]]))
-        st.caption(escapar_cifrao(n["limite"]))
+    for detalhe in n["detalhes"]:
+        detalhe_tecnico(detalhe, codigo="estrategia.nota_criacao_limite")
 
 
 def _painel(d: dict, *, local: str, salvar: Callable[[dict], None] | None = None,
