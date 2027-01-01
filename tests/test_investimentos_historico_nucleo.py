@@ -662,3 +662,13 @@ def test_por_ativo_aceita_base_pronta():
 def test_codigo_das_fotos_exportado():
     a = h.avisos_historico(_evo_cheia(), None, False)
     assert a[-1]["codigo"] == h.CODIGO_SEM_CUSTO_EM_FOTOS
+
+
+def test_cartoes_aceitam_data_em_texto_com_ano_anterior_completo():
+    """Com um ano já fechado, a conta lê o mês do primeiro pagamento: data em
+    texto (vinda do cache) quebrava aqui só depois da virada do ano."""
+    prov = {"historico_anual": [{"ano": 2020, "total": 50.0}, {"ano": 2021, "total": 100.0},
+                                {"ano": 2022, "total": 121.0}]}
+    texto = h.cartoes_evolucao(_evo(), {**prov, "eventos": [{"payment_date": "2020-11-10"}]})
+    data = h.cartoes_evolucao(_evo(), {**prov, "eventos": [{"payment_date": date(2020, 11, 10)}]})
+    assert texto == data
