@@ -1,0 +1,46 @@
+{
+  "versao": 1,
+  "nota": "Variantes testadas por classe e janela de dados. Cada entrada soma no N do Sharpe deflacionado (core.regua_portfolio). Só contagem e descrição: o número medido fica no cofre (laboratorio_registro_hipoteses.md), porque o repositório é público.",
+  "entradas": [
+    {
+      "classe": "b3_acoes",
+      "janela": "safras_anuais_2017_2025",
+      "variantes": 60,
+      "data": "2026-11-29",
+      "descricao": "Base contada por baixo até a §31 do guia: notas, fatores, cortes, rotas, dividendo, rebalanceamento e aporte medidos nas 9 safras.",
+      "fonte": "docs/guia_metodologia_carteira_b3.md §31"
+    },
+    {
+      "classe": "b3_acoes",
+      "janela": "safras_anuais_2017_2025",
+      "variantes": 17,
+      "data": "2026-11-29",
+      "descricao": "Visões do ciclo 2 da rota de valor (P1, Q1, Q2, S1a x4, S1b x2, R1, R2, S2, M1, W1 e até três refações). O guia manda o ciclo seguinte usar N >= 77.",
+      "fonte": "docs/guia_metodologia_carteira_b3.md §31"
+    },
+    {
+      "classe": "fii",
+      "janela": "safras_anuais_2019_2025",
+      "variantes": 34,
+      "data": "2026-11-30",
+      "descricao": "H2 (33 variantes da grade) e H3.",
+      "fonte": "docs/metodologia_fii_safras_carteira.md"
+    },
+    {
+      "classe": "fii",
+      "janela": "safras_anuais_2019_2025",
+      "variantes": 6,
+      "data": "2026-12-05",
+      "descricao": "H4 (carteira por liquidez, 1) e H5 (armadilha do rendimento, 5).",
+      "fonte": "registro de hipóteses do cofre"
+    },
+    {
+      "classe": "eua",
+      "janela": "painel_0.9.1_16_safras",
+      "variantes": 15,
+      "data": "2026-11-19",
+      "descricao": "Top-20 pelo score, corte dos piores 30%, fatores e combinações.",
+      "fonte": "registro de hipóteses do cofre"
+    }
+  ]
+}
