@@ -176,6 +176,7 @@ tarefas obsoletas `DashboardFinanceiro-FII-Backfill` e
 | Alvo | Cadência | O que é |
 |---|---|---|
 | `fii_ingest` | 1 dia | cadeia de 7 etapas de ingestão de FIIs **no armazém** |
+| `fii_rendimentos` | 1 dia | rendimentos novos dos FIIs no Supabase (só insere em `market.dividends`) |
 | `fii_selection` | 1 dia | vitrine de seleção de FIIs no Supabase |
 | `b3_brapi` | 1 dia | brapi `daily` + `setores` + prontidão **no armazém** |
 | `b3_brapi_anual` | 7 dias | brapi `annual` (demonstrações completas, `range=1y`) **no armazém** |
@@ -330,7 +331,8 @@ tabela da nuvem esvazia por `scripts/retirar_brapi_raw_nuvem.py`
 o Supabase free não recebe atualização, salvo o que o usuário sobe pela
 interface). Saíram da rotina `publish_b3_brapi_from_local.py`,
 `publish_b3_cotacao_from_local.py` e os alvos `b3_metrics` e `b3_vintages`;
-os scripts ficam para uso manual. O app4 passa a ler a B3 do armazém pelo
+os scripts ficam para uso manual. Em 01/01/2027 voltou só a parte dos
+rendimentos de FII, no alvo `fii_rendimentos`. O app4 passa a ler a B3 do armazém pelo
 túnel. O que segue descreve o publicador manual
 `scripts/publish_b3_brapi_from_local.py`:
 

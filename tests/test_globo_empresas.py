@@ -9,6 +9,7 @@ from scripts.gerar_globo_empresas import (
     conferir,
     endereco_comercial,
     estados_do_fundo,
+    locais_do_relatorio,
     montar_mercado,
     normalizar,
     pais_guardado,
@@ -181,3 +182,55 @@ def test_arquivo_ausente_ou_quebrado_nao_derruba(tmp_path, monkeypatch):
     assert globo_payload.montar_globo("b3") == {"disponivel": False}
     quebrado.write_bytes(gzip.compress(json.dumps({"gerado_em": "x", "mercados": {}}).encode()))
     assert globo_payload.montar_globo("b3") == {"disponivel": False}
+
+
+def _relatorio(partes, tipo="devedores", mes="2026-11"):
+    return {"tipo": tipo, "mes": mes, "partes": partes}
+
+
+def test_relatorio_do_gestor_diz_que_o_lugar_nao_e_imovel_do_fundo():
+    partes, detalhe, tipo = locais_do_relatorio(
+        _relatorio({"SP": 0.626, "DF": 0.08, "MS": 0.0}, "garantias", "2026-10"), "2027-01-01")
+    assert partes == [("SP", 0.626), ("DF", 0.08), ("MS", 0.0)]
+    assert tipo == "imóveis ligados aos empréstimos"
+    assert "não são imóveis do fundo" in detalhe and "10/2026" in detalhe
+    assert detalhe.endswith("Sem estado informado: 29%")
+
+
+def test_relatorio_so_com_a_lista_de_estados_nao_inventa_parte():
+    partes, detalhe, tipo = locais_do_relatorio(_relatorio({"TO": None, "AL": None}), "2027-01-01")
+    assert partes == [("AL", None), ("TO", None)]
+    assert tipo == "quem tomou os empréstimos"
+    assert "Sem estado informado" not in detalhe and "não diz a parte" in detalhe
+
+
+@pytest.mark.parametrize("ruim", [
+    _relatorio({"XX": 0.5}), _relatorio({"SP": 0.8, "RJ": 0.4}), _relatorio({"SP": -0.1}),
+    _relatorio({"SP": 0.5}, "outro"), _relatorio({}), _relatorio({"SP": 0.5, "RJ": None}),
+])
+def test_relatorio_errado_para_a_geracao(ruim):
+    with pytest.raises(ValueError):
+        locais_do_relatorio(ruim, "2027-01-01")
+
+
+def test_relatorio_velho_sai_do_globo():
+    ficha = _relatorio({"SP": 1.0}, mes="2024-12")
+    assert locais_do_relatorio(ficha, "2026-12-31") is not None
+    assert locais_do_relatorio(ficha, "2027-01-01") is None
+
+
+def test_arquivo_dos_relatorios_e_lido_sem_erro():
+    from scripts.gerar_globo_empresas import RELATORIOS
+
+    corpo = json.loads(RELATORIOS.read_text(encoding="utf-8"))
+    for ticker, ficha in corpo["fundos"].items():
+        assert locais_do_relatorio(ficha, f"{ficha['mes']}-28"), ticker
+    for imoveis in corpo["imoveis_proprios"].values():
+        assert set(imoveis["por_estado"]) <= set(LUGARES_UF)
+
+
+def test_tipo_do_lugar_vai_na_linha_do_fundo():
+    m = montar_mercado("x", [{"tickers": ["AAA11"], "nome": "A", "setor": None, "lugar": LUGARES_UF["SP"],
+                              "locais": [(LUGARES_UF["SP"], 1.0)], "detalhe": "d", "tipo": "usinas"}])
+    assert m["empresas"][0][4:] == ["d", [[0, 1.0]], "usinas"]
+    conferir({"fiis": m})

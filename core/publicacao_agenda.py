@@ -192,6 +192,8 @@ _CADEIA_CVM_IPE = (
 # --apply`, que levava ao Supabase o que o app lê. Saiu por diretriz do
 # usuário: o Supabase free não recebe atualização, e o app4 lê a B3 do
 # armazém. O script fica no repositório para uso manual.
+# Em 01/01/2027 o usuário autorizou uma única volta: os rendimentos dos FIIs,
+# que iam junto naquele passo (alvo `fii_rendimentos`). Ações seguem fora.
 _CADEIA_B3_BRAPI = (
     ("run_market_ingest.py", "daily", "--source", "market", "--warehouse",
      "--json"),
@@ -270,6 +272,15 @@ ALVOS: tuple[Alvo, ...] = (
         chave="fii_ingest",
         titulo="Ingestão de FIIs no armazém",
         passos=_CADEIA_FII,
+        cadencia_dias=1,
+        modulo="fii",
+    ),
+    Alvo(
+        # Sem isto a renda dos FIIs na tela parou em 14/11/2026. Só insere
+        # linhas de FII em `market.dividends`; ver o cabeçalho do script.
+        chave="fii_rendimentos",
+        titulo="Rendimentos dos FIIs no banco do site",
+        passos=(("scripts/publish_fii_rendimentos_from_local.py", "--apply"),),
         cadencia_dias=1,
         modulo="fii",
     ),

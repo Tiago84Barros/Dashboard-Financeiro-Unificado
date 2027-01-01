@@ -175,7 +175,8 @@ prompt diz "não feita (HTTP 404)" e não trata isso como ausência de dado.
 ## A B3 lida do armazém (`POST /sql`)
 
 Decisão de 15/11/2026: o Supabase não recebe mais a B3, e o app lê a B3 do
-armazém. O ponto único é `core/fonte_b3.py::consultar`, chamado por
+armazém. Exceção autorizada em 01/01/2027: os rendimentos dos FIIs voltam uma vez
+por dia (`scripts/publish_fii_rendimentos_from_local.py`, só inserção). O ponto único é `core/fonte_b3.py::consultar`, chamado por
 `core.market_read._q_b3`. Ele escolhe, nesta ordem:
 
 1. banco do app já no armazém (URL em localhost): lê direto;

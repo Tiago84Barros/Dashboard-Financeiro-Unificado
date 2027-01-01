@@ -241,6 +241,9 @@ CARIMBO = {
     "b3_acoes_diario": ("armazem", "SELECT max(completed_at) FROM market.b3_archive_loads WHERE status='completed'"),
     "b3_ttm": ("armazem", "SELECT max(updated_at) FROM market.calculated_metrics WHERE period='ttm'"),
     "fii_ingest": ("armazem", "SELECT max(updated_at) FROM market.fiis"),
+    "fii_rendimentos": ("supabase",
+                        "SELECT max(d.created_at) FROM market.dividends d "
+                        "JOIN market.assets a ON a.ticker = d.ticker WHERE a.asset_type = 'fii'"),
     # O segundo passo (ações) é o último a gravar; a carga dele só conclui
     # depois que a de FIIs baixou o ZIP.
     "b3_pregao": ("armazem", "SELECT max(completed_at) FROM market.b3_archive_loads"),

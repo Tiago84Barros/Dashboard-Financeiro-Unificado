@@ -16,8 +16,8 @@ type Cena = ComponentType<import("react").ComponentProps<typeof import("./globo/
 const TEXTOS: Record<Mercado, { quem: string; onde: string; falta: string }> = {
   eua: { quem: "empresas", onde: "no estado ou país da sede", falta: "sem sede conhecida" },
   b3: { quem: "empresas", onde: "na cidade da sede", falta: "sem sede conhecida" },
-  fiis: { quem: "fundos", onde: "nos estados onde têm imóveis", falta: "sem local dos imóveis informado" },
-  global: { quem: "empresas e fundos", onde: "na sede ou nos estados onde têm imóveis", falta: "sem lugar conhecido" },
+  fiis: { quem: "fundos", onde: "nos estados", falta: "sem lugar informado" },
+  global: { quem: "empresas e fundos", onde: "na sede ou nos estados onde investem", falta: "sem lugar conhecido" },
 }
 const FONTES: Record<Mercado, Fonte[]> = { eua: ["eua"], b3: ["b3"], fiis: ["fiis"], global: ["eua", "b3", "fiis"] }
 const NOMES: Record<Fonte, string> = { eua: "Empresas Americanas", b3: "Empresas B3", fiis: "FIIs" }
@@ -88,18 +88,20 @@ export function GloboEmpresas({ mercado, fase, selecionadas = NENHUMA }: {
   const { Cena } = pronto
   const total = contarEmpresas(vista.pontos)
   const estados = new Set(vista.pontos.map((p) => p.lugar)).size
-  const onde = mercado === "fiis" ? `em ${numero(estados)} ${estados === 1 ? "estado" : "estados"} onde têm imóveis` : t.onde
+  const onde = mercado === "fiis" ? `em ${numero(estados)} ${estados === 1 ? "estado" : "estados"}` : t.onde
   const maiores = lugaresMaiores(vista.pontos).map(([nome, n]) => `${nome} ${numero(n)}`).join(" · ")
   const resumo = vista.daCarteira
     ? `${numero(total)} ${t.quem} do portfólio, ${onde}`
     : `${numero(total)} ${t.quem}, ${onde}`
   const fora = vista.semLugar.length === 0 ? null
     : vista.daCarteira && mercado === "fiis"
-      ? `Sem imóvel próprio informado: ${vista.semLugar.join(", ")}. Em geral, investem em dívida ou em cotas de outros fundos.`
+      ? `Sem lugar informado: ${vista.semLugar.join(", ")}. Em geral, investem em dívida ou em cotas de outros fundos.`
     : vista.daCarteira ? `Fora do globo, ${t.falta}: ${vista.semLugar.join(", ")}.`
     : `${numero(vista.semLugar.length)} ${t.falta} ficaram fora do globo.`
   const observacoes = [
     !vista.daCarteira && `As linhas unem lugares com ${t.quem} do mesmo setor.`,
+    vista.distribuicao.some((d) => d.tipo)
+      && "Nem todo ponto é imóvel do fundo: a lista diz quando é de quem tomou empréstimo, de garantia ou de usina.",
     fora,
     pronto.faltou.length > 0 && `Não carregaram os lugares de ${pronto.faltou.join(" e ")}.`,
   ].filter(Boolean).join(" ")
@@ -119,11 +121,11 @@ export function GloboEmpresas({ mercado, fase, selecionadas = NENHUMA }: {
       </figcaption>
       {vista.distribuicao.length > 0 && (
         <ul aria-label="Estados de cada fundo" className="mx-auto mt-3 grid max-w-3xl gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          {vista.distribuicao.map(({ tickers, lugares, semEstado }) => (
+          {vista.distribuicao.map(({ tickers, lugares, semEstado, tipo }) => (
             <li key={tickers} aria-label={tickers}>
               <strong>{tickers}</strong>{" "}
               <span style={{ color: "var(--texto-suave)" }}>
-                {lugares.map(([nome, parte]) => (parte === null ? nome : `${nome} ${porcento(parte)}`)).join(" · ")}
+                {tipo ?? "imóveis do fundo"}: {lugares.map(([nome, parte]) => (parte === null ? nome : `${nome} ${porcento(parte)}`)).join(" · ")}
                 {semEstado > 0 && ` · sem estado informado ${porcento(semEstado)}`}
               </span>
             </li>

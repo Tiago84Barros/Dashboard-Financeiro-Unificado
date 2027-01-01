@@ -202,6 +202,7 @@ def test_publicador_que_simula_por_omissao_carrega_apply(alvo):
         "scripts/retirar_brapi_raw_nuvem.py",
         "scripts/backfill_cvm_ipe.py",
         "scripts/publish_b3_brapi_from_local.py",
+        "scripts/publish_fii_rendimentos_from_local.py",
     }
     for passo in alvo.passos:
         if set(passo) & exige_apply:
@@ -368,6 +369,13 @@ def test_rotina_nao_grava_a_b3_no_supabase():
     assert chamados == []
     assert "b3_metrics" not in POR_CHAVE
     assert "b3_vintages" not in POR_CHAVE
+
+
+def test_rendimentos_dos_fiis_voltam_depois_da_ingestao():
+    """Autorização de 01/01/2027: só esta parte volta, e com o dado do dia."""
+    chaves = [a.chave for a in ALVOS]
+    assert chaves.index("fii_rendimentos") > chaves.index("fii_ingest")
+    assert POR_CHAVE["fii_rendimentos"].cadencia_dias == 1
 
 
 def test_curva_do_tesouro_roda_no_pc_com_o_mesmo_job_do_github():

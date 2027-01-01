@@ -12,6 +12,9 @@ UPDATE (gatilho da tabela) e faria o registro legal passar por sede.
 
 Os fundos imobiliários guardam TODOS os estados onde têm imóvel, com a parte de
 cada um (informe trimestral da CVM; sem informe recente, a lista de imóveis).
+Fundo de dívida ou de energia não tem imóvel a informar: entra pelo relatório do
+gestor (``data/public/fii_locais_relatorios.json``, transcrito à mão), e a linha
+diz que o lugar é do devedor, da garantia ou da usina.
 
 Uso: ``python scripts/gerar_globo_empresas.py [--so fiis]``
 """
@@ -34,6 +37,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
+RELATORIOS = RAIZ / "data/public/fii_locais_relatorios.json"
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
@@ -132,8 +136,7 @@ def estados_do_fundo(informe: list[dict], lista: list[dict],
     declaradas: list[tuple[str, float]] = []
     if informe:
         dia, publicado = max((x["dia"], x["publicado"]) for x in informe)
-        idade = (int(hoje[:4]) - int(dia[:4])) * 12 + int(hoje[5:7]) - int(dia[5:7])
-        velho = idade > MESES_DO_INFORME
+        velho = _meses_ate(dia, hoje) > MESES_DO_INFORME
         declaradas, localizado = _pelo_informe(
             [x for x in informe if (x["dia"], x["publicado"]) == (dia, publicado)])
     partes: list[tuple[str, float | None]]
@@ -153,11 +156,46 @@ def estados_do_fundo(informe: list[dict], lista: list[dict],
     return partes, f"Parte {frase} {dia[5:7]}/{dia[:4]}{resto}"
 
 
+#: O que há em cada lugar do relatório do gestor: nome na tela e frase do detalhe.
+TIPOS_DO_RELATORIO = {
+    "devedores": ("quem tomou os empréstimos", "Onde atuam os devedores dos empréstimos do fundo"),
+    "garantias": ("imóveis ligados aos empréstimos", "Onde ficam os imóveis ligados aos empréstimos do fundo"),
+    "usinas": ("usinas de energia solar", "Onde ficam as usinas de energia solar do fundo"),
+}
+
+
+def _meses_ate(mes: str, hoje: str) -> int:
+    return (int(hoje[:4]) - int(mes[:4])) * 12 + int(hoje[5:7]) - int(mes[5:7])
+
+
+def locais_do_relatorio(ficha: dict, hoje: str) -> tuple[list[tuple[str, float | None]], str, str] | None:
+    """Lugares que só o relatório do gestor diz: (partes, detalhe, tipo na tela).
+
+    O arquivo é transcrito à mão: valor impossível para a geração. Relatório mais
+    velho que ``MESES_DO_INFORME`` deixa de valer.
+    """
+    partes = list(ficha["partes"].items())
+    numeros = [parte for _, parte in partes if parte is not None]
+    if (ficha["tipo"] not in TIPOS_DO_RELATORIO or not partes or any(uf not in LUGARES_UF for uf, _ in partes)
+            or len(numeros) not in (0, len(partes)) or any(x < 0 for x in numeros) or sum(numeros) > 1.01):
+        raise ValueError(f"relatório de gestor incoerente: {ficha}")
+    if _meses_ate(ficha["mes"], hoje) > MESES_DO_INFORME:
+        return None
+    partes.sort(key=lambda kv: (-(kv[1] or 0), kv[0]))
+    nome, frase = TIPOS_DO_RELATORIO[ficha["tipo"]]
+    propriedade = "" if ficha["tipo"] == "usinas" else "; não são imóveis do fundo"
+    falta = 1 - sum(numeros)
+    resto = (". O relatório não diz a parte de cada estado" if not numeros
+             else f". Sem estado informado: {100 * falta:.0f}%" if falta >= FALTA_MINIMA else "")
+    return partes, f"{frase}{propriedade}. Relatório do gestor de {ficha['mes'][5:]}/{ficha['mes'][:4]}{resto}", nome
+
+
 def montar_mercado(fonte: str, empresas: list[dict]) -> dict:
     """``empresas``: tickers, nome, setor, lugar (ou None) e detalhe opcional.
 
     ``locais`` (só fundos): todos os lugares com a parte de cada um, o principal
     primeiro. Entra como sexto campo da linha: ``[[lugar, parte ou null], ...]``.
+    ``tipo``: o que há nesses lugares, quando não é imóvel do fundo (sétimo campo).
     """
     lugares: dict[Lugar, int] = {}
     setores: dict[str, int] = {}
@@ -172,7 +210,8 @@ def montar_mercado(fonte: str, empresas: list[dict]) -> dict:
                   for onde, parte in emp.get("locais") or []]
         linhas.append([" ".join(emp["tickers"]), emp["nome"], setor, lugar,
                        *([emp.get("detalhe") or ""] if emp.get("detalhe") or locais else []),
-                       *([locais] if locais else [])])
+                       *([locais] if locais else []),
+                       *([emp["tipo"]] if locais and emp.get("tipo") else [])])
     return {"fonte": fonte, "lugares": [list(x) for x in lugares],
             "setores": list(setores), "empresas": linhas, "sem_lugar": sorted(fora)}
 
@@ -365,14 +404,22 @@ def coletar_fiis() -> list[dict]:
                   " where exposure_type = 'region' and source = 'cvm_informe_trimestral'"):
         informes[r["ticker"]].append(r)
     hoje = datetime.now(timezone.utc).date().isoformat()
+    relatorios = json.loads(RELATORIOS.read_text(encoding="utf-8"))
+    for ticker, x in relatorios["imoveis_proprios"].items():
+        if _meses_ate(x["mes"], hoje) <= MESES_DO_INFORME:
+            imoveis[ticker] += [{"uf": uf, "fonte": "relatório do gestor", "dia": f"{x['mes']}-01"}
+                                for uf, n in x["por_estado"].items() for _ in range(n)]
     saida = []
     for ticker in universo:
         ficha, achado = fundos.get(ticker, {}), estados_do_fundo(informes[ticker], imoveis[ticker], hoje)
+        if achado is None and ticker in relatorios["fundos"]:
+            achado = locais_do_relatorio(relatorios["fundos"][ticker], hoje)
         locais = [(LUGARES_UF[uf], parte) for uf, parte in achado[0]] if achado else []
         saida.append({"tickers": [ticker], "nome": _limpo(ficha.get("nome")) or ticker,
                       "setor": _limpo(ficha.get("segmento")),
                       "lugar": locais[0][0] if locais else None, "locais": locais,
-                      "detalhe": achado[1] if achado else None})
+                      "detalhe": achado[1] if achado else None,
+                      "tipo": achado[2] if achado and len(achado) > 2 else None})
     return saida
 
 
@@ -385,7 +432,7 @@ def main() -> None:
     for chave, fonte, coletar in (
         ("eua", "SEC, endereço comercial (estado ou país)", coletar_eua),
         ("b3", "CVM, município da sede", coletar_b3),
-        ("fiis", "CVM, informe trimestral dos fundos; Status Invest e brapi, lista de imóveis", coletar_fiis),
+        ("fiis", "CVM, informe trimestral dos fundos; Status Invest e brapi, lista de imóveis; relatórios mensais dos gestores", coletar_fiis),
     ):
         if pedidos and chave not in pedidos:
             continue

@@ -11,7 +11,7 @@ export interface DadoGlobo {
    * `lugares` só existe nos fundos: todos os estados com imóvel e a parte (0 a 1) do fundo em cada um, o principal primeiro.
    * As partes podem somar menos que 1: o que falta é o que o fundo não diz onde fica.
    */
-  empresas: [string, string, number, number, string?, [lugar: number, parte: number | null][]?][]
+  empresas: [string, string, number, number, string?, [lugar: number, parte: number | null][]?, tipo?: string][]
   sem_lugar: string[]
 }
 
@@ -39,6 +39,8 @@ export interface Distribuicao {
   lugares: [nome: string, parte: number | null][]
   /** Parte do fundo sem estado informado; 0 quando é só arredondamento. */
   semEstado: number
+  /** O que há nos lugares, quando não é imóvel do fundo. */
+  tipo: string | null
 }
 
 export type Ligacao = [de: number, para: number]
@@ -119,9 +121,9 @@ export function juntarDados(dados: DadoGlobo[]): DadoGlobo {
   }
   for (const d of dados) {
     const setores = junto.setores.length, lugares = junto.lugares.length
-    for (const [tickers, nome, setor, lugar, detalhe, locais] of d.empresas) {
+    for (const [tickers, nome, setor, lugar, detalhe, locais, tipo] of d.empresas) {
       junto.empresas.push([tickers, nome, setor < 0 ? -1 : setor + setores, lugar + lugares, detalhe,
-        locais?.map(([onde, parte]) => [onde + lugares, parte])])
+        locais?.map(([onde, parte]) => [onde + lugares, parte]), tipo])
     }
     junto.lugares.push(...d.lugares)
     junto.setores.push(...d.setores)
@@ -220,11 +222,12 @@ export function empresasEscolhidas(dado: DadoGlobo, escolhidas: Selecionada[]) {
     return peso == null || maior <= 0 ? 0.5 : Math.sqrt(Math.max(0, peso) / maior)
   })
   const distribuicao = ordem.flatMap((i): Distribuicao[] => {
-    const [tickers, , , , , locais] = dado.empresas[i]
+    const [tickers, , , , , locais, tipo] = dado.empresas[i]
     if (!locais) return []
     const falta = 1 - locais.reduce((soma, [, parte]) => soma + (parte ?? 0), 0)
     return [{
       tickers, lugares: locais.map(([onde, parte]) => [dado.lugares[onde][0], parte]),
+      tipo: tipo ?? null,
       semEstado: falta >= FALTA_MINIMA && falta < 1 ? falta : 0,
     }]
   })

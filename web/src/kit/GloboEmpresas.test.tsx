@@ -64,14 +64,27 @@ test("fundos: todos os estados de cada um, com a parte, e quem não tem imóvel 
   render(<GloboEmpresas mercado="fiis" fase="pronto"
                         selecionadas={["AAA11", "BBB11", "CCC11"].map((ticker) => ({ ticker, peso: 1 / 3 }))} />)
   expect(await screen.findByText("pronto true 3")).toBeInTheDocument()
-  expect(screen.getByText("2 fundos do portfólio, em 2 estados onde têm imóveis")).toBeInTheDocument()
+  expect(screen.getByText("2 fundos do portfólio, em 2 estados")).toBeInTheDocument()
   const a = screen.getByRole("listitem", { name: "AAA11" })
   expect(a).toHaveTextContent("Mato Grosso 58%")
   expect(a).toHaveTextContent("São Paulo")
   expect(a).not.toHaveTextContent("São Paulo 0%")
   expect(a).toHaveTextContent("sem estado informado 42%")
   expect(screen.getByRole("listitem", { name: "BBB11" })).toHaveTextContent(/São Paulo 100%$/)
-  expect(screen.getByText(/Sem imóvel próprio informado: CCC11\./)).toBeInTheDocument()
+  expect(screen.getByText(/Sem lugar informado: CCC11\./)).toBeInTheDocument()
+})
+
+test("fundos: lugar que não é imóvel do fundo vem dito na lista e na legenda", async () => {
+  com3d()
+  responder({
+    ...DADO, lugares: [["Minas Gerais", 1, 2]],
+    empresas: [["AAA11", "Fundo A", -1, 0, "d", [[0, 1]], "usinas de energia solar"], ["BBB11", "Fundo B", -1, 0, "", [[0, 1]]]],
+  })
+  render(<GloboEmpresas mercado="fiis" fase="pronto"
+                        selecionadas={["AAA11", "BBB11"].map((ticker) => ({ ticker, peso: 0.5 }))} />)
+  expect(await screen.findByRole("listitem", { name: "AAA11" })).toHaveTextContent("AAA11 usinas de energia solar: Minas Gerais 100%")
+  expect(screen.getByRole("listitem", { name: "BBB11" })).toHaveTextContent(/^BBB11 imóveis do fundo: Minas Gerais 100%$/)
+  expect(screen.getByText(/Nem todo ponto é imóvel do fundo/)).toBeInTheDocument()
 })
 
 const doMercado = (ticker: string, fonte: string) => ({
