@@ -214,6 +214,30 @@ def test_leitores_sql_contam_o_universo(engine_fake):
     assert medida["score"]["defasados"] == 1
 
 
+def test_margem_com_procedencia_no_metodo_entra_na_medida(engine_fake):
+    """Desde 29/11/2026 o reprocess grava a procedência no próprio método
+    (``net_income/revenue|balanco=...|versao=...``). O filtro por igualdade
+    exata só casava 14 ETFs fósseis no armazém, e o aviso dizia "4 de 5
+    scores" sobre um universo de 484 margens."""
+    with engine_fake.begin() as c:
+        c.execute(text("DELETE FROM market.calculated_metrics"))
+        c.execute(text(
+            "INSERT INTO market.calculated_metrics VALUES ('PETR4', 'ttm', "
+            "'Margem_Liquida', :v, "
+            "'net_income/revenue|balanco=2026-03-31|versao=2026-05-13')"),
+            {"v": _margem(PETR4, 5)})
+        # outro método com o mesmo prefixo de texto não é a mesma razão
+        c.execute(text(
+            "INSERT INTO market.calculated_metrics VALUES ('X0003', 'ttm', "
+            "'Margem_Liquida', 0.1, 'net_income/revenue_ajustada')"))
+    with engine_fake.connect() as conn:
+        _, margens = at.ler_series_e_margens(conn, 2024)
+        medida = at.medir_banco(conn, HOJE)
+    assert set(margens) == {"PETR4"}
+    assert medida["score"]["medidos"] == 1
+    assert medida["score"]["defasados"] == 1
+
+
 def _fonte_b3_no(engine, monkeypatch):
     """A fonte da B3 lê o banco falso; o banco do app (Supabase) explode."""
     import pandas as pd
