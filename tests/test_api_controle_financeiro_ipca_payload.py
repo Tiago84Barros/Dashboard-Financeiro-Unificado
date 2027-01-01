@@ -13,7 +13,7 @@ import pytest
 
 import api.controle_financeiro_payload as cf
 from api.comum import TelaIndisponivel
-from core.ipca_pessoal_v2 import PREREGISTRO_IDENTIDADE, calcular_laspeyres, painel
+from core.ipca_pessoal_v2 import calcular_laspeyres, painel
 from core.ipca_pessoal_v2.catalogo import CatalogoIpca
 from tests.test_ipca_pessoal_v2_painel import _catalogo, _snapshot
 
@@ -227,8 +227,7 @@ def test_textos_e_metadados(ambiente):
     r = cf.montar_ipca_pessoal_v2()
     assert r["aviso_beta"] == painel.AVISO_BETA
     assert r["explicacao"] == painel.EXPLICACAO_3_DEGRAUS
-    assert r["preregistro"] == dict(PREREGISTRO_IDENTIDADE)
-    assert r["preregistro"]["mes_base"] == "2021-12"
+    assert "preregistro" not in r
     assert r["ultimo_ibge"] == "2022-02-01"
     assert r["meta"] == cf._meta_fonte("real")
 

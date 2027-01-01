@@ -68,16 +68,13 @@ describe("aba Inflação pessoal", () => {
     },
   )
 
-  it("limitações e pré-registro ficam fechados e abrem ao clicar", async () => {
+  it("limitações ficam fechadas e abrem ao clicar, sem o pré-registro na tela", async () => {
     await abrir()
     const lim = screen.getByText("Limitações e metodologia completa").closest("details")!
-    const pre = screen.getByText("Pré-registro da validação de identidade").closest("details")!
     expect(lim.open).toBe(false)
-    expect(pre.open).toBe(false)
     fireEvent.click(screen.getByText("Limitações e metodologia completa"))
-    fireEvent.click(screen.getByText("Pré-registro da validação de identidade"))
     expect(lim.querySelector("ol strong")?.textContent).toBe("IPCA oficial")
-    expect(pre.textContent).toContain('"mes_base": "2021-12"')
+    expect(screen.queryByText(/Pré-registro/)).toBeNull()
   })
 
   it("oferece o formulário da cesta, fechado, e não fala mais em Streamlit", async () => {
