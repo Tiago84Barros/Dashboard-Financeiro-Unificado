@@ -36,6 +36,12 @@ describe("Casca", () => {
     render(<Casca />)
     expect(screen.getByText("conteúdo da alfa")).toBeInTheDocument()
   })
+  it("o conteúdo usa a largura toda, sem limite nem centralização", () => {
+    render(<Casca />)
+    const caixa = screen.getByTestId("conteudo")
+    expect(caixa).toHaveTextContent("conteúdo da alfa")
+    expect(caixa.className).not.toMatch(/max-w-|mx-auto/)
+  })
   it("hash desconhecida cai na tela padrão", () => {
     window.location.hash = "#/nao_existe"
     render(<Casca />)

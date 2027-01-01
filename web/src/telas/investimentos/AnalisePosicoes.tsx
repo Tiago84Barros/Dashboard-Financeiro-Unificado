@@ -178,7 +178,7 @@ function Cards({ classes }: { classes: ClasseCards[] }) {
                 <span style={{ color: corDoTomCard(h.tom) }}>Ret. s/ custo {h.seta} {h.retorno_texto}</span>
               </span>
             </div>
-            <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[112.5rem]:grid-cols-6">
               {k.cards.map((c) => <CardDoAtivo key={c.ticker} c={c} aberto={exp.aberto(c.ticker)} alternar={() => exp.alternar(c.ticker)} />)}
             </div>
           </div>
