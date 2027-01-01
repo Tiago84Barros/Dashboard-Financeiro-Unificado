@@ -160,8 +160,8 @@ def cartoes_evolucao(evolucao: dict, proventos: dict | None) -> list[dict]:
     proventos = proventos or {}
 
     cp = crescimento_patrimonio(snapshots)
-    pagamentos = [e["payment_date"] for e in proventos.get("eventos") or []
-                  if e.get("payment_date")]
+    pagamentos = [d for e in proventos.get("eventos") or []
+                  if (d := _como_data(e.get("payment_date"))) is not None]
     cd = crescimento_proventos(proventos.get("historico_anual") or [],
                                min(pagamentos) if pagamentos else None)
 

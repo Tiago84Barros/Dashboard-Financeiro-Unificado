@@ -306,7 +306,7 @@ describe("AbaCriacaoB3 — Gerar portfólio", () => {
     expect(within(secao).getByText(/Aviso da geração/)).toBeInTheDocument()
     expect(within(secao).getByText(/Aviso da medição/)).toBeInTheDocument()
     expect(within(secao).getByTestId("kpi-rota-0")).toHaveTextContent("+1,0 p.p.")
-    const tabela = within(secao).getByRole("table", { name: "Carteira a comprar" })
+    const tabela = within(secao).getByRole("list", { name: "Carteira a comprar" })
     expect(within(tabela).getByText("AAAA3")).toBeInTheDocument()
     expect(within(tabela).getByText("BBBB4")).toBeInTheDocument()
     expect(within(tabela).getByText("7,3")).toBeInTheDocument()
@@ -337,7 +337,7 @@ describe("AbaCriacaoB3 — Gerar portfólio", () => {
     const secao = await gerar({ ...resultado, safras: null,
       rota_valor: { ...rotaValor, cuidados: "", tabela: null, painel: null, salvar: null, vazio: "Sem lista de teste." } })
     expect(within(secao).queryByTestId("cuidados")).toBeNull()
-    expect(within(secao).queryByRole("table", { name: "Carteira a comprar" })).toBeNull()
+    expect(within(secao).queryByRole("list", { name: "Carteira a comprar" })).toBeNull()
     expect(within(secao).getByText("Sem lista de teste.")).toBeInTheDocument()
     expect(within(secao).queryByRole("button", { name: /salvar/i })).toBeNull()
   })

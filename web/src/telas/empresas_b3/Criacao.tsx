@@ -1,6 +1,7 @@
 import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
+import { CarteiraVisual } from "./CarteiraVisual"
 import { Paineis } from "./Paineis"
 import { GloboEmpresas } from "@/kit/GloboEmpresas"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
@@ -371,7 +372,7 @@ function CarteiraAComprar({ s }: { s: RotaValorB3 }) {
       )}
       {s.safra && <div className="mt-3 text-xs" style={suave}><TextoSimples texto={s.safra} /></div>}
       {s.tabela && s.tabela.linhas.length > 0 && (
-        <div className="mt-2"><TabelaDaApi rotulo={s.titulo} tabela={s.tabela} /></div>
+        <div className="mt-2"><CarteiraVisual rotulo={s.titulo} tabela={s.tabela} empresas={s.painel?.empresas} /></div>
       )}
       {s.vazio && <p className="mt-3 text-sm" style={suave}>{s.vazio}</p>}
       {s.cuidados && (
