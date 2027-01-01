@@ -122,6 +122,38 @@ def _preparar(monkeypatch, origem, destino, usado=400_000_000):
 NOVA = linha(ex=date(2026, 12, 30), pag=date(2027, 1, 15))
 
 
+def test_parcela_de_data_com_antiga_e_comparada_com_o_site(monkeypatch):
+    """Parcela paga agora, com data-com antiga: entra, e só uma vez."""
+    antiga = linha(ex=date(2026, 5, 15), pag=date(2026, 12, 21))
+    gravadas, destino = _preparar(monkeypatch, [], [])
+    pedidos = {}
+
+    def ler(c, t, d):
+        lado = "site" if c is destino else "armazem"
+        pedidos[lado] = d
+        return [antiga] if lado == "armazem" or d <= antiga["ex_date"] else []
+
+    monkeypatch.setattr(pub, "_ler", ler)
+    saida = pub.publicar(apply=True, hoje=date(2027, 1, 1))
+    assert pedidos == {"armazem": date(2026, 8, 16), "site": date(2026, 5, 15)}
+    assert saida["ja_publicadas_ou_repetidas"] == 1 and not gravadas
+
+
+def test_janela_olha_pagamento_e_gravacao_alem_da_data_com():
+    class Con:
+        def execute(self, sql, _):
+            self.sql = str(sql)
+            return self
+
+        def mappings(self):
+            return []
+
+    con = Con()
+    pub._ler(con, ["AAAA11"], date(2026, 9, 1))
+    assert "GREATEST(ex_date, payment_date) >= :d" in con.sql  # no Postgres, ignora o nulo
+    assert "created_at >= :d" in con.sql  # fundo recém-cadastrado traz o histórico
+
+
 def test_sem_apply_nao_grava(monkeypatch):
     gravadas, con = _preparar(monkeypatch, [NOVA], [])
     saida = pub.publicar(hoje=date(2027, 1, 1))

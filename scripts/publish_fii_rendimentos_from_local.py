@@ -112,9 +112,17 @@ def _ultima_data(dst, fiis: list[str]) -> date | None:
 
 
 def _ler(con, fiis: list[str], desde: date) -> list[dict]:
+    """Linhas com data-com ou pagamento na janela, ou gravadas dentro dela.
+
+    Só pela data-com ficariam de fora a parcela paga agora de uma declaração
+    antiga e o histórico do fundo que acabou de entrar no cadastro. O GREATEST
+    do Postgres ignora o nulo.
+    """
     return [dict(r) for r in con.execute(text(
         f"SELECT {', '.join(COLUNAS)}, created_at FROM market.dividends "
-        "WHERE ticker = ANY(:t) AND COALESCE(ex_date, payment_date) >= :d ORDER BY id"),
+        "WHERE ticker = ANY(:t) AND COALESCE(ex_date, payment_date) IS NOT NULL "
+        "AND (GREATEST(ex_date, payment_date) >= :d OR created_at >= :d) "
+        "ORDER BY id"),
         {"t": fiis, "d": desde}).mappings()]
 
 
@@ -135,7 +143,10 @@ def publicar(*, apply: bool = False, hoje: date | None = None,
         fiis = _fiis(dst)
         desde = inicio_da_janela(hoje or date.today(), _ultima_data(dst, fiis))
         lidas = _ler(src, fiis, desde)
-        novas, repetidas = escolher_novas(lidas, _ler(dst, fiis, desde))
+        # O site é lido desde a data mais antiga do lote: repetição fora da
+        # janela também é repetição.
+        mais_antiga = min((r["ex_date"] or r["payment_date"] for r in lidas), default=desde)
+        novas, repetidas = escolher_novas(lidas, _ler(dst, fiis, min(desde, mais_antiga)))
         saida = {"modo": "APLICADO" if apply else "SIMULACAO (nada foi escrito)",
                  "desde": desde.isoformat(), "fundos": len(fiis), "lidas": len(lidas),
                  "novas": len(novas), "ja_publicadas_ou_repetidas": repetidas, "inseridas": 0}
