@@ -69,54 +69,88 @@ def pais_guardado(linha: dict) -> str | None:
 
 #: Informe mais velho que isto cede o lugar à lista de imóveis, quando ela existe.
 MESES_DO_INFORME = 24
+#: Informe que diz o estado de menos que isto do fundo também cede o lugar à lista.
+MINIMO_LOCALIZADO = 0.5
+#: Soma declarada até aqui é arredondamento; acima, a unidade é outra.
+SOMA_MAXIMA = 1.05
+#: Só se escreve a parte sem estado a partir daqui (o mesmo corte de ``geometria.ts``).
+FALTA_MINIMA = 0.05
 
 
 def _pela_lista(linhas: list[dict]) -> tuple[list[tuple[str, float]], str] | None:
-    """Parte por número de imóveis. Uma fonte só por fundo: duas repetem imóvel."""
+    """Parte por número de imóveis. Uma fonte só por fundo: duas repetem imóvel.
+
+    Imóvel sem UF válida conta no total: sem isso, 3 de 10 virariam 3 de 4.
+    """
     por_fonte: dict[str, Counter] = defaultdict(Counter)
+    total: Counter = Counter()
     for linha in linhas:
-        por_fonte[str(linha.get("fonte"))][linha["uf"]] += 1
+        fonte = str(linha.get("fonte"))
+        total[fonte] += 1
+        if linha["uf"] in LUGARES_UF:
+            por_fonte[fonte][linha["uf"]] += 1
     if not por_fonte:
         return None
     fonte, contagem = max(por_fonte.items(), key=lambda kv: (sum(kv[1].values()), kv[0]))
-    total = sum(contagem.values())
     dia = max(linha["dia"] for linha in linhas if str(linha.get("fonte")) == fonte)
-    return [(uf, n / total) for uf, n in contagem.items()], dia
+    return [(uf, n / total[fonte]) for uf, n in contagem.items()], dia
+
+
+def _pelo_informe(linhas: list[dict]) -> tuple[list[tuple[str, float]], float]:
+    """Parte de cada estado no fundo e quanto do fundo o informe localiza.
+
+    O armazém guarda os pesos somando 1 só entre os imóveis com estado; ``total``
+    é a soma que o fundo declarou. Acima do todo a unidade é outra (há fundo com
+    8,9), e sem ``total`` não se sabe: nos dois casos fica a proporção.
+    """
+    total = linhas[0].get("total")
+    localizado = min(float(total), 1.0) if total and 0 < float(total) <= SOMA_MAXIMA else 1.0
+    pesos: Counter = Counter()
+    for x in linhas:
+        pesos[x["uf"]] += float(x["peso"]) * localizado
+    return list(pesos.items()), localizado
 
 
 def estados_do_fundo(informe: list[dict], lista: list[dict],
                      hoje: str) -> tuple[list[tuple[str, float | None]], str] | None:
-    """Todos os estados onde o fundo tem imóvel, com a parte de cada um.
+    """Todos os estados onde o fundo tem imóvel, com a parte de cada um no fundo.
 
-    ``informe``: linhas do informe trimestral da CVM (uf, peso, dia, publicado);
-    vale a data mais recente e, nela, a última versão publicada. ``lista``:
-    imóveis (uf, fonte, dia). Lista mais nova que o informe acrescenta estado
-    SEM parte (``None``): o imóvel existe, o tamanho dele não está declarado.
+    ``informe``: linhas do informe trimestral da CVM (uf, peso, dia, publicado,
+    total); vale a data mais recente e, nela, a última versão publicada.
+    ``lista``: imóveis (uf, fonte, dia). A lista vale no lugar do informe velho
+    ou que localiza menos da metade do fundo. Estado que só a outra fonte tem
+    entra SEM parte (``None``): o imóvel existe, o tamanho não é comparável.
     """
-    def validas(linhas: list[dict]) -> list[dict]:
-        com_uf = [{**x, "uf": str(x.get("uf") or "").strip().upper()} for x in linhas]
-        return [x for x in com_uf if x["uf"] in LUGARES_UF]
+    def com_uf(linhas: list[dict]) -> list[dict]:
+        return [{**x, "uf": str(x.get("uf") or "").strip().upper()} for x in linhas]
 
-    lista = validas(lista)
-    informe = [x for x in validas(informe) if float(x["peso"] or 0) > 0]
+    lista = com_uf(lista)
+    informe = [x for x in com_uf(informe) if x["uf"] in LUGARES_UF and float(x["peso"] or 0) > 0]
     contada = _pela_lista(lista)
-    partes: list[tuple[str, float | None]]
+    lista = [x for x in lista if x["uf"] in LUGARES_UF]
+    velho, localizado = True, 0.0
+    declaradas: list[tuple[str, float]] = []
     if informe:
         dia, publicado = max((x["dia"], x["publicado"]) for x in informe)
         idade = (int(hoje[:4]) - int(dia[:4])) * 12 + int(hoje[5:7]) - int(dia[5:7])
-    if informe and not (contada and idade > MESES_DO_INFORME):
-        pesos: Counter = Counter()
-        for x in informe:
-            if (x["dia"], x["publicado"]) == (dia, publicado):
-                pesos[x["uf"]] += float(x["peso"])
-        partes, frase = list(pesos.items()), "no informe do fundo de"
-        partes += [(uf, None) for uf in sorted({x["uf"] for x in lista if x["dia"] > dia} - set(pesos))]
+        velho = idade > MESES_DO_INFORME
+        declaradas, localizado = _pelo_informe(
+            [x for x in informe if (x["dia"], x["publicado"]) == (dia, publicado)])
+    partes: list[tuple[str, float | None]]
+    if informe and not (contada and (velho or localizado < MINIMO_LOCALIZADO)):
+        partes = [*declaradas]
+        frase = "na renda do fundo (ou no valor investido, se falta a renda), informe de"
+        outros = {x["uf"] for x in lista if x["dia"] > dia}
     elif contada:
-        (partes, dia), frase = contada, "pelo número de imóveis, lista de"
+        (contadas, dia), frase = contada, "no número de imóveis, lista de"
+        partes, outros = [*contadas], set() if velho else {uf for uf, _ in declaradas}
     else:
         return None
+    falta = 1 - sum(parte or 0 for _, parte in partes)
+    partes += [(uf, None) for uf in sorted(outros - {uf for uf, _ in partes})]
     partes.sort(key=lambda kv: (-(kv[1] or 0), kv[0]))
-    return partes, f"Parte de cada estado {frase} {dia[5:7]}/{dia[:4]}"
+    resto = f". Sem estado informado: {100 * falta:.0f}%" if falta >= FALTA_MINIMA else ""
+    return partes, f"Parte {frase} {dia[5:7]}/{dia[:4]}{resto}"
 
 
 def montar_mercado(fonte: str, empresas: list[dict]) -> dict:
@@ -326,7 +360,8 @@ def coletar_fiis() -> list[dict]:
         imoveis[r["ticker"]].append(r)
     informes: dict[str, list[dict]] = defaultdict(list)
     for r in _ler("select ticker, exposure_name as uf, exposure_weight as peso, reference_date::text as dia,"
-                  " available_at::text as publicado from market.fii_exposures"
+                  " available_at::text as publicado, (metadata_json::json->>'declared_total')::float as total"
+                  " from market.fii_exposures"
                   " where exposure_type = 'region' and source = 'cvm_informe_trimestral'"):
         informes[r["ticker"]].append(r)
     hoje = datetime.now(timezone.utc).date().isoformat()

@@ -119,11 +119,12 @@ export function GloboEmpresas({ mercado, fase, selecionadas = NENHUMA }: {
       </figcaption>
       {vista.distribuicao.length > 0 && (
         <ul aria-label="Estados de cada fundo" className="mx-auto mt-3 grid max-w-3xl gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          {vista.distribuicao.map(({ tickers, lugares }) => (
+          {vista.distribuicao.map(({ tickers, lugares, semEstado }) => (
             <li key={tickers} aria-label={tickers}>
               <strong>{tickers}</strong>{" "}
               <span style={{ color: "var(--texto-suave)" }}>
                 {lugares.map(([nome, parte]) => (parte === null ? nome : `${nome} ${porcento(parte)}`)).join(" · ")}
+                {semEstado > 0 && ` · sem estado informado ${porcento(semEstado)}`}
               </span>
             </li>
           ))}

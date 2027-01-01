@@ -69,7 +69,8 @@ test("fundos: todos os estados de cada um, com a parte, e quem não tem imóvel 
   expect(a).toHaveTextContent("Mato Grosso 58%")
   expect(a).toHaveTextContent("São Paulo")
   expect(a).not.toHaveTextContent("São Paulo 0%")
-  expect(screen.getByRole("listitem", { name: "BBB11" })).toHaveTextContent("São Paulo 100%")
+  expect(a).toHaveTextContent("sem estado informado 42%")
+  expect(screen.getByRole("listitem", { name: "BBB11" })).toHaveTextContent(/São Paulo 100%$/)
   expect(screen.getByText(/Sem imóvel próprio informado: CCC11\./)).toBeInTheDocument()
 })
 

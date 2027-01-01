@@ -1315,7 +1315,7 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
-        "Na web, a tela de criação da carteira mostra um globo com todos os estados onde cada fundo tem imóveis, e a parte de cada estado (informe trimestral da CVM; sem informe recente, a lista de imóveis do Status Invest e da brapi). Fundo de dívida ou de cotas de outros fundos não tem imóvel próprio a mostrar. "
+        "Na web, a tela de criação da carteira mostra um globo com todos os estados onde cada fundo tem imóveis, e a parte de cada estado na renda do fundo, ou no valor investido se falta a renda (informe trimestral da CVM; sem informe recente, ou se ele localiza menos da metade do fundo, o número de imóveis na lista do Status Invest e da brapi). O que não tem estado informado é escrito à parte. Fundo de dívida ou de cotas de outros fundos não tem imóvel próprio a mostrar. "
         "Os lugares vêm de data/public/globo_empresas.json.gz, gerado do armazém local por "
         "scripts/gerar_globo_empresas.py e servido por GET /api/globo/{mercado}. Quem não tem lugar "
         "conhecido fica fora e é contado na tela; o globo não entra em nota nem peso.",

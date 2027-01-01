@@ -152,6 +152,53 @@ def test_quem_pagava_mais_mas_nao_passou_na_peneira_rigorosa_tem_motivo_proprio(
     assert "R$ 1 milhão" in e["peneira_rigorosa"] and "35%" in e["peneira_rigorosa"]
 
 
+REGRA = {"n_alvo": 2, "max_por_tipo": 1, "pvp_max": 1.15, "meses_min": 11,
+         "liquidez_min": 300_000, "historico_min_meses": 24}
+
+
+def _explicar(fundos, escolhidos, rigorosos=(), **regra):
+    """``fundos``: (ticker, tipo, dividendo)."""
+    aptos = [{"ticker": t, "nome": t, "tipo": tipo, "dy": dy, "pvp": 1.0, "meses": 12,
+              "liquidez": 1e6} for t, tipo, dy in fundos]
+    return exp.explicar(contagens=[9, 8, 7, 6], aptos=aptos, escolhidos=escolhidos,
+                        rigorosos=set(rigorosos), regra={**REGRA, **regra}, mediana=0.12, teto=0.18)
+
+
+def _motivos(e):
+    return {q["ticker"]: q["motivo"] for q in e["quase"]}
+
+
+def test_empate_no_tipo_cheio_sem_peneira_rigorosa_diz_que_o_tipo_encheu():
+    e = _explicar([("AAA11", "papel", 0.12), ("BBB11", "papel", 0.12), ("CCC11", "fof", 0.11)],
+                  ["AAA11", "CCC11"])
+    assert _motivos(e) == {"BBB11": "tipo_cheio"}
+
+
+def test_empate_de_dividendo_na_ultima_vaga_e_dito_como_empate():
+    for rigorosos in ((), ("AAA11",), ("AAA11", "BBB11", "CCC11")):
+        e = _explicar([("AAA11", "papel", 0.13), ("BBB11", "papel", 0.12), ("CCC11", "papel", 0.12)],
+                      ["AAA11", "BBB11"], rigorosos, max_por_tipo=3)
+        assert _motivos(e) == {"CCC11": "paga_menos"}, rigorosos
+        assert "empate" in e["quase"][0]["texto"]
+
+
+def test_peneira_rigorosa_so_e_o_motivo_quando_ela_passou_outro_na_frente():
+    fundos = [("AAA11", "papel", 0.14), ("BBB11", "papel", 0.12), ("CCC11", "papel", 0.12),
+              ("DDD11", "fof", 0.11)]
+    assert _motivos(_explicar(fundos, ["CCC11", "DDD11"], ["CCC11", "DDD11"])) == {
+        "AAA11": "peneira_rigorosa", "BBB11": "peneira_rigorosa"}
+    # o rigoroso que entrou já vinha na frente: quem barrou foi o limite do tipo
+    assert _motivos(_explicar(fundos, ["AAA11", "DDD11"], ["AAA11", "DDD11"])) == {
+        "BBB11": "tipo_cheio", "CCC11": "tipo_cheio"}
+
+
+def test_sem_peneira_rigorosa_a_explicacao_nao_fala_dela():
+    fundos = [("AAA11", "papel", 0.14), ("BBB11", "papel", 0.12), ("CCC11", "fof", 0.11)]
+    sem = _explicar(fundos, ["AAA11", "CCC11"])
+    assert sem["peneira_rigorosa"] == "" and "mais rigorosa" not in str(sem)
+    assert "rigorosa" in _explicar(fundos, ["AAA11", "CCC11"], ["AAA11"])["caminho"][-1]["texto"]
+
+
 def test_lugar_no_tipo_diz_entre_quem_ele_ganhou():
     assert exp._lugar_no_tipo("Dívida", 1, 1) == "É o que mais paga do tipo Dívida."
     assert exp._lugar_no_tipo("Dívida", 2, 2) == "É o 2º que mais paga do tipo Dívida."

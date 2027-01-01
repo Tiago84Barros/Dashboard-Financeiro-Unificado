@@ -60,7 +60,8 @@ def rotulo_do_tipo(tipo: str) -> str:
     return TIPOS.get(tipo, (tipo.capitalize(), ""))[0]
 
 
-def _caminho(contagens: list[int], regra: Mapping[str, Any], teto: float | None) -> list[dict]:
+def _caminho(contagens: list[int], regra: Mapping[str, Any], teto: float | None,
+             houve_rigorosa: bool) -> list[dict]:
     perdoados = 12 - int(regra["meses_min"])
     falhas = "mais de um mês" if perdoados == 1 else f"mais de {perdoados} meses"
     passos = [
@@ -78,7 +79,8 @@ def _caminho(contagens: list[int], regra: Mapping[str, Any], teto: float | None)
          "costuma não se repetir."),
         ("A carteira",
          f"Ficaram os que mais pagam, até {regra['n_alvo']} fundos e até {regra['max_por_tipo']} do "
-         "mesmo tipo. Quem passou numa peneira mais rigorosa entrou primeiro."),
+         "mesmo tipo." + (" Quem passou numa peneira mais rigorosa entrou primeiro."
+                          if houve_rigorosa else "")),
     ]
     return [{"titulo": titulo, "texto": texto, "restam": n,
              "sairam": (contagens[i - 1] - n) if i else 0}
@@ -134,17 +136,23 @@ def _quase(aptos: list[dict], escolhidos: set[str], regra: Mapping[str, Any],
             continue
         cheio = por_tipo[f["tipo"]] >= regra["max_por_tipo"]
         # com o tipo cheio, a disputa é só com os do mesmo tipo
-        menor = min(g["dy"] for g in dentro if not cheio or g["tipo"] == f["tipo"])
+        rivais = [g for g in dentro if not cheio or g["tipo"] == f["tipo"]]
+        passado_para_tras = f["ticker"] not in rigorosos and any(
+            g["ticker"] in rigorosos and (-g["dy"], g["ticker"]) > (-f["dy"], f["ticker"])
+            for g in rivais)
         tipo = rotulo_do_tipo(f["tipo"])
         if f["dy"] > teto:
             motivo, texto = "dividendo_alto", (
                 f"Paga acima do limite de {_pct(teto)}. Isso costuma não se repetir.")
-        elif f["dy"] >= menor and f["ticker"] not in rigorosos:
+        elif passado_para_tras:
             motivo, texto = "peneira_rigorosa", (
                 "Paga bem, mas não passou na peneira mais rigorosa.")
         elif cheio:
             motivo, texto = "tipo_cheio", (
                 f"A carteira já tem {regra['max_por_tipo']} fundos do tipo {tipo}, o máximo.")
+        elif any(g["dy"] == f["dy"] for g in rivais):
+            motivo, texto = "paga_menos", (
+                "Paga o mesmo que o último que entrou. No empate, vale a ordem alfabética do código.")
         else:
             motivo, texto = "paga_menos", "As vagas ficaram com fundos que pagam mais."
         if len(grupos[motivo]) < QUASE_POR_MOTIVO:
@@ -165,11 +173,12 @@ def explicar(*, contagens: list[int], aptos: Iterable[Mapping[str, Any]], escolh
     """
     fila = sorted((dict(f) for f in aptos), key=lambda f: (-f["dy"], f["ticker"]))
     dentro = [f for f in fila if teto is not None and f["dy"] <= teto]
-    caminho = _caminho([*contagens, len(dentro), len(escolhidos)], regra, teto)
+    caminho = _caminho([*contagens, len(dentro), len(escolhidos)], regra, teto,
+                       bool(rigorosos))
     vazio: dict[str, Any] = {"caminho": caminho, "mapa": [], "fundos": [], "tipos": [], "quase": [],
                              "como_ler_o_mapa": COMO_LER_O_MAPA,
-                             "peneira_rigorosa": _peneira_rigorosa(), "dividendo_comum": mediana,
-                             "dividendo_limite": teto, "preco_limite": regra["pvp_max"]}
+                             "peneira_rigorosa": _peneira_rigorosa() if rigorosos else "",
+                             "dividendo_comum": mediana, "dividendo_limite": teto, "preco_limite": regra["pvp_max"]}
     if not escolhidos or mediana is None or teto is None:
         return vazio
     marcados, por_ticker = set(escolhidos), {f["ticker"]: f for f in fila}

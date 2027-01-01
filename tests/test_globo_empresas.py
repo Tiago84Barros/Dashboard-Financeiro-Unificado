@@ -34,8 +34,8 @@ def test_atualizacao_posterior_nao_transforma_registro_legal_em_sede():
     assert pais_guardado({"country": None, "criada": "2026-07-18", "dia": "2026-12-01"}) is None
 
 
-def _cvm(uf, peso, dia="2026-09-30", publicado="2026-11-14"):
-    return {"uf": uf, "peso": peso, "dia": dia, "publicado": publicado}
+def _cvm(uf, peso, dia="2026-09-30", publicado="2026-11-14", total=None):
+    return {"uf": uf, "peso": peso, "dia": dia, "publicado": publicado, "total": total}
 
 
 def _lista(uf, n=1, fonte="a", dia="2026-07-16"):
@@ -45,7 +45,28 @@ def _lista(uf, n=1, fonte="a", dia="2026-07-16"):
 def test_fundo_aparece_em_todos_os_estados_com_a_parte_de_cada_um():
     estados, detalhe = estados_do_fundo([_cvm("SP", 0.3), _cvm("MT", 0.7)], [], hoje="2027-01-01")
     assert estados == [("MT", 0.7), ("SP", 0.3)]
-    assert detalhe == "Parte de cada estado no informe do fundo de 09/2026"
+    assert detalhe == "Parte na renda do fundo (ou no valor investido, se falta a renda), informe de 09/2026"
+
+
+def test_parte_sem_estado_informado_nao_e_repartida_entre_os_conhecidos():
+    """O armazém guarda os pesos somando 1; ``total`` diz quanto do fundo eles são."""
+    estados, detalhe = estados_do_fundo([_cvm("SP", 0.75, total=0.56), _cvm("MG", 0.25, total=0.56)], [], hoje="2027-01-01")
+    assert [(uf, round(p, 4)) for uf, p in estados] == [("SP", 0.42), ("MG", 0.14)]
+    assert detalhe.endswith("informe de 09/2026. Sem estado informado: 44%")
+
+
+def test_soma_acima_do_todo_so_vale_como_proporcao():
+    estados, detalhe = estados_do_fundo([_cvm("SP", 0.5, total=8.9), _cvm("MG", 0.5, total=8.9)], [], hoje="2027-01-01")
+    assert estados == [("MG", 0.5), ("SP", 0.5)] and "Sem estado" not in detalhe
+
+
+def test_informe_que_localiza_menos_da_metade_cede_a_lista():
+    informe = [_cvm("RS", 1.0, total=0.02)]
+    estados, detalhe = estados_do_fundo(informe, _lista("SP", 3) + _lista("BA"), hoje="2027-01-01")
+    assert estados == [("SP", 0.75), ("BA", 0.25), ("RS", None)]
+    assert detalhe == "Parte no número de imóveis, lista de 07/2026"
+    sem_lista, detalhe = estados_do_fundo(informe, _lista(None, 4), hoje="2027-01-01")
+    assert sem_lista == [("RS", 0.02)] and detalhe.endswith("Sem estado informado: 98%")
 
 
 def test_vale_o_informe_mais_recente_e_a_sua_ultima_versao():
@@ -66,8 +87,8 @@ def test_lista_de_imoveis_mais_nova_acrescenta_estado_sem_inventar_a_parte():
 def test_sem_informe_recente_vale_a_lista_contada_por_imovel():
     lista = _lista("SP", 3) + _lista("RJ") + _lista("RJ", 2, fonte="b") + _lista(None, 5) + _lista("XX")
     estados, detalhe = estados_do_fundo([_cvm("BA", 1.0, dia="2021-09-30")], lista, hoje="2027-01-01")
-    assert estados == [("SP", 0.75), ("RJ", 0.25)]
-    assert detalhe == "Parte de cada estado pelo número de imóveis, lista de 07/2026"
+    assert estados == [("SP", 0.3), ("RJ", 0.1)]
+    assert detalhe == "Parte no número de imóveis, lista de 07/2026. Sem estado informado: 60%"
 
 
 def test_informe_antigo_so_vale_sem_lista_e_diz_a_data():

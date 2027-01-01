@@ -68,7 +68,7 @@ export default function GloboCena({ pais, ritmo, parado, pontos, ligacoes, daCar
           <p className="font-semibold">{alvo.ponto.nome}</p>
           {alvo.ponto.tickers !== alvo.ponto.nome && <p>{alvo.ponto.tickers.split(" ").join(", ")}</p>}
           <p style={{ color: "var(--cor-positivo)" }}>
-            {alvo.ponto.lugar}{alvo.ponto.parte !== null && `: ${porcento(alvo.ponto.parte)} do fundo`}
+            {alvo.ponto.lugar}{alvo.ponto.parte !== null && `: ${porcento(alvo.ponto.parte)}`}
           </p>
           {alvo.ponto.detalhe && <p style={{ color: "var(--texto-suave)" }}>{alvo.ponto.detalhe}</p>}
           {alvo.ponto.setor && <p style={{ color: "var(--texto-suave)" }}>{alvo.ponto.setor}</p>}

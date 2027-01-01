@@ -8,7 +8,8 @@ export interface DadoGlobo {
   setores: string[]
   /**
    * [tickers separados por espaço, nome, índice do setor (-1 = sem), índice do lugar, detalhe?, lugares?]
-   * `lugares` só existe nos fundos: todos os estados com imóvel e a parte (0 a 1) de cada um, o principal primeiro.
+   * `lugares` só existe nos fundos: todos os estados com imóvel e a parte (0 a 1) do fundo em cada um, o principal primeiro.
+   * As partes podem somar menos que 1: o que falta é o que o fundo não diz onde fica.
    */
   empresas: [string, string, number, number, string?, [lugar: number, parte: number | null][]?][]
   sem_lugar: string[]
@@ -26,14 +27,19 @@ export interface Ponto {
   lon: number
   /** 0 a 1; no portfólio cresce com o peso e com a parte do fundo neste lugar. */
   tamanho: number
-  /** Parte do fundo neste lugar; `null` quando é uma sede ou quando o fundo não declara. */
+  /** Parte do fundo neste lugar, na medida que `detalhe` explica; `null` quando é uma sede ou quando o fundo não declara. */
   parte: number | null
   /** Falso nos demais estados de um fundo que já tem o seu ponto principal. */
   principal: boolean
 }
 
 /** Onde cada fundo tem imóvel, para escrever ao lado do globo. */
-export interface Distribuicao { tickers: string; lugares: [nome: string, parte: number | null][] }
+export interface Distribuicao {
+  tickers: string
+  lugares: [nome: string, parte: number | null][]
+  /** Parte do fundo sem estado informado; 0 quando é só arredondamento. */
+  semEstado: number
+}
 
 export type Ligacao = [de: number, para: number]
 export type Vetor = [number, number, number]
@@ -191,6 +197,9 @@ export function todasAsEmpresas(dado: DadoGlobo): Ponto[] {
   return montar(dado, dado.empresas.map((_, i) => i), 0.17, () => 0)
 }
 
+/** O mesmo corte de `FALTA_MINIMA` em `scripts/gerar_globo_empresas.py`. */
+const FALTA_MINIMA = 0.05
+
 const limpo = (ticker: string) => ticker.trim().toUpperCase().replace(/\.SA$/, "")
 
 /** Só as escolhidas, da mais pesada para a mais leve; quem não tem lugar é devolvida à parte. */
@@ -212,7 +221,12 @@ export function empresasEscolhidas(dado: DadoGlobo, escolhidas: Selecionada[]) {
   })
   const distribuicao = ordem.flatMap((i): Distribuicao[] => {
     const [tickers, , , , , locais] = dado.empresas[i]
-    return locais ? [{ tickers, lugares: locais.map(([onde, parte]) => [dado.lugares[onde][0], parte]) }] : []
+    if (!locais) return []
+    const falta = 1 - locais.reduce((soma, [, parte]) => soma + (parte ?? 0), 0)
+    return [{
+      tickers, lugares: locais.map(([onde, parte]) => [dado.lugares[onde][0], parte]),
+      semEstado: falta >= FALTA_MINIMA && falta < 1 ? falta : 0,
+    }]
   })
   return { pontos, semLugar, distribuicao }
 }

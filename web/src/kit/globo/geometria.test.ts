@@ -93,12 +93,19 @@ test("um ponto por estado do fundo, maior onde ele tem mais, e o nome dos estado
   expect(pontos[2].tamanho).toBeGreaterThan(0)
   expect(pontos[3].tamanho).toBe(1)
   expect(distribuicao).toEqual([
-    { tickers: "AAA11", lugares: [["Alfa", 0.64], ["Beta", 0.36], ["Gama", null]] },
-    { tickers: "BBB11", lugares: [["Beta", 1]] },
+    { tickers: "AAA11", lugares: [["Alfa", 0.64], ["Beta", 0.36], ["Gama", null]], semEstado: 0 },
+    { tickers: "BBB11", lugares: [["Beta", 1]], semEstado: 0 },
   ])
   expect(contarEmpresas(pontos)).toBe(2)
   expect(todasAsEmpresas(fundos)).toHaveLength(4)
   expect(lugaresMaiores(pontos)).toEqual([["Beta", 2], ["Alfa", 1], ["Gama", 1]])
+})
+
+test("o que o fundo não diz onde fica é contado à parte, e não repartido", () => {
+  const parcial: DadoGlobo = { ...fundos, empresas: [["CCC11", "C", 0, 0, "d", [[0, 0.42], [1, 0.14]]], ["DDD11", "D", 0, 1, "", [[1, 0.97]]]] }
+  const { distribuicao } = empresasEscolhidas(parcial, [{ ticker: "CCC11", peso: 1 }, { ticker: "DDD11", peso: 1 }])
+  expect(distribuicao[0].semEstado).toBeCloseTo(0.44)
+  expect(distribuicao[1].semEstado).toBe(0) // arredondamento do informe
 })
 
 test("os estados do fundo ligam-se ao principal, e a rede da carteira só junta os principais", () => {

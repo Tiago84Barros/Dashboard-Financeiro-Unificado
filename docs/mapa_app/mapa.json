@@ -2692,7 +2692,7 @@
             {
               "nome": "Globo dos lugares",
               "resumo": "Mostra no planeta onde estão os nomes",
-              "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra cada fundo em todos os estados onde ele tem imóveis, com um ponto maior onde está a maior parte. A parte de cada estado vem do informe que o fundo entrega à CVM; sem informe recente, da lista de imóveis do Status Invest e da brapi. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, e uma lista abaixo escreve os estados de cada um. Fundo que investe em dívida ou em cotas de outros fundos não tem imóvel próprio: não ganha ponto, e a tela diz quais são. É ilustração: não entra em nenhuma nota nem peso.",
+              "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra cada fundo em todos os estados onde ele tem imóveis, com um ponto maior onde está a maior parte. A parte de cada estado é a parte da renda do fundo (ou do valor investido, se falta a renda) no informe que ele entrega à CVM. Sem informe recente, ou quando o informe diz o estado de menos da metade do fundo, vale o número de imóveis na lista do Status Invest e da brapi. O que o fundo não diz onde fica aparece à parte, como sem estado informado. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, e uma lista abaixo escreve os estados de cada um. Fundo que investe em dívida ou em cotas de outros fundos não tem imóvel próprio: não ganha ponto, e a tela diz quais são. É ilustração: não entra em nenhuma nota nem peso.",
               "so_admin": false
             },
             {
