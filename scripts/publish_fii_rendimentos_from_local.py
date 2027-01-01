@@ -22,6 +22,10 @@ outra linha, porque a fonte não diz qual das duas vale. Pagamento adiado em mai
 de 31 dias também, porque não se distingue de parcela. O armazém tem o mesmo
 comportamento.
 
+Correção de até 31 dias na data de um pagamento já publicado não viaja: aqui só
+se insere, e o site segue com a primeira data. Já a data que faltava viaja, e a
+leitura passa a usá-la no lugar da linha sem data.
+
 Uso (sem ``--apply`` só simula):
     python scripts/publish_fii_rendimentos_from_local.py [--apply]
 """
@@ -60,15 +64,24 @@ def inicio_da_janela(hoje: date, ultima: date | None) -> date:
     return date.min if ultima is None else min(hoje, ultima) - timedelta(days=DIAS_JANELA)
 
 
-def _mesmo_pagamento(a: dict, b: dict) -> bool:
-    """Mesmo valor e pagamento próximo; quem ainda não tem data casa com qualquer um."""
-    if abs(float(a["amount"]) - float(b["amount"])) > TOLERANCIA:
+def _tem_data(r: dict) -> bool:
+    """Pagamento nulo, ou não posterior à data-com, é "a definir": não é data."""
+    pago = r["payment_date"]
+    return pago is not None and (r["ex_date"] is None or pago > r["ex_date"])
+
+
+def _ja_publicada(nova: dict, publicada: dict) -> bool:
+    """A linha publicada já conta o pagamento da nova?
+
+    Sem data, a nova não acrescenta nada. Com data, ela entra ao lado da
+    publicada sem data: a leitura (``proventos_por_evento``) fica com a data.
+    """
+    if abs(float(nova["amount"]) - float(publicada["amount"])) > TOLERANCIA:
         return False
-    datas = [r["payment_date"] for r in (a, b)]
-    # Pagamento igual ou anterior à data-com é "a definir", não é data.
-    if any(d is None or (r["ex_date"] and d <= r["ex_date"]) for d, r in zip(datas, (a, b))):
+    if not _tem_data(nova):
         return True
-    return abs((datas[0] - datas[1]).days) <= JANELA_PAGAMENTO_DIAS
+    return _tem_data(publicada) and abs(
+        (nova["payment_date"] - publicada["payment_date"]).days) <= JANELA_PAGAMENTO_DIAS
 
 
 def escolher_novas(origem: list[dict], destino: list[dict]) -> tuple[list[dict], int]:
@@ -80,10 +93,11 @@ def escolher_novas(origem: list[dict], destino: list[dict]) -> tuple[list[dict],
     for r in destino:
         vistos.setdefault(chave(r), []).append(r)
     novas, repetidas = [], 0
-    # A vista por último pela fonte é a corrigida: entra primeiro e barra a antiga.
-    for r in sorted(origem, key=lambda r: r["created_at"], reverse=True):
+    # A ordem da leitura: antes a que tem data de pagamento, depois a vista por
+    # último pela fonte, que é a corrigida. A primeira entra e barra as outras.
+    for r in sorted(origem, key=lambda r: (_tem_data(r), r["created_at"]), reverse=True):
         iguais = vistos.setdefault(chave(r), [])
-        if any(_mesmo_pagamento(r, v) for v in iguais):
+        if any(_ja_publicada(r, v) for v in iguais):
             repetidas += 1
             continue
         iguais.append(r)

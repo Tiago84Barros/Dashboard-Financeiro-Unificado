@@ -46,9 +46,8 @@ def test_correcao_e_parcela_usam_o_mesmo_prazo_da_leitura(dias, entra):
 
 
 @pytest.mark.parametrize("sem_data", [None, date(2026, 12, 14)])
-def test_pagamento_ainda_sem_data_e_o_mesmo_rendimento(sem_data):
+def test_linha_sem_data_nao_entra_ao_lado_da_que_tem(sem_data):
     certa = linha(pag=date(2027, 3, 21))
-    assert pub.escolher_novas([certa], [linha(pag=sem_data)]) == ([], 1)
     assert pub.escolher_novas([linha(pag=sem_data)], [certa]) == ([], 1)
 
 
@@ -120,6 +119,24 @@ def _preparar(monkeypatch, origem, destino, usado=400_000_000):
 
 
 NOVA = linha(ex=date(2026, 12, 30), pag=date(2027, 1, 15))
+
+
+@pytest.mark.parametrize("sem_data", [None, date(2026, 12, 30)])
+def test_pagamento_com_data_vence_a_copia_mais_nova_sem_data(sem_data):
+    """Mesma precedência de ``proventos_por_evento``: a data real antes da mais nova."""
+    com = linha(ex=date(2026, 12, 30), pag=date(2027, 1, 15), visto=datetime(2026, 12, 20))
+    sem = linha(ex=date(2026, 12, 30), pag=sem_data, visto=datetime(2026, 12, 31))
+    assert pub.escolher_novas([com, sem], []) == ([com], 1)
+
+
+@pytest.mark.parametrize("sem_data", [None, date(2026, 12, 30)])
+def test_data_que_chega_depois_passa_pela_linha_sem_data_do_site(sem_data):
+    com = linha(ex=date(2026, 12, 30), pag=date(2027, 1, 15))
+    sem = linha(ex=date(2026, 12, 30), pag=sem_data)
+    assert pub.escolher_novas([com], [sem]) == ([com], 0)
+    assert pub.escolher_novas([com, sem], [sem, com]) == ([], 2)  # e só uma vez
+    lido = proventos_por_evento(pd.DataFrame([sem, com]))
+    assert list(lido["payment_date"]) == [pd.Timestamp(2027, 1, 15)]
 
 
 def test_parcela_de_data_com_antiga_e_comparada_com_o_site(monkeypatch):
