@@ -6,8 +6,11 @@ export interface DadoGlobo {
   fonte: string
   lugares: [nome: string, lat: number, lon: number][]
   setores: string[]
-  /** [tickers separados por espaço, nome, índice do setor (-1 = sem), índice do lugar, detalhe?] */
-  empresas: [string, string, number, number, string?][]
+  /**
+   * [tickers separados por espaço, nome, índice do setor (-1 = sem), índice do lugar, detalhe?, lugares?]
+   * `lugares` só existe nos fundos: todos os estados com imóvel e a parte (0 a 1) de cada um, o principal primeiro.
+   */
+  empresas: [string, string, number, number, string?, [lugar: number, parte: number | null][]?][]
   sem_lugar: string[]
 }
 
@@ -21,9 +24,16 @@ export interface Ponto {
   detalhe: string | null
   lat: number
   lon: number
-  /** 0 a 1; no portfólio cresce com o peso. */
+  /** 0 a 1; no portfólio cresce com o peso e com a parte do fundo neste lugar. */
   tamanho: number
+  /** Parte do fundo neste lugar; `null` quando é uma sede ou quando o fundo não declara. */
+  parte: number | null
+  /** Falso nos demais estados de um fundo que já tem o seu ponto principal. */
+  principal: boolean
 }
+
+/** Onde cada fundo tem imóvel, para escrever ao lado do globo. */
+export interface Distribuicao { tickers: string; lugares: [nome: string, parte: number | null][] }
 
 export type Ligacao = [de: number, para: number]
 export type Vetor = [number, number, number]
@@ -103,8 +113,9 @@ export function juntarDados(dados: DadoGlobo[]): DadoGlobo {
   }
   for (const d of dados) {
     const setores = junto.setores.length, lugares = junto.lugares.length
-    for (const [tickers, nome, setor, lugar, detalhe] of d.empresas) {
-      junto.empresas.push([tickers, nome, setor < 0 ? -1 : setor + setores, lugar + lugares, detalhe])
+    for (const [tickers, nome, setor, lugar, detalhe, locais] of d.empresas) {
+      junto.empresas.push([tickers, nome, setor < 0 ? -1 : setor + setores, lugar + lugares, detalhe,
+        locais?.map(([onde, parte]) => [onde + lugares, parte])])
     }
     junto.lugares.push(...d.lugares)
     junto.setores.push(...d.setores)
@@ -150,20 +161,31 @@ export function espalhar(lat: number, lon: number, i: number, passo: number): [n
   return [lat + raio * Math.sin(angulo), lon + raio * Math.cos(angulo) / Math.max(0.2, Math.cos(lat * GRAU))]
 }
 
+/** Um ponto por empresa e, nos fundos, um por estado com imóvel. */
 function montar(dado: DadoGlobo, indices: number[], passo: number, tamanho: (i: number) => number): Ponto[] {
   const ocupados = new Map<number, number>()
-  return indices.map((i) => {
-    const [tickers, nome, setor, lugar, detalhe] = dado.empresas[i]
-    const n = ocupados.get(lugar) ?? 0
-    ocupados.set(lugar, n + 1)
-    const [rotulo, latCentro, lonCentro] = dado.lugares[lugar]
-    const [lat, lon] = espalhar(latCentro, lonCentro, n, passo)
-    return {
-      tickers, nome, lugar: rotulo, lat, lon, tamanho: tamanho(i),
-      setor: setor >= 0 ? dado.setores[setor] : null, detalhe: detalhe ?? null,
-    }
+  return indices.flatMap((i) => {
+    const [tickers, nome, setor, lugar, detalhe, locais] = dado.empresas[i]
+    return (locais ?? [[lugar, null] as [number, null]]).map(([onde, parte], k): Ponto => {
+      const n = ocupados.get(onde) ?? 0
+      ocupados.set(onde, n + 1)
+      const [rotulo, latCentro, lonCentro] = dado.lugares[onde]
+      // O ponto do fundo diz o estado: mais junto, para não cair no estado vizinho.
+      const [lat, lon] = espalhar(latCentro, lonCentro, n, locais ? Math.min(passo, 0.9) : passo)
+      return {
+        tickers, nome, lugar: rotulo, lat, lon, parte, principal: k === 0,
+        tamanho: tamanho(i) * (locais ? Math.sqrt(parte ?? 0.05) : 1),
+        setor: setor >= 0 ? dado.setores[setor] : null, detalhe: detalhe || null,
+      }
+    })
   })
 }
+
+/** "58%"; fatia pequena não vira "0%". */
+export const porcento = (parte: number) => (parte < 0.005 ? "menos de 1%" : `${Math.round(parte * 100)}%`)
+
+/** Quantas empresas ou fundos há nos pontos: um fundo tem um ponto por estado. */
+export const contarEmpresas = (pontos: Ponto[]) => pontos.filter((p) => p.principal).length
 
 export function todasAsEmpresas(dado: DadoGlobo): Ponto[] {
   return montar(dado, dado.empresas.map((_, i) => i), 0.17, () => 0)
@@ -188,7 +210,11 @@ export function empresasEscolhidas(dado: DadoGlobo, escolhidas: Selecionada[]) {
     const peso = pesos.get(i)
     return peso == null || maior <= 0 ? 0.5 : Math.sqrt(Math.max(0, peso) / maior)
   })
-  return { pontos, semLugar }
+  const distribuicao = ordem.flatMap((i): Distribuicao[] => {
+    const [tickers, , , , , locais] = dado.empresas[i]
+    return locais ? [{ tickers, lugares: locais.map(([onde, parte]) => [dado.lugares[onde][0], parte]) }] : []
+  })
+  return { pontos, semLugar, distribuicao }
 }
 
 /** Antes de gerar: liga lugares diferentes do mesmo setor, começando pelos setores maiores. */
@@ -214,14 +240,20 @@ export function ligacoesPorSetor(pontos: Ponto[], limite = 70): Ligacao[] {
   return saida
 }
 
-/** Depois de gerar: a de maior peso liga a todas, e as vizinhas fecham a rede. */
+/**
+ * Depois de gerar: a de maior peso liga a todas, e as vizinhas fecham a rede.
+ * Os outros estados de um fundo ligam-se só ao principal dele.
+ */
 export function ligacoesDaCarteira(pontos: Ponto[]): Ligacao[] {
   const saida = new Map<string, Ligacao>()
   const ligar = (a: number, b: number) => {
     if (a !== b) saida.set(`${Math.min(a, b)}-${Math.max(a, b)}`, [a, b])
   }
-  for (let i = 1; i < pontos.length; i++) ligar(0, i)
-  const volta = pontos.map((_, i) => i).sort((a, b) => pontos[a].lon - pontos[b].lon)
+  const principais = pontos.flatMap((p, i) => (p.principal ? [i] : []))
+  let doFundo = 0
+  pontos.forEach((p, i) => { if (p.principal) doFundo = i; else ligar(doFundo, i) })
+  for (const i of principais) ligar(0, i)
+  const volta = [...principais].sort((a, b) => pontos[a].lon - pontos[b].lon)
   volta.forEach((a, k) => ligar(a, volta[(k + 1) % volta.length]))
   return [...saida.values()]
 }

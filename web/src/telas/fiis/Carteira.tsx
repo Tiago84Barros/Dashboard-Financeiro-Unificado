@@ -13,6 +13,7 @@ import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { NotaDivisao } from "@/telas/investimentos/NotaDivisao"
 import { buscarAporteLiquidez, buscarCarteiraSpec } from "./api"
 import { Entrada } from "./Entrada"
+import { ExplicacaoCarteira } from "./ExplicacaoCarteira"
 import { SalvarCarteiraFii } from "./SalvarCarteiraFii"
 import type { MemoriaAporte, MemoriaCarteiraFii } from "./memoriaCarteira"
 import { comandoEstudo, mensagemDe } from "./montagemCarteira"
@@ -92,8 +93,10 @@ function Resultado({ m, mem, aoSalvar }: { m: MontagemEstudo; mem: MemoriaAporte
           <div style={suave}><TextoSimples texto={t.cabecalho} /></div>
           <CartaoStatus t={t} />
           {m.gravacao && <SalvarCarteiraFii key={m.gravacao.execucao} g={m.gravacao} aoSalvar={aoSalvar} />}
+          {r.explicacao && <ExplicacaoCarteira e={r.explicacao} />}
           {r.carteira.length > 0 && (
             <>
+              <h4 className="font-semibold">A carteira em números</h4>
               <Tabela rotulo="Carteira de FIIs" colunas={colunasEstudo} linhas={r.carteira} idLinha={(l) => l.ticker} />
               {t.revisao && <div style={suave}><TextoSimples texto={t.revisao} /></div>}
               <p className="text-xs" style={suave}>{m.nota_salvar}</p>

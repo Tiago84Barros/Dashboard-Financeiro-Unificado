@@ -16,6 +16,7 @@ import core.market_read as mr
 from api.main import app as api_app
 from core import fii_lista_estudo as fle
 from core import fii_metodo_liquidez as fml
+from design import fii_carteira_explicada as explicada
 from tests.fii_liquidez_preview import linhas_do_cenario, rendimentos_sinteticos
 from tests.test_api_investimentos_payload_analise import _sem_escrita_de_lacuna
 from views import fiis as _view  # noqa: F401 - importado antes de qualquer monkeypatch
@@ -312,3 +313,63 @@ def test_cabecalho_mostra_a_data_dos_dados_no_formato_do_leitor():
                         ("", "data não informada")):
         cabecalho = fle.textos_resultado(resultado, date(2026, 12, 30), bruta)["cabecalho"]
         assert cabecalho.endswith(f"com os dados de {lida}")
+
+
+# ── O porquê de cada fundo, desenhado ─────────────────────────────────────
+
+def _rendimentos_com_um_mes_de_atraso(tickers, inicio, fim):
+    eventos = rendimentos_sinteticos(tickers, inicio, fim)
+    ultimo_mes = pd.Timestamp(date.today()).to_period("M") - 1
+    return eventos[eventos["event_date"].dt.to_period("M") < ultimo_mes]
+
+
+def test_tela_mostra_o_porque_de_cada_fundo_antes_da_tabela():
+    tela = _abrir()
+    lido = _tudo_o_que_se_le(tela)
+    explicacao = _esperada()["explicacao"]
+    assert explicacao["fundos"]
+    for fundo in explicacao["fundos"]:
+        assert fundo["resumo"] in lido
+    for passo in explicacao["caminho"]:
+        assert passo["titulo"] in lido
+    titulos = [m.value for m in tela.markdown]
+    assert titulos.index("#### Por que cada fundo entrou") < titulos.index("#### A carteira em números")
+    assert tela.get("plotly_chart")
+
+
+def test_carteira_montada_antes_da_explicacao_continua_abrindo():
+    tela = _abrir()
+    montagem = tela.session_state["fii_estudo_montagem"]
+    montagem["resultado"] = {k: v for k, v in montagem["resultado"].items()
+                             if k not in ("explicacao", "periodo_renda")}
+    tela.session_state["fii_estudo_montagem"] = montagem
+    tela.run()
+    assert not tela.exception
+    assert not _tabela(tela).empty
+    assert "#### Por que cada fundo entrou" not in [m.value for m in tela.markdown]
+
+
+def test_api_leva_a_explicacao_e_registra_o_atraso_dos_rendimentos(_api, monkeypatch):
+    em_dia = cliente.get("/api/fiis/carteira/estudo/montar").json()
+    assert [f["ticker"] for f in em_dia["resultado"]["explicacao"]["fundos"]] == [
+        c["ticker"] for c in em_dia["resultado"]["carteira"]]
+    assert "de atraso" not in " ".join(em_dia["detalhes"])
+
+    monkeypatch.setattr(fc._mr, "load_fii_rendimentos", _rendimentos_com_um_mes_de_atraso)
+    atrasado = cliente.get("/api/fiis/carteira/estudo/montar").json()
+    assert atrasado["resultado"]["pesos"] == em_dia["resultado"]["pesos"]
+    assert "1 mês de atraso" in " ".join(atrasado["detalhes"])
+    assert "atraso" not in json.dumps(atrasado["textos"], ensure_ascii=False)
+
+
+def test_desenho_escapa_o_nome_do_fundo():
+    fundo = {**_esperada()["explicacao"]["fundos"][0], "nome": "<script>x</script>"}
+    assert "<script>" not in explicada.fundos_html([fundo])
+
+
+def test_mapa_separa_quem_entrou_de_quem_ficou_fora():
+    explicacao = _esperada()["explicacao"]
+    figura = explicada.figura_do_mapa(explicacao)
+    por_nome = {t.name: {c[0] for c in t.customdata} for t in figura.data}
+    assert por_nome[explicada.ENTROU] == {f["ticker"] for f in explicacao["fundos"]}
+    assert not por_nome[explicada.ENTROU] & por_nome[explicada.FORA]

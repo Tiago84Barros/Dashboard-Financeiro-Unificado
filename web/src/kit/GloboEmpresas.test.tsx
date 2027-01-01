@@ -54,6 +54,25 @@ test.each([[{ disponivel: false }, 200], [{ detail: "x" }, 500]])("sem dado não
   expect(container).toBeEmptyDOMElement()
 })
 
+test("fundos: todos os estados de cada um, com a parte, e quem não tem imóvel é explicado", async () => {
+  com3d()
+  responder({
+    ...DADO, lugares: [["Mato Grosso", 1, 2], ["São Paulo", 3, 4]],
+    empresas: [["AAA11", "Fundo A", -1, 0, "Informe de 09/2026", [[0, 0.58], [1, null]]], ["BBB11", "Fundo B", -1, 1, "", [[1, 1]]]],
+    sem_lugar: ["CCC11"],
+  })
+  render(<GloboEmpresas mercado="fiis" fase="pronto"
+                        selecionadas={["AAA11", "BBB11", "CCC11"].map((ticker) => ({ ticker, peso: 1 / 3 }))} />)
+  expect(await screen.findByText("pronto true 3")).toBeInTheDocument()
+  expect(screen.getByText("2 fundos do portfólio, em 2 estados onde têm imóveis")).toBeInTheDocument()
+  const a = screen.getByRole("listitem", { name: "AAA11" })
+  expect(a).toHaveTextContent("Mato Grosso 58%")
+  expect(a).toHaveTextContent("São Paulo")
+  expect(a).not.toHaveTextContent("São Paulo 0%")
+  expect(screen.getByRole("listitem", { name: "BBB11" })).toHaveTextContent("São Paulo 100%")
+  expect(screen.getByText(/Sem imóvel próprio informado: CCC11\./)).toBeInTheDocument()
+})
+
 const doMercado = (ticker: string, fonte: string) => ({
   ...DADO, fonte, empresas: [[ticker, ticker, 0, 0]], sem_lugar: [],
 })

@@ -131,7 +131,8 @@ def test_da_vitrine_le_so_a_janela_e_monta():
 
     res = fle.montar_da_vitrine(linhas, ler, HOJE)
     assert res["status"] == "completa"
-    assert pedidos[0][1:] == (date(2025, 12, 1), date(2026, 11, 30))
+    # três meses a mais: a janela recua quando o dado do último mês não chegou
+    assert pedidos[0][1:] == (date(2025, 9, 1), date(2026, 11, 30))
     assert res["carteira"][0]["meses_com_renda"] == 12
 
 

@@ -4,8 +4,8 @@ A regra, escrita antes de medir:
 
 1. universo leve (:func:`universo_leve`): tipo válido, liquidez de R$ 300 mil
    por dia, 24 meses de histórico, dividendo e P/VP positivos;
-2. renda em pelo menos 11 dos 12 meses (mais de 0,05% do preço no mês) e P/VP
-   de até 1,15;
+2. renda em pelo menos 11 dos 12 últimos meses com dado completo (mais de 0,05%
+   do preço no mês) e P/VP de até 1,15;
 3. dividendo de até uma vez e meia a mediana dos que passaram: muito acima
    disso costuma ser pagamento que não se repete;
 4. do maior dividendo para o menor, até 10 fundos e até 3 do mesmo tipo. Os
@@ -37,6 +37,7 @@ from core.fii_integrated_model import (
     _number,
     apply_integrated_eligibility,
 )
+from core.fii_lista_explicacao import explicar
 from core.fii_metodo_liquidez import proxima_revisao
 from core.fii_safras_carteira import chave_do_segmento
 
@@ -52,6 +53,10 @@ PVP_MAX = 1.15
 DY_MAX_SOBRE_MEDIANA = 1.5
 MAX_POR_TIPO = 3
 REVISAO_MESES = 12
+#: Até onde a janela de 12 meses recua quando o dado do último mês não chegou.
+ATRASO_MAX_MESES = 3
+#: Mês com menos pagadores que isso, perto do mês típico, é dado que não chegou.
+MES_COMPLETO_MIN = 0.95
 _PVP_ESCRITO = f"{PVP_MAX:.2f}".replace(".", ",")
 
 TEXTO_METODO = (
@@ -125,6 +130,51 @@ def janela_de_renda(hoje: date) -> tuple[date, date]:
     return seguinte.replace(year=seguinte.year - 1), fim
 
 
+_MESES = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+
+
+def _recuar(mes: date, n: int) -> date:
+    """Primeiro dia do mês, ``n`` meses antes."""
+    total = mes.year * 12 + mes.month - 1 - n
+    return date(total // 12, total % 12 + 1, 1)
+
+
+def periodo_de_renda(eventos: pd.DataFrame, fim: date) -> dict[str, Any] | None:
+    """Os 12 meses terminados no último mês com dado completo, ou ``None``.
+
+    A tabela de rendimentos pode chegar atrasada. Contar o mês que ainda não
+    chegou diria que todo fundo deixou de pagar: em 01/01/2027 isso tirava da
+    lista quem paga no fim do mês. Mês completo é o que tem pelo menos 95% dos
+    pagadores do mês típico; a janela recua até três meses atrás dele.
+    """
+    quadro = eventos[pd.to_numeric(eventos["amount"], errors="coerce") > 0]
+    meses = pd.to_datetime(quadro["event_date"], errors="coerce").dt.to_period("M")
+    pagadores = quadro.groupby(meses)["ticker"].nunique()
+    if pagadores.empty:
+        return None
+    minimo = MES_COMPLETO_MIN * float(pagadores.median())
+    for atraso in range(ATRASO_MAX_MESES + 1):
+        mes = _recuar(fim, atraso)
+        if pagadores.get(pd.Period(mes, "M"), 0) >= minimo:
+            inicio, ultimo = _recuar(mes, 11), _recuar(mes, -1) - timedelta(days=1)
+            return {"inicio": inicio.isoformat(), "fim": ultimo.isoformat(),
+                    "rotulo": (f"{_MESES[inicio.month - 1]}/{inicio.year} a "
+                               f"{_MESES[ultimo.month - 1]}/{ultimo.year}"),
+                    "meses_de_atraso": atraso}
+    return None
+
+
+def detalhe_do_periodo(resultado: Mapping[str, Any]) -> str | None:
+    """Registro técnico do atraso dos rendimentos. Não vai para a tela."""
+    periodo = resultado.get("periodo_renda") or {}
+    atraso = periodo.get("meses_de_atraso") or 0
+    if not atraso:
+        return None
+    return (f"Rendimentos dos FIIs (market.dividends) com {atraso} "
+            f"{'mês' if atraso == 1 else 'meses'} de atraso: a contagem de meses com renda usou "
+            f"{periodo['rotulo']}.")
+
+
 def meses_com_renda(eventos: pd.DataFrame, precos: Mapping[str, Any],
                     inicio: date, fim: date) -> dict[str, int]:
     """``{ticker: meses}`` com renda acima de 0,05% do preço na janela."""
@@ -162,9 +212,11 @@ def _regra() -> dict[str, Any]:
             "revisao_meses": REVISAO_MESES}
 
 
-def montar_lista(linhas: Iterable[dict], meses: Mapping[str, int]) -> dict[str, Any]:
+def montar_lista(linhas: Iterable[dict], meses: Mapping[str, int], *,
+                 periodo: str | None = None) -> dict[str, Any]:
     """A carteira de até 10 fundos com o quadro de hoje. Não levanta por falta de fundo:
-    ``status`` diz ``completa``, ``incompleta`` ou ``inviavel``."""
+    ``status`` diz ``completa``, ``incompleta`` ou ``inviavel``. ``explicacao`` traz os
+    blocos da tela (:mod:`core.fii_lista_explicacao`); não muda a escolha."""
     linhas = [dict(linha) for linha in linhas]
 
     def filtrar(grupo: list[dict]) -> list[dict]:
@@ -177,7 +229,8 @@ def montar_lista(linhas: Iterable[dict], meses: Mapping[str, int]) -> dict[str, 
                 fica.append(linha)
         return fica
 
-    leves = filtrar(universo_leve(linhas))
+    simples = universo_leve(linhas)
+    leves = filtrar(simples)
     aprovados, aviso = _rigorosos(linhas)
     avisos = [aviso] if aviso else []
     mediana = median(float(_number(z["dy_12m"])) for z in leves) if leves else None
@@ -195,6 +248,19 @@ def montar_lista(linhas: Iterable[dict], meses: Mapping[str, int]) -> dict[str, 
             escolhidos.append(linha)
             vistos.add(ticker)
             por_tipo[tipo] += 1
+
+    base = {_ticker(z): z for z in (*aprovados, *simples) if chave_do_segmento(z) is not None}
+    n_universo = len({_ticker(linha) for linha in linhas if _ticker(linha)})
+    explicacao = explicar(
+        contagens=[n_universo, len(base), sum(meses.get(t, 0) >= MESES_MIN for t in base),
+                   len({_ticker(z) for z in (*filtrar(aprovados), *leves)})],
+        aptos=[{"ticker": _ticker(z), "nome": _texto(z.get("name")), "tipo": chave_do_segmento(z),
+                "dy": float(_number(z["dy_12m"])), "pvp": float(_number(z["pvp"])),
+                "meses": meses.get(_ticker(z), 0),
+                "liquidez": float(_number(z.get("liquidez_diaria")) or 0.0)}
+               for z in filtrar(list(base.values()))],
+        escolhidos=[_ticker(z) for z in escolhidos], rigorosos={_ticker(z) for z in aprovados},
+        regra=_regra(), mediana=mediana, teto=teto, periodo=periodo)
 
     n = len(escolhidos)
     if n and n < FUNDOS:
@@ -214,17 +280,18 @@ def montar_lista(linhas: Iterable[dict], meses: Mapping[str, int]) -> dict[str, 
         "motivos_inviavel": [] if n else [
             f"Nenhum fundo pagou em {MESES_MIN} dos últimos 12 meses e passou nas outras regras."],
         "n_elegiveis": len(leves),
-        "n_universo": len({_ticker(linha) for linha in linhas if _ticker(linha)}),
-        "mediana_dy": mediana, "teto_dy": teto,
+        "n_universo": n_universo,
+        "mediana_dy": mediana, "teto_dy": teto, "explicacao": explicacao,
     }
 
 
 def montar_da_vitrine(linhas: Iterable[dict],
                       ler_rendimentos: Callable[[tuple[str, ...], date, date], pd.DataFrame],
                       hoje: date) -> dict[str, Any]:
-    """Lê os rendimentos dos 12 meses e monta a lista.
+    """Lê os rendimentos e monta a lista com os 12 últimos meses completos.
 
-    Leitura que falhou, ou que voltou vazia para o universo inteiro, levanta
+    Leitura que falhou, que voltou vazia para o universo inteiro ou que está
+    mais de três meses atrasada (:func:`periodo_de_renda`) levanta
     :class:`RendimentosIndisponiveis`: isso é dado que não veio, não fundo que
     deixou de pagar.
     """
@@ -234,11 +301,16 @@ def montar_da_vitrine(linhas: Iterable[dict],
                            | {_ticker(linha) for linha in _rigorosos(linhas)[0]}))
     if not tickers:
         return montar_lista(linhas, {})
-    eventos = ler_rendimentos(tickers, inicio, fim)
+    eventos = ler_rendimentos(tickers, _recuar(inicio, ATRASO_MAX_MESES), fim)
     if eventos.attrs.get("load_error") or eventos.empty:
         raise RendimentosIndisponiveis("rendimentos dos fundos não lidos")
+    periodo = periodo_de_renda(eventos, fim)
+    if periodo is None:
+        raise RendimentosIndisponiveis("rendimentos dos fundos atrasados")
     precos = {_ticker(linha): linha.get("price") for linha in linhas}
-    return montar_lista(linhas, meses_com_renda(eventos, precos, inicio, fim))
+    meses = meses_com_renda(eventos, precos, date.fromisoformat(periodo["inicio"]),
+                            date.fromisoformat(periodo["fim"]))
+    return {**montar_lista(linhas, meses, periodo=periodo["rotulo"]), "periodo_renda": periodo}
 
 
 def textos_resultado(resultado: Mapping[str, Any], formacao: date,

@@ -96,7 +96,7 @@
         {
           "nome": "Globo dos lugares",
           "resumo": "Mostra no planeta onde estão os nomes",
-          "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra os fundos no estado onde cada um tem mais imóveis, pela lista de imóveis do Status Invest e da brapi. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
+          "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra cada fundo em todos os estados onde ele tem imóveis, com um ponto maior onde está a maior parte. A parte de cada estado vem do informe que o fundo entrega à CVM; sem informe recente, da lista de imóveis do Status Invest e da brapi. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, e uma lista abaixo escreve os estados de cada um. Fundo que investe em dívida ou em cotas de outros fundos não tem imóvel próprio: não ganha ponto, e a tela diz quais são. É ilustração: não entra em nenhuma nota nem peso.",
           "so_admin": false,
           "fonte": "web: web/src/telas/fiis/Carteira.tsx -> web/src/kit/GloboEmpresas.tsx -> api/telas/globo.py"
         },
@@ -111,9 +111,16 @@
         {
           "nome": "Montar a carteira",
           "resumo": "Botão que aplica a regra dos 10 fundos",
-          "explicacao": "Nada é calculado antes do clique e não há ajuste para preencher. O app escolhe até 10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo 3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses, custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo muito acima dos outros fica de fora. No site o botão se chama Gerar portfólio. O método e os limites ficam guardados como detalhe técnico, fora da tela.",
+          "explicacao": "Nada é calculado antes do clique e não há ajuste para preencher. O app escolhe até 10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo 3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses com dado completo, custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo muito acima dos outros fica de fora. No site o botão se chama Gerar portfólio. O método e os limites ficam guardados como detalhe técnico, fora da tela.",
           "so_admin": false,
           "fonte": "views/fiis.py (regra em core/fii_lista_estudo.py)"
+        },
+        {
+          "nome": "Por que esses fundos",
+          "resumo": "Gráficos que mostram como a carteira foi escolhida",
+          "explicacao": "Aparece depois de montar. Primeiro, quantos fundos restam depois de cada pergunta. Depois, um cartão por fundo com as razões: dividendo comparado com o comum, preço comparado com o que o fundo tem, meses em que pagou e quanto negocia por dia. Um gráfico de dividendo e preço põe os escolhidos ao lado dos que passaram e ficaram fora. No fim, a mistura de tipos e quem quase entrou, com o motivo de cada um.",
+          "so_admin": false,
+          "fonte": "core/fii_lista_explicacao.py; design/fii_carteira_explicada.py; web/src/telas/fiis/ExplicacaoCarteira.tsx"
         },
         {
           "nome": "Carteira de FIIs",

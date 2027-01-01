@@ -144,6 +144,37 @@ export interface FundoEstudo {
   meses_com_renda: number
   peso: number
 }
+/** Uma razão do fundo. `posicao` e `marca` vão de 0 a 1 numa trilha; sem `posicao`, é só texto. */
+export interface RazaoFundo {
+  chave: string
+  rotulo: string
+  valor: string
+  texto: string
+  posicao: number | null
+  marca: number | null
+  marca_rotulo: string | null
+}
+export interface FundoExplicado {
+  posicao: number
+  ticker: string
+  nome: string | null
+  tipo_rotulo: string
+  resumo: string
+  razoes: RazaoFundo[]
+}
+/** Por que cada fundo entrou, pronto para desenhar (core/fii_lista_explicacao.py). */
+export interface ExplicacaoFii {
+  caminho: { titulo: string; texto: string; restam: number; sairam: number }[]
+  mapa: { ticker: string; nome: string | null; dy_12m: number; pvp: number; tipo_rotulo: string; escolhido: boolean }[]
+  fundos: FundoExplicado[]
+  tipos: { tipo: string; rotulo: string; texto: string; fundos: number; tickers: string[] }[]
+  quase: { ticker: string; nome: string | null; dy_12m: number; pvp: number; tipo_rotulo: string; motivo: string; texto: string }[]
+  como_ler_o_mapa: string
+  peneira_rigorosa: string
+  dividendo_comum: number | null
+  dividendo_limite: number | null
+  preco_limite: number
+}
 /** Resposta de /api/fiis/carteira/estudo/montar. */
 export interface MontagemEstudo {
   falha: FalhaMontagem | null
@@ -151,7 +182,7 @@ export interface MontagemEstudo {
   avisos: string[]
   nota_salvar: string
   gravacao: GravacaoFii | null
-  resultado: { carteira: FundoEstudo[]; pesos: Record<string, number> } | null
+  resultado: { carteira: FundoEstudo[]; pesos: Record<string, number>; explicacao?: ExplicacaoFii } | null
   textos: { cabecalho: string; status: string; rotulo_status: string; texto_status: string | null
             lista_status: string[]; revisao: string | null } | null
 }

@@ -77,6 +77,7 @@ from core.macro_data.database import descrever_fonte_macro, get_macro_source
 from core.macro_data.portfolio_context import load_portfolio_macro_snapshot
 from core.utils import escapar_cifrao
 from data_pipeline.market import fii as _fz
+from design import fii_carteira_explicada as _explicada
 from design import gravacao_carteira as _gravacao
 from design import portao_inteligencia as _portao_ui
 from design.chat_ativo import render_chat_ativo
@@ -1360,11 +1361,16 @@ def _mostrar_resultado_estudo(montagem: dict) -> None:
                "inviavel": st.error}[textos["status"]]
     mostrar(f"**{textos['rotulo_status']}**: {textos['texto_status']}"
             + "".join(f"\n- {item}" for item in textos["lista_status"]))
+    atraso = _fle.detalhe_do_periodo(resultado)
+    if atraso:
+        detalhe_tecnico(atraso, codigo="fii.rendimentos_periodo_atrasado")
+    _explicada.mostrar(resultado.get("explicacao"))
     if not resultado["pesos"]:
         st.session_state.pop("fii_port", None)
         return
     # A carteira que a aba de desempenho lê.
     st.session_state["fii_port"] = dict(resultado["pesos"])
+    st.markdown("#### A carteira em números")
     st.dataframe(pd.DataFrame([{
         "Ordem": item["posicao"], "Ticker": item["ticker"], "Nome": item["nome"] or "—",
         "Tipo": item["tipo"], "Segmento": item["segmento"] or "sem dado",

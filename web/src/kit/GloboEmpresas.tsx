@@ -3,7 +3,8 @@ import type { ComponentType } from "react"
 import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { buscarJson } from "@/lib/api"
 import {
-  empresasEscolhidas, juntarDados, ligacoesDaCarteira, ligacoesPorSetor, lugaresMaiores, todasAsEmpresas,
+  contarEmpresas, empresasEscolhidas, juntarDados, ligacoesDaCarteira, ligacoesPorSetor, lugaresMaiores, porcento,
+  todasAsEmpresas,
 } from "./globo/geometria"
 import type { DadoGlobo, Selecionada } from "./globo/geometria"
 
@@ -15,8 +16,8 @@ type Cena = ComponentType<import("react").ComponentProps<typeof import("./globo/
 const TEXTOS: Record<Mercado, { quem: string; onde: string; falta: string }> = {
   eua: { quem: "empresas", onde: "no estado ou país da sede", falta: "sem sede conhecida" },
   b3: { quem: "empresas", onde: "na cidade da sede", falta: "sem sede conhecida" },
-  fiis: { quem: "fundos", onde: "no estado onde têm mais imóveis", falta: "sem local dos imóveis informado" },
-  global: { quem: "empresas e fundos", onde: "na sede ou onde têm mais imóveis", falta: "sem lugar conhecido" },
+  fiis: { quem: "fundos", onde: "nos estados onde têm imóveis", falta: "sem local dos imóveis informado" },
+  global: { quem: "empresas e fundos", onde: "na sede ou nos estados onde têm imóveis", falta: "sem lugar conhecido" },
 }
 const FONTES: Record<Mercado, Fonte[]> = { eua: ["eua"], b3: ["b3"], fiis: ["fiis"], global: ["eua", "b3", "fiis"] }
 const NOMES: Record<Fonte, string> = { eua: "Empresas Americanas", b3: "Empresas B3", fiis: "FIIs" }
@@ -75,22 +76,26 @@ export function GloboEmpresas({ mercado, fase, selecionadas = NENHUMA }: {
     if (!dado) return null
     const escolhidas = JSON.parse(chave) as Selecionada[]
     if (escolhidas.length) {
-      const { pontos, semLugar } = empresasEscolhidas(dado, escolhidas)
-      return { pontos, semLugar, ligacoes: ligacoesDaCarteira(pontos), daCarteira: true }
+      const { pontos, semLugar, distribuicao } = empresasEscolhidas(dado, escolhidas)
+      return { pontos, semLugar, distribuicao, ligacoes: ligacoesDaCarteira(pontos), daCarteira: true }
     }
     const pontos = todasAsEmpresas(dado)
-    return { pontos, semLugar: dado.sem_lugar, ligacoes: ligacoesPorSetor(pontos), daCarteira: false }
+    return { pontos, semLugar: dado.sem_lugar, distribuicao: [], ligacoes: ligacoesPorSetor(pontos), daCarteira: false }
   }, [dado, chave])
 
   if (!pronto || !vista || falhou) return null
   const t = TEXTOS[mercado]
   const { Cena } = pronto
-  const total = vista.pontos.length
+  const total = contarEmpresas(vista.pontos)
+  const estados = new Set(vista.pontos.map((p) => p.lugar)).size
+  const onde = mercado === "fiis" ? `em ${numero(estados)} ${estados === 1 ? "estado" : "estados"} onde têm imóveis` : t.onde
   const maiores = lugaresMaiores(vista.pontos).map(([nome, n]) => `${nome} ${numero(n)}`).join(" · ")
   const resumo = vista.daCarteira
-    ? `${numero(total)} ${t.quem} do portfólio, ${t.onde}`
-    : `${numero(total)} ${t.quem}, ${t.onde}`
+    ? `${numero(total)} ${t.quem} do portfólio, ${onde}`
+    : `${numero(total)} ${t.quem}, ${onde}`
   const fora = vista.semLugar.length === 0 ? null
+    : vista.daCarteira && mercado === "fiis"
+      ? `Sem imóvel próprio informado: ${vista.semLugar.join(", ")}. Em geral, investem em dívida ou em cotas de outros fundos.`
     : vista.daCarteira ? `Fora do globo, ${t.falta}: ${vista.semLugar.join(", ")}.`
     : `${numero(vista.semLugar.length)} ${t.falta} ficaram fora do globo.`
   const observacoes = [
@@ -112,6 +117,18 @@ export function GloboEmpresas({ mercado, fase, selecionadas = NENHUMA }: {
         <p><strong style={{ color: "var(--texto)" }}>{resumo}</strong>{maiores && ` · ${maiores}`}</p>
         {observacoes && <p>{observacoes}</p>}
       </figcaption>
+      {vista.distribuicao.length > 0 && (
+        <ul aria-label="Estados de cada fundo" className="mx-auto mt-3 grid max-w-3xl gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          {vista.distribuicao.map(({ tickers, lugares }) => (
+            <li key={tickers} aria-label={tickers}>
+              <strong>{tickers}</strong>{" "}
+              <span style={{ color: "var(--texto-suave)" }}>
+                {lugares.map(([nome, parte]) => (parte === null ? nome : `${nome} ${porcento(parte)}`)).join(" · ")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </figure>
   )
 }

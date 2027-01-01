@@ -1224,13 +1224,19 @@ FLOW_SELECAO_FIIS = FlowSpec(
             "estudo_fii", "Carteira de FIIs: até 10 fundos", "Carteira",
             "A Carteira-modelo é uma só, desde 30/12/2026. Escolhe até "
             "10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo "
-            "3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses, "
+            "3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses com dado completo, "
             "custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo acima "
-            "de uma vez e meia a mediana fica de fora. Revisão anual.",
+            "de uma vez e meia a mediana fica de fora. Revisão anual. A tela desenha o porquê: "
+            "o caminho até a lista, as razões de cada fundo, dividendo contra preço, a mistura "
+            "de tipos e quem quase entrou.",
             (
                 "core.fii_lista_estudo: a única cópia da regra, igual no Streamlit e na web",
                 "Rendimentos de 12 meses lidos de market.dividends "
                 "(core.market_read.load_fii_rendimentos)",
+                "Os 12 meses terminam no último mês com dado completo (95% dos pagadores do mês "
+                "típico), até três meses atrás; o atraso fica em Restrições",
+                "core.fii_lista_explicacao: o porquê de cada fundo, igual no Streamlit "
+                "(design/fii_carteira_explicada.py) e na web (ExplicacaoCarteira.tsx)",
                 "A renda do mês é comparada com o preço de hoje; o estudo usou o de cada mês",
                 "Menos de 10 fundos: a tela diz que a parte que falta pode ir para um fundo do IFIX",
                 "Gravação com ciência; método e limites ficam em Restrições, não na tela",
@@ -1309,7 +1315,7 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
-        "Na web, a tela de criação da carteira mostra um globo com o estado com mais imóveis de cada fundo (menos da metade dos fundos tem esse dado). "
+        "Na web, a tela de criação da carteira mostra um globo com todos os estados onde cada fundo tem imóveis, e a parte de cada estado (informe trimestral da CVM; sem informe recente, a lista de imóveis do Status Invest e da brapi). Fundo de dívida ou de cotas de outros fundos não tem imóvel próprio a mostrar. "
         "Os lugares vêm de data/public/globo_empresas.json.gz, gerado do armazém local por "
         "scripts/gerar_globo_empresas.py e servido por GET /api/globo/{mercado}. Quem não tem lugar "
         "conhecido fica fora e é contado na tela; o globo não entra em nota nem peso.",
@@ -1774,7 +1780,7 @@ FLOW_PORTFOLIO_GLOBAL = FlowSpec(
         "Nenhum painel do Portfólio Global executa ordem. Tudo aqui termina em sugestão "
         "com custo estimado, para você decidir.",
         "Na web, a tela mostra um globo com o estado ou país da sede das empresas americanas (SEC), a cidade "
-        "da sede das empresas da B3 (CVM) e o estado com mais imóveis de cada fundo. Os lugares vêm de "
+        "da sede das empresas da B3 (CVM) e todos os estados onde cada fundo tem imóveis (informe da CVM). Os lugares vêm de "
         "data/public/globo_empresas.json.gz, servido por GET /api/globo/{mercado}. Quem não tem lugar conhecido "
         "fica fora e é contado na tela, e o mercado que não carregar é nomeado; o globo não entra em nota nem peso.",
         "Na web, os textos longos do método (como o score vira retorno esperado, por exemplo) não aparecem; "

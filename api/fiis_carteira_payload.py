@@ -192,6 +192,8 @@ def montar_estudo(*, hoje: date | None = None) -> dict[str, Any]:
                resultado=resultado,
                textos=_fle.textos_resultado(resultado, formacao, snapshot_as_of))
     out["detalhes"].extend(_fle.TEXTO_TECNICO)
+    if atraso := _fle.detalhe_do_periodo(resultado):
+        out["detalhes"].append(atraso)
     out["gravacao"] = _gravacao.bloco(
         *_fgr.payload_estudo(resultado, snapshot_as_of=snapshot_as_of,
                              data_formacao=formacao.isoformat()),

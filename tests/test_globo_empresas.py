@@ -8,7 +8,7 @@ from api import globo_payload
 from scripts.gerar_globo_empresas import (
     conferir,
     endereco_comercial,
-    estado_principal,
+    estados_do_fundo,
     montar_mercado,
     normalizar,
     pais_guardado,
@@ -34,11 +34,57 @@ def test_atualizacao_posterior_nao_transforma_registro_legal_em_sede():
     assert pais_guardado({"country": None, "criada": "2026-07-18", "dia": "2026-12-01"}) is None
 
 
-def test_estado_principal_usa_uma_fonte_e_declara_os_demais():
-    linhas = [{"uf": "SP", "fonte": "a"}, {"uf": "SP", "fonte": "a"}, {"uf": "RJ", "fonte": "a"},
-              {"uf": "RJ", "fonte": "b"}, {"uf": "RJ", "fonte": "b"}, {"uf": None, "fonte": "a"}]
-    assert estado_principal(linhas) == ("SP", "Imóveis: SP 2, RJ 1")
-    assert estado_principal([{"uf": None, "fonte": "a"}, {"uf": "XX", "fonte": "a"}]) is None
+def _cvm(uf, peso, dia="2026-09-30", publicado="2026-11-14"):
+    return {"uf": uf, "peso": peso, "dia": dia, "publicado": publicado}
+
+
+def _lista(uf, n=1, fonte="a", dia="2026-07-16"):
+    return [{"uf": uf, "fonte": fonte, "dia": dia}] * n
+
+
+def test_fundo_aparece_em_todos_os_estados_com_a_parte_de_cada_um():
+    estados, detalhe = estados_do_fundo([_cvm("SP", 0.3), _cvm("MT", 0.7)], [], hoje="2027-01-01")
+    assert estados == [("MT", 0.7), ("SP", 0.3)]
+    assert detalhe == "Parte de cada estado no informe do fundo de 09/2026"
+
+
+def test_vale_o_informe_mais_recente_e_a_sua_ultima_versao():
+    linhas = [_cvm("RJ", 1.0, dia="2026-06-30"), _cvm("SP", 0.9, publicado="2026-11-14"),
+              _cvm("MG", 0.1, publicado="2026-11-14"), _cvm("SP", 1.0, publicado="2026-12-20")]
+    assert estados_do_fundo(linhas, [], hoje="2027-01-01")[0] == [("SP", 1.0)]
+
+
+def test_lista_de_imoveis_mais_nova_acrescenta_estado_sem_inventar_a_parte():
+    linhas = [_cvm("SP", 0.6, dia="2025-12-31"), _cvm("MG", 0.4, dia="2025-12-31")]
+    estados, _ = estados_do_fundo(linhas, _lista("RJ", 3) + _lista("SP", 2), hoje="2027-01-01")
+    assert estados == [("SP", 0.6), ("MG", 0.4), ("RJ", None)]
+    # Informe mais novo que a lista: o estado que sumiu pode ter sido vendido.
+    recente = [_cvm("SP", 0.6), _cvm("MG", 0.4)]
+    assert estados_do_fundo(recente, _lista("RJ", 3), hoje="2027-01-01")[0] == [("SP", 0.6), ("MG", 0.4)]
+
+
+def test_sem_informe_recente_vale_a_lista_contada_por_imovel():
+    lista = _lista("SP", 3) + _lista("RJ") + _lista("RJ", 2, fonte="b") + _lista(None, 5) + _lista("XX")
+    estados, detalhe = estados_do_fundo([_cvm("BA", 1.0, dia="2021-09-30")], lista, hoje="2027-01-01")
+    assert estados == [("SP", 0.75), ("RJ", 0.25)]
+    assert detalhe == "Parte de cada estado pelo número de imóveis, lista de 07/2026"
+
+
+def test_informe_antigo_so_vale_sem_lista_e_diz_a_data():
+    estados, detalhe = estados_do_fundo([_cvm("BA", 1.0, dia="2021-09-30")], [], hoje="2027-01-01")
+    assert estados == [("BA", 1.0)] and detalhe.endswith("09/2021")
+    assert estados_do_fundo([], _lista(None, 3), hoje="2027-01-01") is None
+    assert estados_do_fundo([_cvm("XX", 1.0), _cvm("SP", 0.0)], [], hoje="2027-01-01") is None
+
+
+def test_montar_mercado_guarda_todos_os_estados_do_fundo():
+    x, y = ("X", 1.0, 2.0), ("Y", 3.0, 4.0)
+    m = montar_mercado("teste", [
+        {"tickers": ["AAA11"], "nome": "A", "setor": "S", "lugar": x, "detalhe": "d", "locais": [(x, 0.66667), (y, None)]},
+        {"tickers": ["BBB11"], "nome": "B", "setor": "S", "lugar": y, "detalhe": None, "locais": [(y, 1.0)]},
+    ])
+    assert m["empresas"] == [["AAA11", "A", 0, 0, "d", [[0, 0.667], [1, None]]], ["BBB11", "B", 0, 1, "", [[1, 1]]]]
+    conferir({"fiis": m})
 
 
 def test_sem_lugar_nao_ganha_ponto():
@@ -85,6 +131,11 @@ def test_arquivo_coerente_e_aceito_e_servido(tmp_path, monkeypatch):
     {"empresas": [["AAA3", "", 0, 0]]},
     {"empresas": [["AAA3", "A", 0, 0], ["AAA3", "B", 0, 0]]},
     {"sem_lugar": ["BBB3"]},
+    {"empresas": [["AAA3", "A", 0, 0, "", [[9, 1.0]]]]},
+    {"empresas": [["AAA3", "A", 0, 0, "", [[1, 1.0]]]]},
+    {"empresas": [["AAA3", "A", 0, 0, "", [[0, 0.5], [0, 0.5]]]]},
+    {"empresas": [["AAA3", "A", 0, 0, "", [[0, 0.9], [1, 0.9]]]]},
+    {"empresas": [["AAA3", "A", 0, 0, "", []]]},
 ])
 def test_arquivo_incoerente_nao_e_publicado(muda):
     with pytest.raises(ValueError):
