@@ -28,6 +28,11 @@ class SnapshotPessoal:
     - pesos: dict[codigo_folha] -> Fraction (soma = 1, normalizados)
     - territorio: fixo em "Brasil" (para futura expansão)
     - sha256: hash SHA256 da serialização canônica (calculado automaticamente)
+    - mapping_version_id: versão do mapeamento YAML usado (ex.: "2026-12-07.1")
+    - mapping_yaml_hash: SHA256 do arquivo YAML usado
+    - cobertura_declarada: fração do orçamento coberto por categorias mapeadas (0 a 1)
+    - orcamento_periodo: descrição do período usado (ex.: "media_3_meses")
+    - origem_peso: dict[codigo_folha] -> origem do peso ("user_group", "official", "user_subitem")
     """
     base: date
     created_at: datetime
@@ -37,6 +42,11 @@ class SnapshotPessoal:
     pesos: Dict[str, Fraction] = field(default_factory=dict)
     territorio: str = "Brasil"
     sha256: str = ""
+    mapping_version_id: str = ""
+    mapping_yaml_hash: str = ""
+    cobertura_declarada: Optional[Fraction] = None
+    orcamento_periodo: str = ""
+    origem_peso: Dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self):
         # Normalizar pesos se vierem como tipos brutos (str, int, float, Decimal)
@@ -169,9 +179,37 @@ def criar_snapshot(
     catalogo_sha256: str,
     valid_to: Optional[date] = None,
     territorio: str = "Brasil",
+    mapping_version_id: str = "",
+    mapping_yaml_hash: str = "",
+    cobertura_declarada: Optional[Union[str, float, Decimal, Fraction]] = None,
+    orcamento_periodo: str = "",
+    origem_peso: Optional[Dict[str, str]] = None,
 ) -> SnapshotPessoal:
     """Factory para criar SnapshotPessoal com normalização de pesos."""
     pesos_norm = _normalizar_pesos(pesos_entrada)
+    
+    # Normalizar cobertura_declarada se vier como string/float/Decimal
+    cobertura_norm = None
+    if cobertura_declarada is not None:
+        if isinstance(cobertura_declarada, Fraction):
+            cobertura_norm = cobertura_declarada
+        elif isinstance(cobertura_declarada, Decimal):
+            cobertura_norm = Fraction(cobertura_declarada)
+        elif isinstance(cobertura_declarada, float):
+            cobertura_norm = Fraction(str(cobertura_declarada))
+        elif isinstance(cobertura_declarada, str):
+            try:
+                cobertura_norm = Fraction(cobertura_declarada)
+            except ValueError:
+                try:
+                    cobertura_norm = Fraction(Decimal(cobertura_declarada))
+                except (InvalidOperation, ValueError):
+                    raise ValueError(f"cobertura_declarada inválida: {cobertura_declarada}")
+        else:
+            raise ValueError(f"Tipo de cobertura_declarada não suportado: {type(cobertura_declarada)}")
+    
+    origem = origem_peso or {}
+    
     return SnapshotPessoal(
         base=base,
         created_at=created_at,
@@ -180,6 +218,11 @@ def criar_snapshot(
         catalogo_sha256=catalogo_sha256,
         pesos=pesos_norm,
         territorio=territorio,
+        mapping_version_id=mapping_version_id,
+        mapping_yaml_hash=mapping_yaml_hash,
+        cobertura_declarada=cobertura_norm,
+        orcamento_periodo=orcamento_periodo,
+        origem_peso=origem,
     )
 
 
@@ -192,6 +235,14 @@ def serializar_snapshot(snapshot: SnapshotPessoal) -> bytes:
         linhas.append({
             "id": codigo,
             "w": f"{peso.numerator}/{peso.denominator}",
+        })
+    
+    # Serializar origem_peso
+    origem_linhas = []
+    for codigo in sorted(snapshot.origem_peso.keys()):
+        origem_linhas.append({
+            "id": codigo,
+            "o": snapshot.origem_peso[codigo],
         })
 
     # Normalizar created_at para UTC para serialização canônica
@@ -206,6 +257,11 @@ def serializar_snapshot(snapshot: SnapshotPessoal) -> bytes:
         "cat": snapshot.catalogo_sha256,
         "ter": snapshot.territorio,
         "pesos": linhas,
+        "origem": origem_linhas,
+        "mapv": snapshot.mapping_version_id,
+        "maph": snapshot.mapping_yaml_hash,
+        "cob": f"{snapshot.cobertura_declarada.numerator}/{snapshot.cobertura_declarada.denominator}" if snapshot.cobertura_declarada is not None else None,
+        "orb": snapshot.orcamento_periodo,
     }
 
     json_str = json.dumps(doc, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -247,6 +303,27 @@ def desserializar_snapshot(dados: bytes) -> SnapshotPessoal:
             raise ValueError(f"Peso inválido para {codigo}: {w_str}")
         pesos[codigo] = peso
 
+    # Parsear origem_peso
+    origem_peso: Dict[str, str] = {}
+    for linha in doc.get("origem", []):
+        codigo = linha["id"]
+        origem = linha["o"]
+        if origem not in ("user_group", "official", "user_subitem"):
+            raise ValueError(f"Origem de peso inválida para {codigo}: {origem}")
+        origem_peso[codigo] = origem
+
+    # Parsear cobertura_declarada
+    cobertura_declarada = None
+    cob_str = doc.get("cob")
+    if cob_str:
+        if "/" not in cob_str:
+            raise ValueError(f"Formato de cobertura inválido: {cob_str}")
+        num_str, den_str = cob_str.split("/", 1)
+        try:
+            cobertura_declarada = Fraction(int(num_str), int(den_str))
+        except (ValueError, ZeroDivisionError):
+            raise ValueError(f"Cobertura inválida: {cob_str}")
+
     snapshot = SnapshotPessoal(
         base=date.fromisoformat(doc["base"]),
         created_at=datetime.fromisoformat(doc["created"]),
@@ -255,5 +332,10 @@ def desserializar_snapshot(dados: bytes) -> SnapshotPessoal:
         catalogo_sha256=doc["cat"],
         pesos=pesos,
         territorio=doc.get("ter", "Brasil"),
+        mapping_version_id=doc.get("mapv", ""),
+        mapping_yaml_hash=doc.get("maph", ""),
+        cobertura_declarada=cobertura_declarada,
+        orcamento_periodo=doc.get("orb", ""),
+        origem_peso=origem_peso,
     )
     return snapshot
