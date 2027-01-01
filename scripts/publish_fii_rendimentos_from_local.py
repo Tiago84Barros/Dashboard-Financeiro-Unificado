@@ -12,12 +12,14 @@ O que o script garante:
 - só fundo já cadastrado no Supabase como ``asset_type = 'fii'``;
 - não repete rendimento: quando a fonte corrige a data de pagamento, ou muda um
   arredondamento, o armazém ganha uma segunda linha do mesmo pagamento, e somar
-  as duas dobraria a renda do mês. Mesmo fundo, mesma data-com, mesmo tipo e
-  mesmo valor é o mesmo pagamento;
+  as duas dobraria a renda do mês. Mesmo fundo, mesma data-com, mesmo tipo,
+  mesmo valor e pagamento a até 31 dias é o mesmo pagamento. Além disso é
+  parcela, e entra: é o prazo de ``core.dividend_types``, que lê a tabela;
 - para antes de encostar no teto de disco do plano gratuito.
 
 Limite conhecido: valor corrigido de verdade (0,42 que virou 0,36) entra como
-outra linha, porque a fonte não diz qual das duas vale. O armazém tem o mesmo
+outra linha, porque a fonte não diz qual das duas vale. Pagamento adiado em mais
+de 31 dias também, porque não se distingue de parcela. O armazém tem o mesmo
 comportamento.
 
 Uso (sem ``--apply`` só simula):
@@ -37,6 +39,7 @@ if str(ROOT) not in sys.path:
 
 from sqlalchemy import text  # noqa: E402
 
+from core.dividend_types import JANELA_PAGAMENTO_DIAS  # noqa: E402
 from scripts.publish_b3_brapi_from_local import (  # noqa: E402
     TETO_DISCO_MB_PADRAO,
     _bytes_por_linha,
@@ -57,22 +60,33 @@ def inicio_da_janela(hoje: date, ultima: date | None) -> date:
     return date.min if ultima is None else min(hoje, ultima) - timedelta(days=DIAS_JANELA)
 
 
+def _mesmo_pagamento(a: dict, b: dict) -> bool:
+    """Mesmo valor e pagamento próximo; quem ainda não tem data casa com qualquer um."""
+    if abs(float(a["amount"]) - float(b["amount"])) > TOLERANCIA:
+        return False
+    datas = [r["payment_date"] for r in (a, b)]
+    # Pagamento igual ou anterior à data-com é "a definir", não é data.
+    if any(d is None or (r["ex_date"] and d <= r["ex_date"]) for d, r in zip(datas, (a, b))):
+        return True
+    return abs((datas[0] - datas[1]).days) <= JANELA_PAGAMENTO_DIAS
+
+
 def escolher_novas(origem: list[dict], destino: list[dict]) -> tuple[list[dict], int]:
     """(linhas a inserir, repetições do armazém que não viajam)."""
     def chave(r: dict) -> tuple:
         return r["ticker"], r["ex_date"] or r["payment_date"], r["type"]
 
-    vistos: dict[tuple, list[float]] = {}
+    vistos: dict[tuple, list[dict]] = {}
     for r in destino:
-        vistos.setdefault(chave(r), []).append(float(r["amount"]))
+        vistos.setdefault(chave(r), []).append(r)
     novas, repetidas = [], 0
     # A vista por último pela fonte é a corrigida: entra primeiro e barra a antiga.
     for r in sorted(origem, key=lambda r: r["created_at"], reverse=True):
-        valores = vistos.setdefault(chave(r), [])
-        if any(abs(float(r["amount"]) - v) <= TOLERANCIA for v in valores):
+        iguais = vistos.setdefault(chave(r), [])
+        if any(_mesmo_pagamento(r, v) for v in iguais):
             repetidas += 1
             continue
-        valores.append(float(r["amount"]))
+        iguais.append(r)
         novas.append(r)
     return novas, repetidas
 

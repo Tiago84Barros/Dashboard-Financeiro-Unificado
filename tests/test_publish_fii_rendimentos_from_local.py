@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import inspect
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
+import pandas as pd
 import pytest
 
+from core.dividend_types import proventos_por_evento
 from scripts import publish_fii_rendimentos_from_local as pub
 
 
@@ -24,6 +26,30 @@ def test_so_vai_o_que_o_destino_nao_tem():
 def test_data_de_pagamento_corrigida_nao_entra_de_novo():
     # A fonte corrige a data e grava outra linha: somadas, o rendimento dobra.
     assert pub.escolher_novas([linha(pag=date(2026, 12, 23))], [linha()]) == ([], 1)
+
+
+def test_parcelas_do_mesmo_valor_entram_todas():
+    # Mesma data-com e mesmo valor, pagas em meses diferentes: são dois pagamentos.
+    dez, mar = linha(pag=date(2026, 12, 21)), linha(pag=date(2027, 3, 21))
+    assert pub.escolher_novas([dez, mar], []) == ([dez, mar], 0)
+    assert pub.escolher_novas([dez, mar], [dez]) == ([mar], 1)
+
+
+@pytest.mark.parametrize("dias, entra", [(31, False), (32, True)])
+def test_correcao_e_parcela_usam_o_mesmo_prazo_da_leitura(dias, entra):
+    base = linha()
+    outra = linha(pag=base["payment_date"] + timedelta(days=dias))
+    novas, _ = pub.escolher_novas([outra], [base])
+    assert bool(novas) is entra
+    lido = proventos_por_evento(pd.DataFrame([base, outra]))
+    assert len(lido) == (2 if entra else 1)
+
+
+@pytest.mark.parametrize("sem_data", [None, date(2026, 12, 14)])
+def test_pagamento_ainda_sem_data_e_o_mesmo_rendimento(sem_data):
+    certa = linha(pag=date(2027, 3, 21))
+    assert pub.escolher_novas([certa], [linha(pag=sem_data)]) == ([], 1)
+    assert pub.escolher_novas([linha(pag=sem_data)], [certa]) == ([], 1)
 
 
 def test_diferenca_de_arredondamento_nao_e_outro_rendimento():
