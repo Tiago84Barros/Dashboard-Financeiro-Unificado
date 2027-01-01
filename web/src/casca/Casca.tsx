@@ -64,7 +64,7 @@ export function Casca({ nome, sair }: Props = {}) {
       <Menu telas={telas} atual={atual.id} tema={tema} alternar={alternar} nome={nome} sair={sair}
             aberto={menuAberto} aoEscolher={fechar} />
       <main inert={menuAberto} className="min-w-0 flex-1 p-4 md:p-6">
-        <div className="mx-auto max-w-6xl">{Conteudo ? <Conteudo /> : <EmBreve rotulo={atual.rotulo} />}</div>
+        <div className="w-full" data-testid="conteudo">{Conteudo ? <Conteudo /> : <EmBreve rotulo={atual.rotulo} />}</div>
       </main>
     </div>
   )

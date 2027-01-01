@@ -58,7 +58,7 @@ function Conteudo({ dash }: { dash: DashboardInvest }) {
     <>
       {/* Colunas pela largura do cartão, não da janela: com o menu lateral,
           quatro colunas a 1024 px cortavam patrimônios de seis dígitos. */}
-      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
+      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))] min-[112.5rem]:[grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))]">
         {dash.kpis.map((k, i) => (
           <KpiCard key={k.id} id={k.id} titulo={k.titulo} valor={valorKpi(k)} detalhe={k.detalhe} tom={k.tom} atrasoMs={i * 40} />
         ))}

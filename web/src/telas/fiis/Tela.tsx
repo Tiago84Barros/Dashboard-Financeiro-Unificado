@@ -88,7 +88,7 @@ function Grupo({ g }: { g: GrupoFii }) {
         <h4 className="font-semibold">{g.titulo}</h4>
         <span className="text-xs" style={suave}>{rotuloFundos(g.total)}</span>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[112.5rem]:grid-cols-6">
         {g.cards.map((c) => <Card key={c.ticker} c={c} />)}
       </div>
     </section>

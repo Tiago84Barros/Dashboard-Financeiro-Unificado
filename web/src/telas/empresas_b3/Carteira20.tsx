@@ -118,7 +118,7 @@ function CardTopo({ id, c }: { id: string; c: CardTopoC20 }) {
 function Carteira({ c }: { c: NonNullable<Carteira20B3["carteira"]> }) {
   return (
     <>
-      <ul aria-label="Ações da carteira vigente" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <ul aria-label="Ações da carteira vigente" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
         {c.cards.map((a) => <CardAtivo key={a.ticker} a={a} />)}
       </ul>
       <p className="text-xs" style={suave}>{c.legenda}</p>
