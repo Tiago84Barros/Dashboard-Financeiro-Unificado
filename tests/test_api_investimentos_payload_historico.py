@@ -1,6 +1,7 @@
 """Payload do Histórico (API web, etapa 4d). Dados sintéticos; nenhum banco."""
 from __future__ import annotations
 
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -38,9 +39,9 @@ def _proventos() -> dict:
                              {"mes": "Dez", "ano": 2026, "label": "Dez/26", "total": 40.0, "num_eventos": 1}],
         "historico_anual": [{"ano": 2026, "label": "2026", "total": 60.0, "num_eventos": 2}],
         "eventos": [
-            {"ticker": "AAAA3", "payment_date": "2026-11-10", "total_amount": 20.0,
+            {"ticker": "AAAA3", "payment_date": date(2026, 11, 10), "total_amount": 20.0,
              "tipo": "dividend"},
-            {"ticker": "BBBB4", "payment_date": "2026-12-10", "total_amount": 40.0,
+            {"ticker": "BBBB4", "payment_date": date(2026, 12, 10), "total_amount": 40.0,
              "tipo": "dividend"},
         ],
     }

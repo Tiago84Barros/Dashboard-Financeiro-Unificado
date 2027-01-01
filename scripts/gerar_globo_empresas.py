@@ -10,10 +10,14 @@ primeiro lote o endereço comercial é relido na SEC; as anteriores vêm de
 ``addresses.business``. A marca é ``created_at``: ``updated_at`` muda em qualquer
 UPDATE (gatilho da tabela) e faria o registro legal passar por sede.
 
-Uso: ``python scripts/gerar_globo_empresas.py``
+Os fundos imobiliários guardam TODOS os estados onde têm imóvel, com a parte de
+cada um (informe trimestral da CVM; sem informe recente, a lista de imóveis).
+
+Uso: ``python scripts/gerar_globo_empresas.py [--so fiis]``
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import gzip
 import io
@@ -63,22 +67,98 @@ def pais_guardado(linha: dict) -> str | None:
     return _limpo(linha["country"]).upper() or None
 
 
-def estado_principal(linhas: list[dict]) -> tuple[str, str] | None:
-    """(UF com mais imóveis, detalhe). Uma fonte só por fundo: duas repetem imóvel."""
+#: Informe mais velho que isto cede o lugar à lista de imóveis, quando ela existe.
+MESES_DO_INFORME = 24
+#: Informe que diz o estado de menos que isto do fundo também cede o lugar à lista.
+MINIMO_LOCALIZADO = 0.5
+#: Soma declarada até aqui é arredondamento; acima, a unidade é outra.
+SOMA_MAXIMA = 1.05
+#: Só se escreve a parte sem estado a partir daqui (o mesmo corte de ``geometria.ts``).
+FALTA_MINIMA = 0.05
+
+
+def _pela_lista(linhas: list[dict]) -> tuple[list[tuple[str, float]], str] | None:
+    """Parte por número de imóveis. Uma fonte só por fundo: duas repetem imóvel.
+
+    Imóvel sem UF válida conta no total: sem isso, 3 de 10 virariam 3 de 4.
+    """
     por_fonte: dict[str, Counter] = defaultdict(Counter)
+    total: Counter = Counter()
     for linha in linhas:
-        uf = str(linha.get("uf") or "").strip().upper()
-        if uf in LUGARES_UF:
-            por_fonte[str(linha.get("fonte"))][uf] += 1
+        fonte = str(linha.get("fonte"))
+        total[fonte] += 1
+        if linha["uf"] in LUGARES_UF:
+            por_fonte[fonte][linha["uf"]] += 1
     if not por_fonte:
         return None
-    contagem = max(por_fonte.items(), key=lambda kv: (sum(kv[1].values()), kv[0]))[1]
-    ordem = sorted(contagem.items(), key=lambda kv: (-kv[1], kv[0]))
-    return ordem[0][0], "Imóveis: " + ", ".join(f"{uf} {n}" for uf, n in ordem)
+    fonte, contagem = max(por_fonte.items(), key=lambda kv: (sum(kv[1].values()), kv[0]))
+    dia = max(linha["dia"] for linha in linhas if str(linha.get("fonte")) == fonte)
+    return [(uf, n / total[fonte]) for uf, n in contagem.items()], dia
+
+
+def _pelo_informe(linhas: list[dict]) -> tuple[list[tuple[str, float]], float]:
+    """Parte de cada estado no fundo e quanto do fundo o informe localiza.
+
+    O armazém guarda os pesos somando 1 só entre os imóveis com estado; ``total``
+    é a soma que o fundo declarou. Acima do todo a unidade é outra (há fundo com
+    8,9), e sem ``total`` não se sabe: nos dois casos fica a proporção.
+    """
+    total = linhas[0].get("total")
+    localizado = min(float(total), 1.0) if total and 0 < float(total) <= SOMA_MAXIMA else 1.0
+    pesos: Counter = Counter()
+    for x in linhas:
+        pesos[x["uf"]] += float(x["peso"]) * localizado
+    return list(pesos.items()), localizado
+
+
+def estados_do_fundo(informe: list[dict], lista: list[dict],
+                     hoje: str) -> tuple[list[tuple[str, float | None]], str] | None:
+    """Todos os estados onde o fundo tem imóvel, com a parte de cada um no fundo.
+
+    ``informe``: linhas do informe trimestral da CVM (uf, peso, dia, publicado,
+    total); vale a data mais recente e, nela, a última versão publicada.
+    ``lista``: imóveis (uf, fonte, dia). A lista vale no lugar do informe velho
+    ou que localiza menos da metade do fundo. Estado que só a outra fonte tem
+    entra SEM parte (``None``): o imóvel existe, o tamanho não é comparável.
+    """
+    def com_uf(linhas: list[dict]) -> list[dict]:
+        return [{**x, "uf": str(x.get("uf") or "").strip().upper()} for x in linhas]
+
+    lista = com_uf(lista)
+    informe = [x for x in com_uf(informe) if x["uf"] in LUGARES_UF and float(x["peso"] or 0) > 0]
+    contada = _pela_lista(lista)
+    lista = [x for x in lista if x["uf"] in LUGARES_UF]
+    velho, localizado = True, 0.0
+    declaradas: list[tuple[str, float]] = []
+    if informe:
+        dia, publicado = max((x["dia"], x["publicado"]) for x in informe)
+        idade = (int(hoje[:4]) - int(dia[:4])) * 12 + int(hoje[5:7]) - int(dia[5:7])
+        velho = idade > MESES_DO_INFORME
+        declaradas, localizado = _pelo_informe(
+            [x for x in informe if (x["dia"], x["publicado"]) == (dia, publicado)])
+    partes: list[tuple[str, float | None]]
+    if informe and not (contada and (velho or localizado < MINIMO_LOCALIZADO)):
+        partes = [*declaradas]
+        frase = "na renda do fundo (ou no valor investido, se falta a renda), informe de"
+        outros = {x["uf"] for x in lista if x["dia"] > dia}
+    elif contada:
+        (contadas, dia), frase = contada, "no número de imóveis, lista de"
+        partes, outros = [*contadas], set() if velho else {uf for uf, _ in declaradas}
+    else:
+        return None
+    falta = 1 - sum(parte or 0 for _, parte in partes)
+    partes += [(uf, None) for uf in sorted(outros - {uf for uf, _ in partes})]
+    partes.sort(key=lambda kv: (-(kv[1] or 0), kv[0]))
+    resto = f". Sem estado informado: {100 * falta:.0f}%" if falta >= FALTA_MINIMA else ""
+    return partes, f"Parte {frase} {dia[5:7]}/{dia[:4]}{resto}"
 
 
 def montar_mercado(fonte: str, empresas: list[dict]) -> dict:
-    """``empresas``: tickers, nome, setor, lugar (ou None) e detalhe opcional."""
+    """``empresas``: tickers, nome, setor, lugar (ou None) e detalhe opcional.
+
+    ``locais`` (só fundos): todos os lugares com a parte de cada um, o principal
+    primeiro. Entra como sexto campo da linha: ``[[lugar, parte ou null], ...]``.
+    """
     lugares: dict[Lugar, int] = {}
     setores: dict[str, int] = {}
     linhas, fora = [], []
@@ -88,8 +168,11 @@ def montar_mercado(fonte: str, empresas: list[dict]) -> dict:
             continue
         lugar = lugares.setdefault(tuple(emp["lugar"]), len(lugares))
         setor = setores.setdefault(emp["setor"], len(setores)) if emp["setor"] else -1
+        locais = [[lugares.setdefault(tuple(onde), len(lugares)), None if parte is None else round(parte, 3)]
+                  for onde, parte in emp.get("locais") or []]
         linhas.append([" ".join(emp["tickers"]), emp["nome"], setor, lugar,
-                       *([emp["detalhe"]] if emp.get("detalhe") else [])])
+                       *([emp.get("detalhe") or ""] if emp.get("detalhe") or locais else []),
+                       *([locais] if locais else [])])
     return {"fonte": fonte, "lugares": [list(x) for x in lugares],
             "setores": list(setores), "empresas": linhas, "sem_lugar": sorted(fora)}
 
@@ -98,16 +181,24 @@ def montar_mercado(fonte: str, empresas: list[dict]) -> dict:
 TETO_DE_SEDE = {"Delaware": 0.02, "Nevada": 0.05}
 
 
+def _locais_coerentes(locais: list, principal: int, n_lugares: int) -> bool:
+    onde = [x[0] for x in locais]
+    return (bool(onde) and onde[0] == principal and len(set(onde)) == len(onde)
+            and all(0 <= x < n_lugares for x in onde) and sum(x[1] or 0 for x in locais) <= 1.01)
+
+
 def conferir(mercados: dict) -> None:
     """Recusa publicar arquivo incoerente ou com registro legal no lugar da sede."""
     for chave, m in mercados.items():
         if not m["empresas"]:
             raise ValueError(f"{chave}: nenhuma empresa com lugar")
         vistos: set[str] = set()
-        for tickers, nome, setor, lugar, *_ in m["empresas"]:
+        for tickers, nome, setor, lugar, *resto in m["empresas"]:
             codigos = set(tickers.split())
             if not (nome and 0 <= lugar < len(m["lugares"]) and -1 <= setor < len(m["setores"])):
                 raise ValueError(f"{chave}: linha incoerente em {tickers}")
+            if len(resto) > 1 and not _locais_coerentes(resto[1], lugar, len(m["lugares"])):
+                raise ValueError(f"{chave}: lugares incoerentes em {tickers}")
             if codigos & vistos:
                 raise ValueError(f"{chave}: código repetido em {tickers}")
             vistos |= codigos
@@ -265,25 +356,39 @@ def coletar_fiis() -> list[dict]:
         universo = sorted({r["ticker"] for r in json.load(arq)["rows"]})
     fundos = {r["ticker"]: r for r in _ler("select * from market.fiis")}
     imoveis: dict[str, list[dict]] = defaultdict(list)
-    for r in _ler("select ticker, uf, fonte from market.fii_imoveis"):
+    for r in _ler("select ticker, uf, fonte, updated_at::date::text as dia from market.fii_imoveis"):
         imoveis[r["ticker"]].append(r)
+    informes: dict[str, list[dict]] = defaultdict(list)
+    for r in _ler("select ticker, exposure_name as uf, exposure_weight as peso, reference_date::text as dia,"
+                  " available_at::text as publicado, (metadata_json::json->>'declared_total')::float as total"
+                  " from market.fii_exposures"
+                  " where exposure_type = 'region' and source = 'cvm_informe_trimestral'"):
+        informes[r["ticker"]].append(r)
+    hoje = datetime.now(timezone.utc).date().isoformat()
     saida = []
     for ticker in universo:
-        ficha, achado = fundos.get(ticker, {}), estado_principal(imoveis[ticker])
+        ficha, achado = fundos.get(ticker, {}), estados_do_fundo(informes[ticker], imoveis[ticker], hoje)
+        locais = [(LUGARES_UF[uf], parte) for uf, parte in achado[0]] if achado else []
         saida.append({"tickers": [ticker], "nome": _limpo(ficha.get("nome")) or ticker,
                       "setor": _limpo(ficha.get("segmento")),
-                      "lugar": LUGARES_UF[achado[0]] if achado else None,
+                      "lugar": locais[0][0] if locais else None, "locais": locais,
                       "detalhe": achado[1] if achado else None})
     return saida
 
 
 def main() -> None:
-    mercados = {}
+    args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    args.add_argument("--so", choices=("eua", "b3", "fiis"), action="append",
+                      help="refaz só este mercado e mantém os outros como estão publicados")
+    pedidos = args.parse_args().so
+    mercados = json.loads(gzip.decompress(DESTINO.read_bytes()))["mercados"] if pedidos else {}
     for chave, fonte, coletar in (
         ("eua", "SEC, endereço comercial (estado ou país)", coletar_eua),
         ("b3", "CVM, município da sede", coletar_b3),
-        ("fiis", "Status Invest e brapi, lista de imóveis dos fundos", coletar_fiis),
+        ("fiis", "CVM, informe trimestral dos fundos; Status Invest e brapi, lista de imóveis", coletar_fiis),
     ):
+        if pedidos and chave not in pedidos:
+            continue
         print(chave)
         mercados[chave] = m = montar_mercado(fonte, coletar())
         print(f"  {len(m['empresas'])} com lugar em {len(m['lugares'])} lugares; {len(m['sem_lugar'])} sem;"

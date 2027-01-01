@@ -128,7 +128,9 @@ def test_recarga_com_um_pregao_a_mais_nao_duplica(banco, monkeypatch):
 
 
 def test_download_que_cai_no_cache_sai_parcial(banco, monkeypatch):
-    _servir(monkeypatch, _zip(f"{ANO}0105"), do_cache=True)
+    # Ano anterior: nos primeiros dias de janeiro o 05/01 ainda está no futuro
+    # e o cache contaria como em dia.
+    _servir(monkeypatch, _zip(f"{ANO - 1}0105"), do_cache=True)
     relatorio = fbh.ingest_b3_history(years=1)
     # Carrega o que tem, mas não deixa a rotina marcar a fita como em dia.
     assert relatorio["status"] == "partial"

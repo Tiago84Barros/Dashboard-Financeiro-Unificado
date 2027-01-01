@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "30/12/2026",
+  "data_mapa": "01/01/2027",
   "filhos": [
     {
       "nome": "Dashboard Geral",
@@ -2692,7 +2692,7 @@
             {
               "nome": "Globo dos lugares",
               "resumo": "Mostra no planeta onde estão os nomes",
-              "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra os fundos no estado onde cada um tem mais imóveis, pela lista de imóveis do Status Invest e da brapi. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
+              "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra cada fundo em todos os estados onde ele tem imóveis, com um ponto maior onde está a maior parte. A parte de cada estado é a parte da renda do fundo (ou do valor investido, se falta a renda) no informe que ele entrega à CVM. Sem informe recente, ou quando o informe diz o estado de menos da metade do fundo, vale o número de imóveis na lista do Status Invest e da brapi. O que o fundo não diz onde fica aparece à parte, como sem estado informado. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, e uma lista abaixo escreve os estados de cada um. Fundo que investe em dívida ou em cotas de outros fundos não tem imóvel próprio: não ganha ponto, e a tela diz quais são. É ilustração: não entra em nenhuma nota nem peso.",
               "so_admin": false
             },
             {
@@ -2704,7 +2704,13 @@
             {
               "nome": "Montar a carteira",
               "resumo": "Botão que aplica a regra dos 10 fundos",
-              "explicacao": "Nada é calculado antes do clique e não há ajuste para preencher. O app escolhe até 10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo 3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses, custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo muito acima dos outros fica de fora. No site o botão se chama Gerar portfólio. O método e os limites ficam guardados como detalhe técnico, fora da tela.",
+              "explicacao": "Nada é calculado antes do clique e não há ajuste para preencher. O app escolhe até 10 fundos, em partes iguais, do maior dividendo para o menor, com no máximo 3 do mesmo tipo. Só entra quem pagou em pelo menos 11 dos últimos 12 meses com dado completo, custa até 1,15 vez o patrimônio e negocia R$ 300 mil por dia. Dividendo muito acima dos outros fica de fora. No site o botão se chama Gerar portfólio. O método e os limites ficam guardados como detalhe técnico, fora da tela.",
+              "so_admin": false
+            },
+            {
+              "nome": "Por que esses fundos",
+              "resumo": "Gráficos que mostram como a carteira foi escolhida",
+              "explicacao": "Aparece depois de montar. Primeiro, quantos fundos restam depois de cada pergunta. Depois, um cartão por fundo com as razões: dividendo comparado com o comum, preço comparado com o que o fundo tem, meses em que pagou e quanto negocia por dia. Um gráfico de dividendo e preço põe os escolhidos ao lado dos que passaram e ficaram fora. No fim, a mistura de tipos e quem quase entrou, com o motivo de cada um.",
               "so_admin": false
             },
             {
@@ -2791,7 +2797,7 @@
         {
           "nome": "Globo dos lugares",
           "resumo": "Globo 3D com o lugar das empresas e dos fundos.",
-          "explicacao": "Só na versão web. Aparece logo que a tela abre, enquanto os dados carregam. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra a sede de cada empresa (informada à SEC, nos EUA, e à CVM, no Brasil) e o estado onde cada fundo tem mais imóveis (pela lista do Status Invest e da brapi); com a carteira carregada, ficam só os ativos dela. Quem não tem lugar conhecido fica fora e é contado. É ilustração: não entra em nenhuma nota nem peso.",
+          "explicacao": "Só na versão web. Aparece logo que a tela abre, enquanto os dados carregam. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra a sede de cada empresa (informada à SEC, nos EUA, e à CVM, no Brasil) e todos os estados onde cada fundo tem imóveis (pelo informe à CVM ou pela lista do Status Invest e da brapi); com a carteira carregada, ficam só os ativos dela, e uma lista escreve os estados de cada fundo. Quem não tem lugar conhecido fica fora e é contado. É ilustração: não entra em nenhuma nota nem peso.",
           "so_admin": false
         },
         {

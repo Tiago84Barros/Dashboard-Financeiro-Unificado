@@ -2,7 +2,7 @@ import { Group, PerspectiveCamera, Raycaster, Sphere, Vector2, Vector3 } from "t
 import { expect, test } from "vitest"
 import mundo from "./mundo.json"
 import {
-  PERTO, ampliar, ancorar, anguloNoGlobo, arco, caracteres, empresasEscolhidas, espalhar, juntarDados, lerMascara, ligacoesDaCarteira, ligacoesPorSetor,
+  PERTO, ampliar, ancorar, anguloNoGlobo, arco, caracteres, contarEmpresas, empresasEscolhidas, espalhar, juntarDados, lerMascara, ligacoesDaCarteira, ligacoesPorSetor, lugaresMaiores,
   posicao, segmentos, todasAsEmpresas,
 } from "./geometria"
 import type { DadoGlobo } from "./geometria"
@@ -74,6 +74,50 @@ test("escolhidas: acha pelo ticker, soma classes, ordena por peso e declara quem
   expect(pontos[0].tamanho).toBe(1)
   expect(pontos[1].tamanho).toBeCloseTo(0.5)
   expect(semLugar).toEqual(["ZZZ3", "QQQ3"])
+})
+
+const fundos: DadoGlobo = {
+  disponivel: true, gerado_em: "2026-01-01", fonte: "f",
+  lugares: [["Alfa", 10, 20], ["Beta", -10, -40], ["Gama", 5, 60]], setores: ["Logística"],
+  empresas: [["AAA11", "Fundo A", 0, 0, "d", [[0, 0.64], [1, 0.36], [2, null]]], ["BBB11", "Fundo B", 0, 1, "", [[1, 1]]]],
+  sem_lugar: [],
+}
+
+test("um ponto por estado do fundo, maior onde ele tem mais, e o nome dos estados à parte", () => {
+  const { pontos, distribuicao } = empresasEscolhidas(fundos, [{ ticker: "AAA11", peso: 0.1 }, { ticker: "BBB11", peso: 0.1 }])
+  expect(pontos.map((p) => [p.tickers, p.lugar, p.parte])).toEqual(
+    [["AAA11", "Alfa", 0.64], ["AAA11", "Beta", 0.36], ["AAA11", "Gama", null], ["BBB11", "Beta", 1]])
+  expect(pontos.map((p) => p.principal)).toEqual([true, false, false, true])
+  expect(pontos[0].tamanho).toBeCloseTo(0.8)
+  expect(pontos[1].tamanho).toBeCloseTo(0.6)
+  expect(pontos[2].tamanho).toBeGreaterThan(0)
+  expect(pontos[3].tamanho).toBe(1)
+  expect(distribuicao).toEqual([
+    { tickers: "AAA11", lugares: [["Alfa", 0.64], ["Beta", 0.36], ["Gama", null]], semEstado: 0 },
+    { tickers: "BBB11", lugares: [["Beta", 1]], semEstado: 0 },
+  ])
+  expect(contarEmpresas(pontos)).toBe(2)
+  expect(todasAsEmpresas(fundos)).toHaveLength(4)
+  expect(lugaresMaiores(pontos)).toEqual([["Beta", 2], ["Alfa", 1], ["Gama", 1]])
+})
+
+test("o que o fundo não diz onde fica é contado à parte, e não repartido", () => {
+  const parcial: DadoGlobo = { ...fundos, empresas: [["CCC11", "C", 0, 0, "d", [[0, 0.42], [1, 0.14]]], ["DDD11", "D", 0, 1, "", [[1, 0.97]]]] }
+  const { distribuicao } = empresasEscolhidas(parcial, [{ ticker: "CCC11", peso: 1 }, { ticker: "DDD11", peso: 1 }])
+  expect(distribuicao[0].semEstado).toBeCloseTo(0.44)
+  expect(distribuicao[1].semEstado).toBe(0) // arredondamento do informe
+})
+
+test("os estados do fundo ligam-se ao principal, e a rede da carteira só junta os principais", () => {
+  const { pontos } = empresasEscolhidas(fundos, [{ ticker: "AAA11", peso: 0.1 }, { ticker: "BBB11", peso: 0.1 }])
+  expect(ligacoesDaCarteira(pontos).map(([a, b]) => [a, b].sort().join()).sort()).toEqual(["0,1", "0,2", "0,3"])
+})
+
+test("juntar mercados mantém os estados de cada fundo", () => {
+  const junto = juntarDados([dado, fundos])
+  const { distribuicao } = empresasEscolhidas(junto, [{ ticker: "AAA11", peso: 1 }, { ticker: "AAA3", peso: 1 }])
+  expect(distribuicao[0].lugares.map(([nome]) => nome)).toEqual(["Alfa", "Beta", "Gama"])
+  expect(distribuicao).toHaveLength(1)
 })
 
 test("sem peso conhecido o tamanho é igual para todas", () => {
