@@ -128,7 +128,9 @@ NOTA_DETALHE_DO_CHAT = (
 NOTA_GLOBO = (
     "o globo da criacao de carteira (site) mostra o lugar de cada nome: sede "
     "pela SEC (EUA) e pela CVM (B3), todos os estados com imoveis pelo informe "
-    "trimestral da CVM ou pela lista do Status Invest e brapi (FIIs); fonte fora da nota: e ilustracao, nao entra em score nem "
+    "trimestral da CVM ou pela lista do Status Invest e brapi (FIIs), ou o lugar "
+    "dos devedores, garantias e usinas pelo relatorio do gestor (FIIs de divida "
+    "e de energia); fonte fora da nota: e ilustracao, nao entra em score nem "
     "em peso, e a tela conta quem ficou sem lugar")
 # A aba Avaliação de Portfólio (Empresas B3, Empresas Americanas e, desde
 # 29/12/2026, Seleção de FIIs) mostra cards do cenário econômico: ``public.macro``

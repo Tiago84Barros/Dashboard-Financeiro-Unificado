@@ -2692,7 +2692,7 @@
             {
               "nome": "Globo dos lugares",
               "resumo": "Mostra no planeta onde estão os nomes",
-              "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra cada fundo em todos os estados onde ele tem imóveis, com um ponto maior onde está a maior parte. A parte de cada estado é a parte da renda do fundo (ou do valor investido, se falta a renda) no informe que ele entrega à CVM. Sem informe recente, ou quando o informe diz o estado de menos da metade do fundo, vale o número de imóveis na lista do Status Invest e da brapi. O que o fundo não diz onde fica aparece à parte, como sem estado informado. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, e uma lista abaixo escreve os estados de cada um. Fundo que investe em dívida ou em cotas de outros fundos não tem imóvel próprio: não ganha ponto, e a tela diz quais são. É ilustração: não entra em nenhuma nota nem peso.",
+              "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra cada fundo em todos os estados onde ele tem imóveis, com um ponto maior onde está a maior parte. A parte de cada estado é a parte da renda do fundo (ou do valor investido, se falta a renda) no informe que ele entrega à CVM. Sem informe recente, ou quando o informe diz o estado de menos da metade do fundo, vale o número de imóveis na lista do Status Invest e da brapi. O que o fundo não diz onde fica aparece à parte, como sem estado informado. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, e uma lista abaixo escreve os estados de cada um. Fundo que investe em dívida, em usinas ou em cotas de outros fundos não tem imóvel próprio: quando o relatório mensal do gestor diz em que estados está o dinheiro, o ponto mostra o lugar de quem tomou os empréstimos, das garantias ou das usinas, e a lista escreve isso. Sem essa informação o fundo não ganha ponto, e a tela diz quais são. É ilustração: não entra em nenhuma nota nem peso.",
               "so_admin": false
             },
             {
@@ -2797,7 +2797,7 @@
         {
           "nome": "Globo dos lugares",
           "resumo": "Globo 3D com o lugar das empresas e dos fundos.",
-          "explicacao": "Só na versão web. Aparece logo que a tela abre, enquanto os dados carregam. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra a sede de cada empresa (informada à SEC, nos EUA, e à CVM, no Brasil) e todos os estados onde cada fundo tem imóveis (pelo informe à CVM ou pela lista do Status Invest e da brapi); com a carteira carregada, ficam só os ativos dela, e uma lista escreve os estados de cada fundo. Quem não tem lugar conhecido fica fora e é contado. É ilustração: não entra em nenhuma nota nem peso.",
+          "explicacao": "Só na versão web. Aparece logo que a tela abre, enquanto os dados carregam. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra a sede de cada empresa (informada à SEC, nos EUA, e à CVM, no Brasil) e todos os estados onde cada fundo tem imóveis (pelo informe à CVM ou pela lista do Status Invest e da brapi) ou, nos fundos de dívida e de energia, os estados de quem tomou os empréstimos, das garantias ou das usinas (pelo relatório mensal do gestor); com a carteira carregada, ficam só os ativos dela, e uma lista escreve os estados de cada fundo. Quem não tem lugar conhecido fica fora e é contado. É ilustração: não entra em nenhuma nota nem peso.",
           "so_admin": false
         },
         {
@@ -3475,7 +3475,7 @@
             {
               "nome": "Fundos imobiliários (FIIs)",
               "resumo": "Cadeia de dez etapas e ranking de FIIs",
-              "explicacao": "Todo dia: documentos dos fundos, uma cadeia de dez etapas (cadastro da CVM, informe mensal da CVM com valor patrimonial, patrimônio e cotistas de cada mês, vacância, confiança, fechamento do pregão da B3 como cotação, coleta de preço, séries, monitoramento; a CVM e o fechamento da B3 rodam antes da brapi, cuja cota pode esgotar; vence a cotação de data mais nova) e a publicação da seleção de FIIs. Toda semana: o arquivo da série mensal de patrimônio, cotistas e preço sobre valor patrimonial, que só sai se o último mês com valor patrimonial tiver até 75 dias. Telas que dependem: Seleção de FIIs e Portfólio Global.",
+              "explicacao": "Todo dia: documentos dos fundos, uma cadeia de dez etapas (cadastro da CVM, informe mensal da CVM com valor patrimonial, patrimônio e cotistas de cada mês, vacância, confiança, fechamento do pregão da B3 como cotação, coleta de preço, séries, monitoramento; a CVM e o fechamento da B3 rodam antes da brapi, cuja cota pode esgotar; vence a cotação de data mais nova), o envio dos rendimentos novos dos fundos para o banco da versão online (desde 01/01/2027; só acrescenta, e não repete o rendimento que a fonte corrigiu) e a publicação da seleção de FIIs. Toda semana: o arquivo da série mensal de patrimônio, cotistas e preço sobre valor patrimonial, que só sai se o último mês com valor patrimonial tiver até 75 dias. Telas que dependem: Seleção de FIIs e Portfólio Global.",
               "so_admin": false
             },
             {

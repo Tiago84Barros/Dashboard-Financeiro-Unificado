@@ -1315,7 +1315,7 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
-        "Na web, a tela de criação da carteira mostra um globo com todos os estados onde cada fundo tem imóveis, e a parte de cada estado na renda do fundo, ou no valor investido se falta a renda (informe trimestral da CVM; sem informe recente, ou se ele localiza menos da metade do fundo, o número de imóveis na lista do Status Invest e da brapi). O que não tem estado informado é escrito à parte. Fundo de dívida ou de cotas de outros fundos não tem imóvel próprio a mostrar. "
+        "Na web, a tela de criação da carteira mostra um globo com todos os estados onde cada fundo tem imóveis, e a parte de cada estado na renda do fundo, ou no valor investido se falta a renda (informe trimestral da CVM; sem informe recente, ou se ele localiza menos da metade do fundo, o número de imóveis na lista do Status Invest e da brapi). O que não tem estado informado é escrito à parte. Fundo de dívida ou de energia não tem imóvel próprio a mostrar: quando o relatório mensal do gestor diz os estados, o ponto é o lugar de quem tomou os empréstimos, das garantias ou das usinas, e a lista diz isso (data/public/fii_locais_relatorios.json, copiado à mão dos relatórios). "
         "Os lugares vêm de data/public/globo_empresas.json.gz, gerado do armazém local por "
         "scripts/gerar_globo_empresas.py e servido por GET /api/globo/{mercado}. Quem não tem lugar "
         "conhecido fica fora e é contado na tela; o globo não entra em nota nem peso.",
@@ -1780,7 +1780,8 @@ FLOW_PORTFOLIO_GLOBAL = FlowSpec(
         "Nenhum painel do Portfólio Global executa ordem. Tudo aqui termina em sugestão "
         "com custo estimado, para você decidir.",
         "Na web, a tela mostra um globo com o estado ou país da sede das empresas americanas (SEC), a cidade "
-        "da sede das empresas da B3 (CVM) e todos os estados onde cada fundo tem imóveis (informe da CVM). Os lugares vêm de "
+        "da sede das empresas da B3 (CVM) e todos os estados onde cada fundo tem imóveis (informe da CVM) ou, nos fundos de dívida e de energia, "
+        "os de quem tomou os empréstimos, das garantias ou das usinas (relatório mensal do gestor). Os lugares vêm de "
         "data/public/globo_empresas.json.gz, servido por GET /api/globo/{mercado}. Quem não tem lugar conhecido "
         "fica fora e é contado na tela, e o mercado que não carregar é nomeado; o globo não entra em nota nem peso.",
         "Na web, os textos longos do método (como o score vira retorno esperado, por exemplo) não aparecem; "
@@ -2530,7 +2531,8 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
     nodes={
         "b3_fonte": _node(
             "b3_fonte", "De onde a tela lê a B3", "Consulta",
-            "Desde 15/11/2026 a B3 não é mais publicada no Supabase: a ingestão grava só no "
+            "Desde 15/11/2026 a B3 não é mais publicada no Supabase (desde 01/01/2027 voltam só os "
+            "rendimentos dos FIIs, uma vez por dia): a ingestão grava só no "
             "armazém local, e as subabas leem de lá. Se o armazém não responde, a tela lê a "
             "cópia do Supabase congelada naquela data e diz isso num aviso amarelo no topo.",
             (

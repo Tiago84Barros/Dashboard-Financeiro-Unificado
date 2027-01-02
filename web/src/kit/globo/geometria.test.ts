@@ -93,8 +93,8 @@ test("um ponto por estado do fundo, maior onde ele tem mais, e o nome dos estado
   expect(pontos[2].tamanho).toBeGreaterThan(0)
   expect(pontos[3].tamanho).toBe(1)
   expect(distribuicao).toEqual([
-    { tickers: "AAA11", lugares: [["Alfa", 0.64], ["Beta", 0.36], ["Gama", null]], semEstado: 0 },
-    { tickers: "BBB11", lugares: [["Beta", 1]], semEstado: 0 },
+    { tickers: "AAA11", lugares: [["Alfa", 0.64], ["Beta", 0.36], ["Gama", null]], semEstado: 0, tipo: null },
+    { tickers: "BBB11", lugares: [["Beta", 1]], semEstado: 0, tipo: null },
   ])
   expect(contarEmpresas(pontos)).toBe(2)
   expect(todasAsEmpresas(fundos)).toHaveLength(4)
@@ -195,4 +195,12 @@ test("com o mouse fora do globo, aproximar não gira nada", () => {
   const giro = ancorar(-15, -50, 3.4, 3.3, 0.4, 0.4)
   expect(giro.lat).toBeCloseTo(-15)
   expect(giro.lon).toBeCloseTo(-50)
+})
+
+test("o tipo do lugar sobrevive à junção dos mercados", () => {
+  const d: DadoGlobo = {
+    disponivel: true, gerado_em: "2027-01-01", fonte: "f", lugares: [["MG", 1, 2]], setores: [], sem_lugar: [],
+    empresas: [["AAA11", "A", -1, 0, "d", [[0, 1]], "usinas"]],
+  }
+  expect(empresasEscolhidas(juntarDados([d, d]), [{ ticker: "AAA11", peso: 1 }]).distribuicao[0].tipo).toBe("usinas")
 })

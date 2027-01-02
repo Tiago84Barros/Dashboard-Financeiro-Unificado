@@ -1,0 +1,28 @@
+{
+  "_leia": "Lugares tirados dos relatórios mensais dos gestores (sistema público da CVM/B3), para fundos que não informam imóvel próprio à CVM. NÃO são imóveis do fundo: são devedores, imóveis ligados aos empréstimos ou usinas. Parte null = o relatório lista o estado sem dizer quanto. Arquivo atualizado à mão; relatório com mais de 24 meses deixa de valer sozinho.",
+  "fundos": {
+    "RZAG11": {
+      "tipo": "devedores", "mes": "2026-11",
+      "partes": {"TO": 0.26, "GO": 0.19, "MA": 0.18, "BA": 0.11, "MT": 0.10, "MG": 0.10, "PI": 0.04, "PA": 0.01, "MS": 0.01, "SP": 0.0, "PR": 0.0}
+    },
+    "SNEL11": {
+      "tipo": "usinas", "mes": "2026-11",
+      "partes": {"MG": 0.31, "RJ": 0.13, "GO": 0.12, "PE": 0.09, "MT": 0.08, "BA": 0.06, "MS": 0.06, "PR": 0.06, "MA": 0.05, "SP": 0.03, "CE": 0.01}
+    },
+    "VCJR11": {
+      "tipo": "garantias", "mes": "2026-10",
+      "partes": {"SP": 0.428, "MG": 0.088, "SC": 0.088, "RN": 0.066, "PR": 0.064, "GO": 0.061, "MA": 0.047, "CE": 0.024, "PA": 0.020, "BA": 0.004}
+    },
+    "RBRR11": {
+      "tipo": "garantias", "mes": "2026-10",
+      "partes": {"SP": 0.626, "DF": 0.080, "RJ": 0.038, "MG": 0.012, "CE": 0.011, "MT": 0.007, "PR": 0.005, "BA": 0.003, "SC": 0.003, "RS": 0.003, "MS": 0.0}
+    },
+    "VGIA11": {
+      "tipo": "devedores", "mes": "2026-11",
+      "partes": {"AL": null, "AP": null, "BA": null, "CE": null, "DF": null, "ES": null, "GO": null, "MA": null, "MT": null, "MS": null, "MG": null, "PA": null, "PB": null, "PR": null, "PE": null, "PI": null, "RJ": null, "RN": null, "RS": null, "RO": null, "RR": null, "SC": null, "SP": null, "SE": null, "TO": null}
+    }
+  },
+  "imoveis_proprios": {
+    "MCRE11": {"mes": "2026-12", "por_estado": {"RJ": 1, "RS": 1}}
+  }
+}
