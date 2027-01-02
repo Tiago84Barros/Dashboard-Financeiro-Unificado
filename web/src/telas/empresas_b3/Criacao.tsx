@@ -1,8 +1,9 @@
 import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarteiraVisual } from "./CarteiraVisual"
 import { Paineis } from "./Paineis"
+import { SafrasVisual } from "./SafrasVisual"
 import { GloboEmpresas } from "@/kit/GloboEmpresas"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Carregando, FalhaAoCarregar } from "@/kit/CarregaDados"
@@ -395,10 +396,16 @@ function porCategoria<P extends { serie: string; valor: number }>(pontos: P[], c
 const series = (ordem: string[], cores: Record<string, string>, pontos = false) =>
   ordem.map((nome) => ({ chave: nome, nome, cor: cores[nome], pontos }))
 
+const SEM_CORES: Record<string, string> = {}
+
 /** "🗂️ Desempenho safra a safra", como no Streamlit (views/portfolio_b3_safras). */
 function SafraASafra({ s }: { s: SafrasB3 }) {
   const [acumulado, setAcumulado] = useState(false)
+  // A safra aberta fica destacada no gráfico; a que está sob o mouse vale enquanto ele está nela.
+  const [aberta, setAberta] = useState<string | null>(null)
+  const [apontada, setApontada] = useState<string | null>(null)
   const g = s.grafico
+  const barras = useMemo(() => (g ? porCategoria(g.barras.pontos, (p) => String(p.safra)) : []), [g])
   const soma = acumulado ? g?.acumulado : null
   return (
     <section className="mt-6 border-t pt-4" style={borda} aria-label={s.titulo}>
@@ -408,7 +415,10 @@ function SafraASafra({ s }: { s: SafrasB3 }) {
         <>
           <div className="mt-1 text-xs" style={suave}><TextoSimples texto={s.topo.legenda} /></div>
           <Cartoes cartoes={s.topo.cartoes} prefixo="safras" />
-          {s.topo.tabela && <div className="mt-2"><TabelaDaApi rotulo={s.titulo} tabela={s.topo.tabela} /></div>}
+          {s.topo.tabela && <div className="mt-2">
+            <SafrasVisual rotulo={s.titulo} tabela={s.topo.tabela} cores={g?.barras.cores ?? SEM_CORES}
+                          aberta={aberta} aoAbrir={setAberta} aoApontar={setApontada} />
+          </div>}
           {s.topo.rodape.map((r) => (
             <div key={r} className="mt-2 text-xs" style={suave}><TextoSimples texto={r} /></div>
           ))}
@@ -440,7 +450,7 @@ function SafraASafra({ s }: { s: SafrasB3 }) {
             <>
               <GraficoBarras rotulo={g.rotulo_ano} categoria="categoria" formatar={(v) => percentualFixo(v)}
                              formatarEixo={(v) => percentualFixo(v)}
-                             dados={porCategoria(g.barras.pontos, (p) => String(p.safra))}
+                             dados={barras} destaque={apontada ?? aberta}
                              series={series(g.barras.ordem, g.barras.cores)} />
               <div className="mt-2 text-xs" style={suave}><TextoSimples texto={g.barras.legenda} /></div>
             </>

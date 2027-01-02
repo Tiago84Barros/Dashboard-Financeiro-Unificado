@@ -36,11 +36,15 @@ interface Props {
   legendaCompacta?: boolean
   /** Largura do eixo de valores: "R$ 2,2 mil" não cabe nos 60 px de fábrica. */
   larguraEixo?: number
+  /** Categoria em destaque: as barras das outras ficam apagadas. Nula ou fora dos dados, nada muda. */
+  destaque?: string | null
 }
 
-export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false, referencia, sinal = false, extrasTooltip, coresPorCategoria = false, legendaCompacta = false, larguraEixo = 60 }: Props) {
+export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false, referencia, sinal = false, extrasTooltip, coresPorCategoria = false, legendaCompacta = false, larguraEixo = 60, destaque = null }: Props) {
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
+  const temDestaque = destaque !== null && dados.some((d) => String(d[categoria]) === destaque)
+  const apagada = (d: Record<string, number | string | null>) => temDestaque && String(d[categoria]) !== destaque
   return (
     <div role="img" aria-label={rotulo} aria-description={!horizontal ? referencia?.rotulo : undefined} style={{ height: altura }}>
       <ResponsiveContainer width="100%" height="100%">
@@ -69,8 +73,11 @@ export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moe
           {series.map((s, i) => (
             <Bar key={s.chave} dataKey={s.chave} name={s.nome} fill={s.cor ?? corCategoria(i)}
                  stackId={empilhado ? "pilha" : undefined} isAnimationActive={!menosMovimento}>
-              {coresPorCategoria && i === 0 && dados.map((d, j) => (
-                <Cell key={String(d[categoria] ?? j)} fill={typeof d.cor === "string" && d.cor ? d.cor : corCategoria(j)} />
+              {coresPorCategoria && i === 0 ? dados.map((d, j) => (
+                <Cell key={String(d[categoria] ?? j)} fill={typeof d.cor === "string" && d.cor ? d.cor : corCategoria(j)}
+                      fillOpacity={apagada(d) ? 0.2 : 1} />
+              )) : temDestaque && dados.map((d, j) => (
+                <Cell key={String(d[categoria] ?? j)} fillOpacity={apagada(d) ? 0.2 : 1} />
               ))}
             </Bar>
           ))}
