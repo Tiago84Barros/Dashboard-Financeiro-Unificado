@@ -63,6 +63,8 @@ def _json_safe(value: Any) -> Any:
         return value
     if isinstance(value, float):
         return value if math.isfinite(value) else None
+    if isinstance(value, (date, datetime, pd.Timestamp, np.datetime64)) and pd.isna(value):
+        return None  # NaT é datetime: viraria o texto "NaT"
     if isinstance(value, (date, datetime, pd.Timestamp)):
         return value.isoformat()
     if isinstance(value, dict):

@@ -31,7 +31,8 @@ def jsonable(value: Any) -> Any:
     if isinstance(value, (list, tuple, set)):
         return [jsonable(v) for v in value]
     if isinstance(value, (_dt.datetime, _dt.date, _dt.time)):
-        return value.isoformat()
+        # NaT do pandas é datetime e só ele difere de si mesmo.
+        return None if value != value else value.isoformat()
     if isinstance(value, _decimal.Decimal):   # NUMERIC do Postgres
         f = float(value)
         return None if f != f else f
