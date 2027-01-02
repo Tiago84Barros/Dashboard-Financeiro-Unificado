@@ -69,6 +69,9 @@ def _jsonable(value: Any) -> Any:
         return {str(key): _jsonable(item) for key, item in value.items()}
     if isinstance(value, (list, tuple, set)):
         return [_jsonable(item) for item in value]
+    if value is pd.NaT:
+        # NaT é instância de datetime: sem este ramo viraria o texto "NaT".
+        return None
     if isinstance(value, (dt.datetime, dt.date, dt.time, pd.Timestamp)):
         return value.isoformat()
     if hasattr(value, "item") and not isinstance(value, (str, bytes)):
